@@ -1,0 +1,415 @@
+.study-view {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  animation: fade 0.26s var(--ease);
+}
+.study-view > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+  gap: 12px;
+  min-height: var(--top);
+}
+.study-view > header > button,
+.study-create {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  font-size: 13px;
+  font-weight: 470;
+  color: var(--secondary);
+  border-radius: 8px;
+  padding: 7px 10px;
+}
+.study-view > header > button:hover,
+.study-create:hover,
+.deck-row:hover {
+  background: var(--hover);
+}
+.study-view > header strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  letter-spacing: -0.02em;
+  font-size: 13px;
+  font-weight: 540;
+}
+.study-scroll {
+  flex: 1;
+  overflow: auto;
+  min-height: 0;
+  padding: 0 24px;
+}
+.study-library,
+.practice,
+.study-finish {
+  width: min(100%, 680px);
+  margin: clamp(32px, 8vh, 100px) auto 80px;
+  animation: arrive 0.36s var(--ease);
+}
+.study-art {
+  position: relative;
+  overflow: hidden;
+  padding: 0 0 34px;
+  border-radius: 12px 12px 0 0;
+}
+.study-art::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: url('/hero.webp') right 70% / auto 160% no-repeat;
+  mask-image: linear-gradient(100deg, transparent 26%, #000 85%);
+  border-radius: 0 14px 14px 0;
+  opacity: 0.81;
+}
+:root[data-theme='dark'] .study-art::before {
+  background-image: url('/dusk.webp');
+  opacity: 0.55;
+}
+.study-art svg,
+.study-finish > svg {
+  color: var(--accent-fg);
+}
+.study-art h1,
+.study-finish h1,
+.quiz-step h2,
+.card-face > span {
+  font: 465 clamp(35px, 4cqw, 55px)/1.07 var(--display);
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+.study-art h1 {
+  margin-top: 14px;
+}
+.study-art p,
+.study-finish p {
+  margin: 8px 0;
+  font-size: 14px;
+  color: var(--secondary);
+  max-width: 60%;
+}
+.study-filter {
+  display: flex;
+  gap: 3px;
+  white-space: nowrap;
+  margin: 27px 0 12px;
+}
+.study-filter button {
+  padding: 7px 12px;
+  border-radius: 7px;
+  font-size: 13px;
+  color: var(--secondary);
+  font-weight: 490;
+}
+.study-filter button[aria-pressed='true'] {
+  background: var(--selected);
+  color: var(--ink);
+}
+.study-filter button:hover {
+  background: var(--hover);
+}
+.deck-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 0 8px;
+  border-top: 1px solid var(--line);
+  transition: background 0.16s;
+}
+.deck-row > button:first-child {
+  display: flex;
+  padding: 18px 0 18px 5px;
+  align-items: center;
+  gap: 15px;
+  flex: 1;
+  min-width: 0;
+}
+.deck-row svg {
+  color: var(--secondary);
+  flex: none;
+}
+.deck-row span {
+  flex: 1;
+  min-width: 0;
+}
+.deck-row strong {
+  display: block;
+  font-size: 15px;
+  line-height: 1.55;
+  letter-spacing: -0.023em;
+  font-weight: 535;
+  overflow-wrap: anywhere;
+}
+.deck-row small {
+  color: var(--secondary);
+  display: block;
+  font-size: 12px;
+  margin-top: 3px;
+}
+.study-create {
+  margin-top: 15px;
+}
+.study-generate {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.study-generate .button svg {
+  color: var(--accent-fg);
+}
+.manual-pair {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: 1fr auto;
+}
+.manual-pair input {
+  grid-column: 1;
+}
+.manual-pair button {
+  grid-column: 2;
+  grid-row: 1/3;
+  align-self: center;
+}
+.practice {
+  max-width: 630px;
+}
+.practice-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 490;
+  color: var(--secondary);
+  font-variant-numeric: tabular-nums;
+}
+.progress-track {
+  margin: 11px 0 36px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--line);
+}
+.progress-track div {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 0.5s var(--ease);
+}
+.practice-step {
+  animation: card-arrive 0.4s var(--ease);
+  perspective: 1600px;
+}
+.study-card {
+  position: relative;
+  display: grid;
+  min-height: clamp(300px, 42vh, 435px);
+  width: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.63s var(--ease);
+  -webkit-tap-highlight-color: transparent;
+}
+.study-card.flipped {
+  transform: rotateX(180deg);
+}
+.card-face {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  grid-area: 1/1;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  gap: 22px;
+  position: relative;
+  padding: 70px 8%;
+  text-align: center;
+  backface-visibility: hidden;
+  transform: translateZ(0.2px);
+  background: var(--paper);
+  box-shadow:
+    0 14px 38px -25px #2113062f,
+    0 3px 4px #15100806;
+  isolation: isolate;
+  overflow: hidden;
+}
+.card-face:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: url('/hero.webp') center bottom/100% auto no-repeat;
+  mask-image: linear-gradient(transparent 46%, #000);
+  opacity: 0.28;
+}
+.card-face small {
+  position: absolute;
+  top: 31px;
+  color: var(--secondary);
+  font-weight: 500;
+  letter-spacing: 0.015em;
+  font-size: 12px;
+}
+.card-face > span,
+.quiz-step h2 {
+  font-size: clamp(29px, 3.3cqw, 41px);
+  line-height: 1.16;
+  overflow-wrap: anywhere;
+}
+.card-back {
+  transform: rotateX(180deg) translateZ(0.2px);
+  background: var(--sidebar);
+}
+.card-back:before {
+  background-image: url('/dusk.webp');
+  opacity: 0.13;
+}
+.card-back > span {
+  font-size: clamp(24px, 3.2cqw, 35px);
+  line-height: 1.42;
+}
+.score-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-top: 28px;
+  animation: arrive 0.35s var(--ease);
+}
+.score-row button {
+  display: grid;
+  gap: 2px;
+  text-align: center;
+  padding: 10px 0;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  font-size: 14px;
+  font-weight: 520;
+}
+.score-row button:hover {
+  background: var(--hover);
+  transform: translateY(-2px);
+}
+.score-row button:first-child {
+  color: var(--accent-fg);
+}
+.score-row small {
+  font-size: 11px;
+  color: var(--secondary);
+  font-weight: 430;
+}
+.practice-step .reveal-card {
+  display: flex;
+  margin: 31px auto;
+}
+.reveal-card kbd {
+  font: 11px var(--sans);
+  opacity: 0.75;
+  border-radius: 4px;
+  padding: 2px 6px;
+  border: 1px solid currentColor;
+}
+.quiz-step h2 {
+  margin-bottom: 27px;
+}
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  padding: 15px 19px;
+  font-size: 15px;
+  width: 100%;
+  margin-bottom: 10px;
+  overflow-wrap: anywhere;
+}
+.choice > span {
+  min-width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  background: var(--hover);
+  border-radius: 7px;
+  font-size: 12px;
+  color: var(--secondary);
+}
+.choice > svg {
+  margin-left: auto;
+}
+.choice:not(:disabled):hover {
+  background: var(--sidebar);
+}
+.choice.right,
+.choice.wrong {
+  opacity: 1;
+}
+.choice.right {
+  background: color-mix(in srgb, #8bb787 15%, var(--canvas));
+  border-color: #85a884;
+}
+.choice.wrong {
+  background: var(--tint);
+  border-color: var(--accent);
+  color: var(--accent-fg);
+}
+.explanation {
+  display: flex;
+  align-items: center;
+  gap: 19px;
+  justify-content: space-between;
+  margin-top: 24px;
+  animation: arrive 0.32s var(--ease);
+}
+.explanation p {
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--secondary);
+  overflow-wrap: anywhere;
+}
+.study-finish {
+  text-align: center;
+  margin-top: 20vh;
+}
+.study-finish h1 {
+  margin: 20px auto 10px;
+}
+.study-finish p {
+  max-width: none;
+}
+.study-finish > div {
+  display: flex;
+  gap: 9px;
+  justify-content: center;
+  margin-top: 23px;
+}
+@keyframes card-arrive {
+  from {
+    opacity: 0;
+    transform: translate(18px, 4px) rotate(1.7deg);
+  }
+}
+@container (max-width:600px) {
+  .study-view > header {
+    padding: 0 10px;
+  }
+  .study-scroll {
+    padding: 0 18px;
+  }
+  .study-art:before {
+    background-size: auto 125%;
+    mask-image: linear-gradient(105deg, transparent 50%, #000);
+  }
+  .score-row {
+    gap: 5px;
+  }
+  .explanation {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .study-finish > div {
+    flex-wrap: wrap;
+  }
+}

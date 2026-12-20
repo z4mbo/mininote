@@ -1,0 +1,16 @@
+.git
+.github
+.env
+.env.*
+node_modules
+dist
+src-tauri
+artifacts
+server/data
+tests
+test-results
+coverage
+playwright-report
+*.log
+*.key
+*.pem

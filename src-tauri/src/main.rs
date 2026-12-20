@@ -1,6 +1,9 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod codex;
 mod files;
+mod program;
+mod provider;
 use files::{Directory, Scan};
 use std::fs;
 use std::path::PathBuf;
@@ -29,7 +32,7 @@ async fn choose_vault(app: AppHandle, default_folder: bool) -> Result<Option<Dir
         let Some(picked) = app
             .dialog()
             .file()
-            .set_title("Choose a Markdown vault")
+            .set_title("Choose a notes folder")
             .blocking_pick_folder()
         else {
             return Ok(None);
@@ -48,6 +51,18 @@ async fn scan_vault(app: AppHandle, id: String) -> Result<Scan, String> {
     tauri::async_runtime::spawn_blocking(move || files::scan(&folder))
         .await
         .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+async fn read_image(
+    app: AppHandle,
+    id: String,
+    path: String,
+) -> Result<tauri::ipc::Response, String> {
+    let folder = root(&app, &id)?;
+    let bytes = tauri::async_runtime::spawn_blocking(move || files::image(&folder, &path))
+        .await
+        .map_err(|e| e.to_string())??;
+    Ok(tauri::ipc::Response::new(bytes))
 }
 #[tauri::command]
 async fn write_note(
@@ -76,9 +91,12 @@ async fn make_directory(app: AppHandle, id: String, path: String) -> Result<(), 
 async fn export_file(app: AppHandle, name: String, bytes: Vec<u8>) -> Result<bool, String> {
     let file = std::path::Path::new(&name);
     if file.file_name().and_then(|s| s.to_str()) != Some(name.as_str())
-        || !(name.to_lowercase().ends_with(".md") || name.ends_with(".zip"))
+        || !(name.to_lowercase().ends_with(".md")
+            || name.to_lowercase().ends_with(".tex")
+            || name.ends_with(".pdf")
+            || name.ends_with(".zip"))
     {
-        return Err("Choose a Markdown or ZIP file.".into());
+        return Err("Choose a Markdown, LaTeX, PDF or ZIP file.".into());
     }
     let Some(picked) = app
         .dialog()
@@ -102,9 +120,15 @@ fn main() {
         }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .manage(codex::Requests::default())
         .invoke_handler(tauri::generate_handler![
+            provider::ask_provider,
+            codex::check_codex,
+            codex::ask_codex,
+            codex::stop_codex,
             choose_vault,
             scan_vault,
+            read_image,
             write_note,
             trash_note,
             make_directory,

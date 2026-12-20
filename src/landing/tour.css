@@ -1,0 +1,519 @@
+.demo-border {
+  user-select: none;
+  pointer-events: none;
+}
+.demo-border .demo.workspace {
+  --dock-floor: 18px;
+  --page: 630px;
+  --gutter: 56px;
+  --editor-font: var(--sans);
+  overflow: hidden;
+}
+.tour-book {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  background: var(--leaf);
+}
+.demo .tour-book .document-scroll {
+  overflow: hidden;
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 115px), transparent calc(100% - 41px));
+}
+.demo .tour-book .paper.has-cover {
+  padding: 0 0 120px;
+}
+.demo .tour-book .wash-cover {
+  height: clamp(195px, 25cqw, 254px);
+  border-radius: 0;
+  margin-bottom: -88px;
+}
+.demo .tour-book .note-title {
+  font-size: clamp(36px, 5cqw, 53px);
+  margin-bottom: 9px;
+}
+.demo .tour-book .prose {
+  font-size: 15px;
+  line-height: 1.75;
+  color: var(--body);
+  min-height: 0;
+}
+.demo .tour-book h2 {
+  margin-top: 24px;
+}
+.demo .tour-book mark {
+  background: transparent;
+  color: inherit;
+}
+.tour-list > div {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin: 6px 0;
+}
+.tour-list > div > span,
+.tour-choice > svg:first-child {
+  width: 15px;
+  height: 15px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.tour-list .tour-done > span,
+.tour-choice > svg:first-child {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: white;
+}
+.tour-done > div {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.tour-writing {
+  font: italic 20px/1.5 var(--display);
+  padding: 3px 0 3px 18px;
+  border-left: 2px solid var(--accent);
+}
+.tour-caret {
+  display: inline-block;
+  width: 2px;
+  height: 1.14em;
+  background: var(--accent);
+  vertical-align: -0.16em;
+  margin-left: 2px;
+  animation: blink 1s steps(2) infinite;
+}
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+.tour-slash,
+.tour-link {
+  position: relative;
+}
+.tour-slash .mini-commands,
+.tour-suggest {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  background: var(--canvas);
+  padding: 6px;
+  width: 210px;
+  border-radius: 13px;
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  font-size: 13px;
+  animation: open 0.24s var(--ease);
+  z-index: 2;
+  transform: none;
+  margin: 0;
+}
+.tour-slash .mini-commands > div,
+.tour-suggest {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+}
+.tour-slash .mini-commands svg {
+  height: 15px;
+  width: 15px;
+}
+.tour-slash .mini-commands .chosen {
+  background: var(--hover);
+  border-radius: 7px;
+}
+.tour-link {
+  margin-top: 17px;
+}
+.tour-link > span {
+  color: var(--accent-fg);
+}
+.tour-suggest {
+  top: auto;
+  bottom: calc(100% + 5px);
+  left: min(45%, calc(100% - 205px));
+  padding: 12px;
+}
+.tour-suggest span {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 11px;
+}
+.demo .tour-book .writing-dock {
+  display: flex;
+  left: 50%;
+  gap: 0;
+  transform: translateX(-50%) scale(0.92);
+  transform-origin: center bottom;
+}
+
+.demo .tour-companion > .ink-symbol {
+  width: 39px;
+  color: var(--accent-fg);
+}
+
+.demo .tour-companion {
+  width: 33%;
+  margin: 12px 12px 12px 0;
+  align-self: stretch;
+  border-radius: 18px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  background: #fffdf9;
+  border: 1px solid var(--line);
+  box-shadow: 0 8px 26px #331f0b0c;
+  animation: side-in 0.55s var(--ease);
+}
+.tour-companion > div:first-child,
+.tour-choice,
+.tour-device,
+.tour-field,
+.tour-filename {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 515;
+}
+.tour-companion > div:first-child > svg:last-child,
+.tour-choice > svg:last-child {
+  margin-left: auto;
+  color: var(--secondary);
+}
+.tour-companion > .ink-symbol {
+  margin: 36px 0 13px;
+  animation: rotate 9s linear infinite;
+}
+.tour-companion h3,
+.tour-sheet h3 {
+  font: 470 clamp(26px, 3cqw, 32px)/1.13 var(--display);
+  letter-spacing: -0.037em;
+}
+.tour-companion p,
+.tour-sheet p {
+  font-size: 13px;
+  line-height: 1.63;
+  color: var(--secondary);
+  margin: 7px 0 13px;
+}
+.tour-choice,
+.tour-device {
+  padding: 13px 0;
+  border-bottom: 1px solid var(--line);
+  animation: arrive 0.53s calc(0.48s + var(--i) * 0.37s) both var(--ease);
+}
+.tour-choice small {
+  display: block;
+  color: var(--muted);
+  margin-top: 1px;
+  font-size: 11px;
+  font-weight: 460;
+}
+.tour-companion > .button,
+.tour-sheet > .button {
+  margin-top: 20px;
+  align-self: flex-end;
+  animation: arrive 0.5s 1.7s both var(--ease);
+  font-size: 13px;
+}
+.tour-book del {
+  background: #fce7df;
+  color: #ae4b29;
+}
+.tour-book ins,
+.tour-book.tour-ai mark {
+  background: #e2edda;
+  color: var(--body);
+  text-decoration: none;
+  border-radius: 4px;
+  padding: 2px 3px;
+  animation: tour-highlight 0.7s 0.3s both;
+}
+@keyframes tour-highlight {
+  from {
+    background: transparent;
+  }
+}
+@keyframes side-in {
+  from {
+    opacity: 0;
+    transform: translateX(42px);
+  }
+}
+.tour-study {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  padding: 25px;
+  animation: arrive 0.35s var(--ease);
+}
+.tour-study > strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 505;
+}
+.tour-study .practice {
+  width: min(96%, 560px);
+  margin: 32px auto 0;
+}
+.tour-study .progress-track {
+  margin-bottom: 24px;
+}
+.tour-study .study-card {
+  min-height: clamp(224px, 30cqw, 340px);
+  animation: turn-card 0.7s 1.65s both var(--ease);
+}
+.tour-grades {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 18px;
+  animation: arrive 0.35s 2s both var(--ease);
+}
+.tour-grades span {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 10px 24px;
+  font-size: 13px;
+}
+.tour-grades span:nth-child(3) {
+  background: var(--hover);
+}
+.tour-right {
+  animation: quiz-choice 0.4s 1.5s both;
+}
+.tour-right > svg,
+.demo .quiz-step p {
+  animation: arrive 0.4s 1.53s both var(--ease);
+}
+.tour-study .card-face > span,
+.tour-study .quiz-step h2 {
+  font-size: clamp(25px, 3.8cqw, 37px);
+}
+@keyframes turn-card {
+  to {
+    transform: rotateX(180deg);
+  }
+}
+@keyframes quiz-choice {
+  to {
+    background: #edf4e9;
+    border-color: #96aa85;
+  }
+}
+.tour-sheet {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  background: var(--canvas);
+  width: min(410px, 90%);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 26px;
+  border-radius: 19px;
+  box-shadow: var(--shadow);
+  transform: translate(-50%, -50%);
+  animation: fade 0.26s;
+}
+.demo:is(.frame-template, .frame-sync) .tour-book {
+  filter: blur(4px) brightness(0.93);
+}
+.tour-field {
+  padding: 8px 0;
+  color: var(--secondary);
+}
+.tour-field span,
+.tour-device span,
+.tour-filename small {
+  margin-left: auto;
+  color: var(--ink);
+}
+.tour-filename {
+  border: 1px solid var(--border);
+  font-size: 17px;
+  border-radius: 10px;
+  padding: 12px;
+  gap: 1px;
+  margin-block: 8px;
+}
+.tour-filename small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.tour-device span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 460;
+  color: #436b41;
+  animation: fade 0.42s calc(1.3s + var(--i) * 0.48s) both;
+}
+.tour-devices {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent-fg);
+  gap: 10px;
+  margin: 6px 0 20px;
+}
+.tour-devices span {
+  height: 1px;
+  width: 40px;
+  background: var(--border);
+}
+.tour-caption {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 13px;
+  padding: 17px 10px 0;
+  font: 455 12px/1.6 var(--sans);
+  color: var(--secondary);
+}
+.tour-caption > button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 100%;
+  background: var(--hover);
+}
+.tour-caption > button:hover {
+  background: var(--selected);
+}
+.tour-caption > span {
+  animation: arrive 0.3s var(--ease);
+}
+.tour-time {
+  width: clamp(48px, 12vw, 122px);
+  height: 3px;
+  background: var(--selected);
+  overflow: hidden;
+  border-radius: 4px;
+}
+.tour-time div {
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left;
+  transform: scaleX(0);
+}
+.tour-caption > a {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  color: var(--ink);
+}
+.tour-paused * {
+  animation-play-state: paused !important;
+}
+.tour-paused .writing-dock,
+.tour-paused .paper,
+.tour-paused .demo {
+  animation: none;
+}
+.demo.frame-graph .graph-canvas > g > g {
+  animation: fade 0.7s both var(--ease);
+}
+@container (max-width:850px) {
+  .demo .tour-companion {
+    width: 38%;
+    padding: 17px;
+  }
+  .demo .tour-book .wash-cover {
+    margin-bottom: -64px;
+  }
+  .demo .tour-book .prose {
+    font-size: 13px;
+  }
+  .demo .tour-book .paper {
+    width: calc(100% - 62px);
+  }
+  .demo .tour-companion > .ink-symbol {
+    margin-top: 18px;
+  }
+  .demo .tour-choice {
+    padding-block: 9px;
+  }
+}
+@container (max-width:660px) {
+  .demo .tour-companion {
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: min(86%, 323px);
+    margin: 10px;
+    overflow: hidden;
+  }
+  .demo .tour-ai .work-area {
+    filter: blur(3px) brightness(0.91);
+  }
+  .demo .tour-companion > .ink-symbol {
+    width: 29px;
+    margin: 15px 0 9px;
+  }
+  .demo .tour-companion p {
+    margin-bottom: 7px;
+  }
+  .demo .tour-book .wash-cover {
+    height: 151px;
+    margin-bottom: -46px;
+  }
+  .demo .tour-book .note-title {
+    font-size: 32px;
+  }
+  .demo .tour-book .paper {
+    width: calc(100% - 44px);
+  }
+  .demo .tour-book .prose h2 {
+    font-size: 18px;
+    margin-top: 16px;
+  }
+  .demo .tour-book .writing-dock {
+    transform: translateX(-50%) scale(0.84);
+  }
+
+  .demo .tour-writing {
+    font-size: 16px;
+  }
+  .demo .tour-study {
+    padding: 15px 18px;
+  }
+  .demo .tour-study .practice {
+    width: 100%;
+    margin-top: 13px;
+  }
+  .demo .tour-grades span {
+    padding: 7px 10px;
+  }
+  .demo .tour-study .choice {
+    padding: 7px 10px;
+    font-size: 13px;
+  }
+  .demo .tour-study .quiz-step h2 {
+    margin-bottom: 13px;
+  }
+}
+@media (max-width: 700px) {
+  .tour-caption {
+    font-size: 11px;
+    gap: 9px;
+    padding-top: 12px;
+  }
+  .tour-caption > a {
+    display: none;
+  }
+  .tour-time {
+    width: 45px;
+  }
+}

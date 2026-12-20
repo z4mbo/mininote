@@ -1,0 +1,483 @@
+.share-dialog {
+  width: 452px;
+}
+.share-dialog .dialog-heading {
+  margin-bottom: 13px;
+}
+.share-dialog .dialog-heading h2 {
+  overflow-wrap: anywhere;
+  letter-spacing: -0.034em;
+  font-size: 19px;
+}
+.share-dialog .button,
+.shared-home .button {
+  font-size: 13px;
+  border-radius: 9px;
+  padding: 10px 14px;
+  box-shadow: none;
+}
+.share-dialog .button.quiet {
+  padding-inline: 7px;
+}
+.share-dialog .button svg,
+.shared-home .button svg {
+  width: 16px;
+  height: 16px;
+}
+.share-dialog .dialog-inside {
+  padding: 21px 24px 23px;
+}
+.share-dialog p,
+.shared-home p,
+.sharing-absent p,
+.share-recover p {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--secondary);
+  text-wrap: pretty;
+  letter-spacing: -0.01em;
+}
+.share-loading {
+  padding: 27px 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--secondary);
+}
+.share-tabs {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 21px;
+}
+.share-tabs button {
+  font-size: 13px;
+  letter-spacing: -0.016em;
+  padding: 3px 0 10px;
+  font-weight: 490;
+  color: var(--secondary);
+  position: relative;
+}
+.share-tabs button::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 1.5px;
+  background: var(--ink);
+  transform: scaleX(0);
+  transition: transform 0.26s var(--ease);
+}
+.share-tabs button[aria-pressed='true']:after {
+  transform: none;
+}
+.share-tabs button[aria-pressed='true'] {
+  color: var(--ink);
+}
+.share-tabs button:last-child:nth-child(3) {
+  margin-left: auto;
+}
+.share-contents,
+.share-profile,
+.shared-index {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  animation: arrive 0.32s var(--ease);
+}
+.share-contents .form-end {
+  margin-top: 0;
+  justify-content: space-between;
+}
+.share-contents .form-end > *:only-child {
+  width: 100%;
+}
+.share-line,
+.share-inline,
+.share-links,
+.share-option,
+.share-label,
+.share-source summary,
+.share-success,
+.share-manage {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.share-line > span:not(.peer-avatar),
+.share-line > div,
+.share-inline,
+.share-option > span,
+.share-line > a {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  letter-spacing: -0.02em;
+}
+.share-line {
+  font-size: 14px;
+  font-weight: 485;
+}
+.share-line small,
+.share-option small {
+  font-weight: 420;
+  letter-spacing: -0.008em;
+  font-size: 12px;
+  color: var(--secondary);
+  display: block;
+}
+.share-line strong {
+  margin-right: auto;
+  overflow-wrap: anywhere;
+}
+.share-title {
+  align-items: flex-start;
+  gap: 12px;
+}
+.share-title svg {
+  width: 18px;
+  height: 18px;
+  color: var(--secondary);
+  margin-top: 3px;
+}
+.share-title h3 {
+  font: 500 27px/1.1 var(--display);
+  letter-spacing: -0.035em;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.share-title span {
+  display: block;
+  color: var(--secondary);
+  font-size: 12px;
+  font-weight: 440;
+  margin-top: 3px;
+}
+.share-login {
+  gap: 12px;
+  margin-top: 7px;
+}
+.share-login p {
+  font-size: 12px;
+  line-height: 1.52;
+  color: var(--secondary);
+}
+.share-links {
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.share-source {
+  font-size: 13px;
+  color: var(--secondary);
+  margin: 0;
+}
+.share-source summary {
+  cursor: pointer;
+  list-style: none;
+  padding-block: 5px;
+  width: fit-content;
+}
+.share-source summary::-webkit-details-marker {
+  display: none;
+}
+.share-source[open] summary svg:last-child {
+  transform: rotate(90deg);
+}
+.share-source pre,
+.shared-source {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 13px/1.7 var(--mono);
+  color: var(--body);
+}
+.share-source pre {
+  max-height: 180px;
+  padding: 12px;
+  background: var(--sidebar);
+  border-radius: 8px;
+  overflow: auto;
+  margin: 9px 0 0;
+}
+.share-option {
+  width: 100%;
+  font-size: 13px;
+  font-weight: 480;
+  padding: 10px 0;
+  line-height: 1.4;
+  border-bottom: 1px solid var(--line);
+}
+.share-option:hover,
+.share-manage:hover,
+.share-source summary:hover,
+.share-line > a:hover {
+  color: var(--accent-fg);
+}
+.share-label {
+  color: var(--secondary);
+  font-size: 12px;
+  font-weight: 510;
+  margin-top: 4px;
+}
+.share-manage {
+  font-size: 12px;
+  color: var(--secondary);
+  margin-top: 14px;
+  gap: 4px;
+}
+.share-error {
+  font-size: 13px;
+  color: var(--danger) !important;
+}
+.share-success {
+  font-size: 12px;
+  gap: 5px;
+  color: var(--secondary);
+}
+.share-profile > .button {
+  width: fit-content;
+}
+.share-inline {
+  gap: 5px;
+}
+.share-inline input.field {
+  padding: 8px 10px;
+}
+.sharing-absent,
+.share-recover {
+  max-width: 480px;
+  margin: auto;
+  padding: 17vh 24px 8vh;
+  text-align: center;
+  display: grid;
+  gap: 20px;
+  justify-items: center;
+}
+.share-dialog .share-recover {
+  padding: 10px 0;
+}
+.sharing-absent > a,
+.shared-home > header > a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--secondary);
+}
+.sharing-absent h1,
+.shared-home h1,
+.room-empty h1 {
+  font: 485 clamp(40px, 6vw, 57px)/1.07 var(--display);
+  letter-spacing: -0.047em;
+  text-wrap: balance;
+}
+.shared-home {
+  min-height: 100dvh;
+  background: color-mix(in srgb, var(--canvas) 61%, var(--paper));
+  position: relative;
+  isolation: isolate;
+  padding: 0 clamp(20px, 5vw, 84px) 90px;
+}
+.shared-home > header,
+.hub-head,
+.hub-heading,
+.hub-heading h2,
+.share-line > a,
+.reader-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+}
+.shared-home > header {
+  height: 81px;
+}
+.shared-home > header .brand {
+  font-size: 20px;
+}
+.shared-welcome {
+  max-width: 365px;
+  margin: clamp(50px, 14vh, 185px) auto 0;
+  display: grid;
+  gap: 18px;
+  animation: arrive 0.37s var(--ease);
+}
+.shared-welcome > p {
+  font-size: 14px;
+}
+.shared-welcome .share-login {
+  gap: 16px;
+}
+.shared-welcome .button {
+  padding: 13px;
+}
+.shared-home.is-signin::before {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: min(41vh, 36vw);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 85%);
+  background: url('/hero.webp') center 77% / cover;
+  z-index: -1;
+  opacity: 0.28;
+  pointer-events: none;
+}
+.shared-index {
+  max-width: 665px;
+  margin: clamp(48px, 10vh, 148px) auto 0;
+  gap: 50px;
+}
+.hub-head {
+  align-items: baseline;
+  gap: 15px;
+  flex-wrap: wrap;
+}
+.hub-head .button {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  justify-content: flex-start;
+  padding: 0;
+}
+.hub-heading {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 14px;
+}
+.hub-heading h2 {
+  font-size: 15px;
+  font-weight: 540;
+  letter-spacing: -0.032em;
+}
+.hub-heading h2 svg,
+.hub-group .share-line > svg,
+.hub-group .share-line > a svg {
+  color: var(--muted);
+}
+.hub-heading .button {
+  padding: 8px 12px;
+}
+.hub-group p {
+  padding: 18px 0 0;
+  max-width: 470px;
+}
+.hub-group .share-option,
+.hub-group .share-line {
+  padding: 13px 0;
+  font-size: 15px;
+}
+.hub-group .share-line > a {
+  display: block;
+}
+.hub-group .share-line > a svg {
+  display: inline;
+  vertical-align: middle;
+  margin-left: 5px;
+}
+.hub-group .share-line {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.hub-group .button.quiet {
+  padding: 8px;
+}
+.hub-group .share-line .hub-copied {
+  flex: none;
+  font-size: 12px;
+  color: var(--muted);
+}
+.public-page .note-title {
+  overflow-wrap: anywhere;
+  line-height: 1.1;
+  overflow: visible;
+}
+.public-page .paper {
+  padding-bottom: 6vh;
+}
+.public-page .prose {
+  min-height: 0;
+  color: var(--body);
+}
+.public-page .prose input,
+.public-page .prose .tiptap-mathematics-render {
+  pointer-events: none;
+}
+.public-page .prose a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.reader-foot {
+  margin-top: 80px;
+  border-top: 1px solid var(--line);
+  padding-top: 27px;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.reader-foot > div {
+  display: grid;
+  gap: 5px;
+  margin-right: auto;
+  font-size: 12px;
+  color: var(--secondary);
+}
+.reader-foot .button {
+  box-shadow: none;
+  font-size: 13px;
+  padding: 10px 12px;
+}
+.reader-foot .brand {
+  font-size: 20px;
+}
+@media (max-width: 600px) {
+  .share-dialog .dialog-inside {
+    padding: 16px 18px 20px;
+  }
+  .share-tabs {
+    gap: 18px;
+  }
+  .share-title h3 {
+    font-size: 24px;
+  }
+  .share-line {
+    gap: 7px;
+  }
+  .share-links {
+    gap: 5px;
+  }
+  .share-links .button {
+    font-size: 12px;
+    padding: 10px 11px;
+  }
+  .shared-home > header {
+    height: 64px;
+  }
+  .shared-home.is-signin::before {
+    height: 30vh;
+    opacity: 0.18;
+  }
+  .shared-index {
+    gap: 34px;
+  }
+  .reader-foot > div {
+    width: 100%;
+    margin-bottom: 11px;
+  }
+  .reader-foot .button {
+    padding: 10px;
+  }
+}
+@media print {
+  .public-page.workspace {
+    height: auto;
+    display: block;
+  }
+  .public-page .document-scroll {
+    overflow: visible;
+  }
+  .public-page .reader-foot {
+    display: none;
+  }
+}

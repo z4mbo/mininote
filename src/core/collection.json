@@ -1,0 +1,227 @@
+[
+  {
+    "id": "great-wave",
+    "label": "The Great Wave",
+    "artist": "Katsushika Hokusai",
+    "name": "Under the Wave off Kanagawa (Kanagawa oki nami ura), also known as The Great Wave, from the series \"Thirty-Six Views of Mount Fuji (Fugaku sanjūrokkei)\"",
+    "date": "1830/33",
+    "source": "https://www.artic.edu/artworks/24645",
+    "image": "b3974542-b9b4-7568-fc4b-966738f61d78"
+  },
+  {
+    "id": "summit",
+    "label": "Summer storm",
+    "artist": "Katsushika Hokusai",
+    "name": "Shower Below the Summit (Sanka hakuu), from the series \"Thirty-Six Views of Mount Fuji (Fugaku sanjurokkei)\"",
+    "date": "c. 1830/33",
+    "source": "https://www.artic.edu/artworks/87008",
+    "image": "bbb6d024-f931-2e2f-eb95-750991834b1c"
+  },
+  {
+    "id": "ejiri",
+    "label": "Wind at Ejiri",
+    "artist": "Katsushika Hokusai",
+    "name": "Ejiri in Suruga Province (Sunshu Ejiri), from the series \"Thirty-six Views of Mount Fuji (Fugaku sanjurokkei)\"",
+    "date": "c. 1830/33",
+    "source": "https://www.artic.edu/artworks/24800",
+    "image": "5f3cc8e1-a024-9d9c-4d75-a18c5fcbbe65"
+  },
+  {
+    "id": "satta",
+    "label": "Satta Peak",
+    "artist": "Utagawa Hiroshige",
+    "name": "Satta Peak in Suruga Province (Suruga Satta mine), from the series \"Thirty-six Views of Mount Fuji (Fuji sanjurokkei)\"",
+    "date": "1852",
+    "source": "https://www.artic.edu/artworks/19006",
+    "image": "e49c855c-78ed-87b5-6a7e-0283dfbad273"
+  },
+  {
+    "id": "katakura",
+    "label": "Green tea fields",
+    "artist": "Katsushika Hokusai",
+    "name": "The Tea Plantation of Katakura in Suruga Province (Sunshu Katakura chaen no Fuji), from the series \"Thirty-six Views of Mount Fuji (Fugaku sanjurokkei)\"",
+    "date": "c. 1830/33",
+    "source": "https://www.artic.edu/artworks/86985",
+    "image": "4c778fe4-64ac-ff00-20f8-9bc456507da4"
+  },
+  {
+    "id": "inume",
+    "label": "Inume Pass",
+    "artist": "Katsushika Hokusai",
+    "name": "Inume Pass in Kai Province (Koshu Inume-toge), from the series \"Thirty-six Views of Mount Fuji (Fugaku sanjurokkei)\"",
+    "date": "c. 1830/33",
+    "source": "https://www.artic.edu/artworks/24794",
+    "image": "8b1e0f38-cf78-74be-29c1-26b2d64462e0"
+  },
+  {
+    "id": "isawa",
+    "label": "First light",
+    "artist": "Katsushika Hokusai",
+    "name": "Dawn at Isawa in Kai Province (Koshu Isawa no akatsuki), from the series \"Thirty-six Views of Mount Fuji (Fugaku sanjurokkei)\"",
+    "date": "c. 1830/33",
+    "source": "https://www.artic.edu/artworks/24604",
+    "image": "fdbad9fc-7e08-213d-1e6c-9354afca4e1f"
+  },
+  {
+    "id": "blossoms",
+    "label": "Fuji in bloom",
+    "artist": "Katsushika Hokusai",
+    "name": "Mount Fuji with Cherry Trees in Bloom",
+    "date": "c. 1801/05",
+    "source": "https://www.artic.edu/artworks/81248",
+    "image": "0b20c446-9a86-f638-6ad8-9fbd57352146"
+  },
+  {
+    "id": "mist",
+    "label": "Morning mist",
+    "artist": "Utagawa Hiroshige",
+    "name": "Mishima: Morning Mist (Mishima, asagiri), from the series \"Fifty-three Stations of the Tokaido Road (Tokaido gojusan tsugi no uchi),\" also known as the Hoeido Tokaido",
+    "date": "c. 1833/34",
+    "source": "https://www.artic.edu/artworks/10926",
+    "image": "c047003a-949c-a581-7c5a-2c415e8cac75"
+  },
+  {
+    "id": "seba",
+    "label": "Seba",
+    "artist": "Utagawa Hiroshige",
+    "name": "No. 32: Seba, from the series \"Sixty-nine Stations of the Kisokaido (Kisokaido rokujukyu tsugi no uchi)\"",
+    "date": "c. 1835/38",
+    "source": "https://www.artic.edu/artworks/11054",
+    "image": "f7a5cc17-a592-2068-49db-fbc068e9491c"
+  },
+  {
+    "id": "inokashira",
+    "label": "Winter shrine",
+    "artist": "Utagawa Hiroshige",
+    "name": "Snow at Benzaiten Shrine in Inokashira Pond (Inokashira no ike Benzaiten no yashiro yuki no kei), from the series \"Snow, Moon, and Flowers at Famous Places (Meisho setsugekka)\"",
+    "date": "c. 1844/45",
+    "source": "https://www.artic.edu/artworks/19040",
+    "image": "880f5bf5-4675-c0aa-2e39-1eec70e6c9df"
+  },
+  {
+    "id": "kiyomizu",
+    "label": "Kiyomizu",
+    "artist": "Utagawa Hiroshige",
+    "name": "Kiyomizu Temple, from the series \"Famous Places in Kyoto (Kyoto meisho no uchi)\"",
+    "date": "c. 1834",
+    "source": "https://www.artic.edu/artworks/25340",
+    "image": "2d0aab37-aed7-11ac-2a64-70622197f60e"
+  },
+  {
+    "id": "waterloo",
+    "label": "Waterloo Bridge",
+    "artist": "Claude Monet",
+    "name": "Waterloo Bridge, Sunlight Effect",
+    "date": "1903",
+    "source": "https://www.artic.edu/artworks/20701",
+    "image": "827d02ef-6765-9728-c07e-52ad22b73fd3"
+  },
+  {
+    "id": "lilies",
+    "label": "Water lilies",
+    "artist": "Claude Monet",
+    "name": "Water Lilies",
+    "date": "1906",
+    "source": "https://www.artic.edu/artworks/16568",
+    "image": "3c27b499-af56-f0d5-93b5-a7f2f1ad5813"
+  },
+  {
+    "id": "train",
+    "label": "Gare Saint-Lazare",
+    "artist": "Claude Monet",
+    "name": "Arrival of the Normandy Train, Gare Saint-Lazare",
+    "date": "1877",
+    "source": "https://www.artic.edu/artworks/16571",
+    "image": "0f1cc0e0-e42e-be16-3f71-2022da38cb93"
+  },
+  {
+    "id": "pourville",
+    "label": "Cliff walk",
+    "artist": "Claude Monet",
+    "name": "Cliff Walk at Pourville",
+    "date": "1882",
+    "source": "https://www.artic.edu/artworks/14620",
+    "image": "b0effb1c-ff23-bbaa-f809-9fd94e31c1a0"
+  },
+  {
+    "id": "snow",
+    "label": "Amber snow",
+    "artist": "Claude Monet",
+    "name": "Stacks of Wheat (Sunset, Snow Effect)",
+    "date": "1890–91",
+    "source": "https://www.artic.edu/artworks/81545",
+    "image": "be0d3e50-a600-6f33-ea8f-16a34d892442"
+  },
+  {
+    "id": "garden",
+    "label": "The poet’s garden",
+    "artist": "Vincent van Gogh",
+    "name": "The Poet's Garden",
+    "date": "1888",
+    "source": "https://www.artic.edu/artworks/14586",
+    "image": "fa5aaa98-8095-07d6-3b7d-3dfccc518191"
+  },
+  {
+    "id": "fishing",
+    "label": "Spring on the Seine",
+    "artist": "Vincent van Gogh",
+    "name": "Fishing in Spring, the Pont de Clichy (Asnières)",
+    "date": "1887",
+    "source": "https://www.artic.edu/artworks/109314",
+    "image": "5512cee9-6d00-d01b-b0be-ac7843cc8f76"
+  },
+  {
+    "id": "seurat",
+    "label": "Sunday afternoon",
+    "artist": "Georges Seurat",
+    "name": "A Sunday on La Grande Jatte — 1884",
+    "date": "1884–86, border added 1888–89",
+    "source": "https://www.artic.edu/artworks/27992",
+    "image": "2d484387-2509-5e8e-2c43-22f9981972eb"
+  },
+  {
+    "id": "paris",
+    "label": "Rain in Paris",
+    "artist": "Gustave Caillebotte",
+    "name": "Paris Street; Rainy Day",
+    "date": "1877",
+    "source": "https://www.artic.edu/artworks/20684",
+    "image": "f8fd76e9-c396-5678-36ed-6a348c904d27"
+  },
+  {
+    "id": "marseille",
+    "label": "Marseille",
+    "artist": "Paul Cezanne",
+    "name": "The Bay of Marseille, Seen from L'Estaque",
+    "date": "c. 1885",
+    "source": "https://www.artic.edu/artworks/16487",
+    "image": "d4ca6321-8656-3d3f-a362-2ee297b2b813"
+  },
+  {
+    "id": "poplars",
+    "label": "Two poplars",
+    "artist": "Vasily Kandinsky",
+    "name": "Landscape with Two Poplars",
+    "date": "1912",
+    "source": "https://www.artic.edu/artworks/8980",
+    "image": "9694ca0c-c4c4-e48d-566f-4d248990cff4"
+  },
+  {
+    "id": "murnau",
+    "label": "Murnau",
+    "artist": "Vasily Kandinsky",
+    "name": "Houses at Murnau",
+    "date": "1909",
+    "source": "https://www.artic.edu/artworks/129849",
+    "image": "3f732b69-0ae7-7d1e-ad53-e20b0cc2de72"
+  },
+  {
+    "id": "nocturne",
+    "label": "Blue and gold",
+    "artist": "James McNeill Whistler",
+    "name": "Nocturne: Blue and Gold—Southampton Water",
+    "date": "1872",
+    "source": "https://www.artic.edu/artworks/56905",
+    "image": "50034c7f-ce51-00f1-430e-a6f7efc233fc"
+  }
+]

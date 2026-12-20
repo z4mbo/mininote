@@ -1,279 +1,490 @@
-import {storage} from './db'
-import {canPick,chooseFolder,desktop,openDisk} from './disk'
-import {dirty, makeNote, resolveNote, type Disk, type Note, type Snapshot, type Vault} from './model'
-import {assertText,availablePath,cleanTitle,dirname,join,keyForPath,title,validatePath} from './paths'
-import {reconcile} from './reconcile'
-import {starterNotes} from './starter'
+import type { exchange } from '../sync/client'
+import { imagePath } from './assets'
+import { storage } from './db'
+import { canPick, chooseFolder, desktop, openDisk } from './disk'
+import {
+  dirty,
+  makeNote,
+  resolveNote,
+  type Disk,
+  type Note,
+  type Snapshot,
+  type Vault,
+} from './model'
+import {
+  assertText,
+  availablePath,
+  cleanTitle,
+  dirname,
+  extension,
+  join,
+  keyForPath,
+  title,
+  validatePath,
+} from './paths'
+import { reconcile } from './reconcile'
+import { starterNotes } from './starter'
 
-export function message(e:unknown){return e instanceof Error ? e.message : String(e)}
+export function message(e: unknown) {
+  return e instanceof Error ? e.message : String(e)
+}
 
 export class Notebook {
-  demo=false
-  private listeners=new Set<()=>void>()
-  private snapshot!:Snapshot
-  private disk?:Disk
-  private pending=new Set<Promise<void>>()
-  private timer?:ReturnType<typeof setTimeout>
-  private writing?:Promise<void>
-  private checkpointAt=new Map<string,number>()
-  private moving=false
-
-  subscribe=(cb:()=>void)=>{this.listeners.add(cb);return ()=>{this.listeners.delete(cb)}}
-  state=()=>this.snapshot
-  private notify(change:Partial<Snapshot>){
-    this.snapshot={...this.snapshot,...change}
-    for(const cb of this.listeners)cb()
+  demo = false
+  private listeners = new Set<() => void>()
+  private snapshot!: Snapshot
+  private disk?: Disk
+  private images: string[] = []
+  picture = async (value: string, source: string) => {
+    const resolved = imagePath(this.images, value, source)
+    if (resolved && this.disk?.image) return this.disk.image(resolved)
   }
-  warn=(warning?:string)=>this.notify({warning})
-  fail=(e:unknown)=>this.notify({error:message(e)})
-  private track(job:Promise<void>){
+  private pending = new Set<Promise<void>>()
+  private timer?: ReturnType<typeof setTimeout>
+  private writing?: Promise<void>
+  private checkpointAt = new Map<string, number>()
+  private moving = false
+
+  subscribe = (cb: () => void) => {
+    this.listeners.add(cb)
+    return () => {
+      this.listeners.delete(cb)
+    }
+  }
+  state = () => this.snapshot
+  private notify(change: Partial<Snapshot>) {
+    this.snapshot = { ...this.snapshot, ...change }
+    for (const cb of this.listeners) cb()
+  }
+  warn = (warning?: string) => this.notify({ warning })
+  fail = (e: unknown) => this.notify({ error: message(e) })
+  private track(job: Promise<void>) {
     this.pending.add(job)
-    void job.catch(this.fail).finally(()=>{
+    void job.catch(this.fail).finally(() => {
       this.pending.delete(job)
-      if(!this.pending.size&&!this.writing&&!this.timer)this.notify({busy:false})
+      if (!this.pending.size && !this.writing && !this.timer) this.notify({ busy: false })
     })
   }
-  private async drain(){
-    while(this.pending.size)await Promise.all([...this.pending])
+  private async drain() {
+    while (this.pending.size) await Promise.all([...this.pending])
   }
-  private async init(){
-    const vaults=await storage.vaults()
-    const previous=await storage.get<string>('lastVault')
-    let vault=vaults.find(v=>v.id===previous)??vaults[0]
-    if(!vault){
-      const defaultDesktop=desktop ? await chooseFolder(true):null
-      vault=defaultDesktop??{id:crypto.randomUUID(),kind:'browser',name:'Personal',folders:[]}
-      const notes=defaultDesktop?[]:starterNotes()
-      vault.selected=notes[0]?.id
-      await storage.save(vault.id,notes)
+  private async init() {
+    const vaults = await storage.vaults()
+    const previous = await storage.get<string>('lastVault')
+    let vault = vaults.find((v) => v.id === previous) ?? vaults[0]
+    if (!vault) {
+      const defaultDesktop = desktop ? await chooseFolder(true) : null
+      vault = defaultDesktop ?? {
+        id: crypto.randomUUID(),
+        kind: 'browser',
+        name: 'Personal',
+        folders: [],
+      }
+      const notes = defaultDesktop ? [] : starterNotes()
+      vault.selected = notes[0]?.id
+      await storage.save(vault.id, notes)
       await storage.vault(vault)
       vaults.push(vault)
     }
-    await this.activate(vault,vaults,false)
-    if(desktop && !previous && this.disk && !this.snapshot.notes.length && !this.snapshot.error){
+    await this.activate(vault, vaults, false)
+    if (desktop && !previous && this.disk && !this.snapshot.notes.length && !this.snapshot.error) {
       this.addNotes(starterNotes())
     }
     return this
   }
-  static open(){return new Notebook().init()}
-  static preview(){
-    const book=new Notebook()
-    const notes=starterNotes()
-    const vault:Vault={id:'preview',kind:'browser',name:'Personal',folders:[],selected:notes[0].id}
-    book.demo=true
-    book.snapshot={vault,vaults:[vault],active:notes[0].id,notes,busy:false,rev:0}
+  static open() {
+    return new Notebook().init()
+  }
+  static preview() {
+    const book = new Notebook()
+    const notes = starterNotes()
+    const vault: Vault = {
+      id: 'preview',
+      kind: 'browser',
+      name: 'Personal',
+      folders: [],
+      selected: notes[0].id,
+    }
+    book.demo = true
+    book.snapshot = { vault, vaults: [vault], active: notes[0].id, notes, busy: false, rev: 0 }
     return book
   }
 
-  private async activate(vault:Vault,vaults:Vault[],prompt:boolean,disk?:Disk){
+  private async activate(vault: Vault, vaults: Vault[], prompt: boolean, disk?: Disk) {
     // Permission prompts must be directly associated with a user gesture.
-    let warning:string|undefined
-    try{disk??=await openDisk(vault,prompt)}catch(e){warning=message(e)}
-    const notes=await storage.entries(vault.id)
-    const active=notes.find(n=>n.id===vault.selected&&!n.trashed)??notes.find(n=>!n.trashed)
-    this.disk=disk
-    this.notify({vault,vaults,active:active?.id??null,notes,busy:false,error:undefined,warning,
-      isDetached:vault.kind!=='browser'&&!this.disk,rev:(this.snapshot?.rev??0)+1})
-    await storage.set('lastVault',vault.id)
-    if(this.disk)await this.refresh()
+    let warning: string | undefined
+    try {
+      disk ??= await openDisk(vault, prompt)
+    } catch (e) {
+      warning = message(e)
+    }
+    const notes = await storage.entries(vault.id)
+    const active =
+      notes.find((n) => n.id === vault.selected && !n.trashed) ?? notes.find((n) => !n.trashed)
+    this.disk = disk
+    this.images = []
+    this.notify({
+      vault,
+      vaults,
+      active: active?.id ?? null,
+      notes,
+      busy: false,
+      error: undefined,
+      warning,
+      isDetached: vault.kind !== 'browser' && !this.disk,
+      rev: (this.snapshot?.rev ?? 0) + 1,
+    })
+    await storage.set('lastVault', vault.id)
+    if (this.disk) await this.refresh()
   }
 
-  private async switchTo(vault:Vault,disk?:Disk){
+  private async switchTo(vault: Vault, disk?: Disk) {
     await this.flush()
-    if(this.snapshot.error)throw new Error('Resolve the save error before switching vaults.')
+    if (this.snapshot.error) throw new Error('Resolve the save error before switching vaults.')
     await storage.vault(vault)
-    await this.activate(vault,await storage.vaults(),true,disk)
+    await this.activate(vault, await storage.vaults(), true, disk)
   }
-  async switchVault(id:string){
-    const vault=this.snapshot.vaults.find(v=>v.id===id)
-    if(!vault)throw new Error('This vault no longer exists.')
-    const disk=await openDisk(vault,true)
-    await this.switchTo(vault,disk)
+  async switchVault(id: string) {
+    const vault = this.snapshot.vaults.find((v) => v.id === id)
+    if (!vault) throw new Error('This vault no longer exists.')
+    const disk = await openDisk(vault, true)
+    await this.switchTo(vault, disk)
   }
-  async createVault(name:string){
-    if(!name.trim())throw new Error('Give this vault a name.')
-    await this.switchTo({name:name.trim(),kind:'browser',id:crypto.randomUUID(),folders:[]})
+  async createVault(name: string) {
+    if (!name.trim()) throw new Error('Give this vault a name.')
+    await this.switchTo({
+      name: name.trim(),
+      kind: 'browser',
+      id: crypto.randomUUID(),
+      folders: [],
+    })
   }
-  async pick(){
-    if(!canPick)throw new Error('Folder access requires the desktop app, Chrome or Edge.')
-    const chosen=await chooseFolder()
-    if(!chosen)return false
-    for(const v of this.snapshot.vaults){
-      if(v.id===chosen.id || (v.handle&&chosen.handle&&await v.handle.isSameEntry(chosen.handle))){
+  async pick() {
+    if (!canPick) throw new Error('Folder access requires the desktop app, Chrome or Edge.')
+    const chosen = await chooseFolder()
+    if (!chosen) return false
+    for (const v of this.snapshot.vaults) {
+      if (
+        v.id === chosen.id ||
+        (v.handle && chosen.handle && (await v.handle.isSameEntry(chosen.handle)))
+      ) {
         await this.switchVault(v.id)
         return true
       }
     }
-    const disk=await openDisk(chosen,true)
-    if(!disk)throw new Error('Access to the folder was denied.')
-    await this.switchTo(chosen,disk)
+    const disk = await openDisk(chosen, true)
+    if (!disk) throw new Error('Access to the folder was denied.')
+    await this.switchTo(chosen, disk)
     return true
   }
-  async reconnect(){
-    const disk=await openDisk(this.snapshot.vault,true)
-    if(!disk)throw new Error('Allow read and write access to reconnect this vault.')
-    this.disk=disk
-    this.notify({isDetached:false})
+  async reconnect() {
+    const disk = await openDisk(this.snapshot.vault, true)
+    if (!disk) throw new Error('Allow read and write access to reconnect this vault.')
+    this.disk = disk
+    this.notify({ isDetached: false })
     await this.refresh()
   }
-  private updateVault(change:Partial<Vault>){
-    const vault={...this.snapshot.vault,...change}
-    this.notify({vault,vaults:this.snapshot.vaults.map(v=>v.id===vault.id?vault:v)})
-    if(!this.demo)this.track(storage.vault(vault))
+  private updateVault(change: Partial<Vault>) {
+    const vault = { ...this.snapshot.vault, ...change }
+    this.notify({ vault, vaults: this.snapshot.vaults.map((v) => (v.id === vault.id ? vault : v)) })
+    if (!this.demo) this.track(storage.vault(vault))
   }
-  async refresh(){
-    if(!this.disk||this.moving)return
-    this.moving=true
-    const vaultId=this.snapshot.vault.id
-    try{
-      clearTimeout(this.timer);this.timer=undefined
+  async refresh() {
+    if (!this.disk || this.moving) return
+    this.moving = true
+    const vaultId = this.snapshot.vault.id
+    try {
+      clearTimeout(this.timer)
+      this.timer = undefined
       await this.writing
       await this.drain()
-      const {files,skipped}=await this.disk.scan()
-      if(vaultId!==this.snapshot.vault.id)return
-      const {notes,conflicts}=reconcile(this.snapshot.notes,files,skipped)
-      const changes=notes.filter((n,i)=>n!==this.snapshot.notes[i] && (n.path!==this.snapshot.notes[i]?.path ||
-        n.text!==this.snapshot.notes[i]?.text || n.trashed!==this.snapshot.notes[i]?.trashed ||
-        n.disk?.text!==this.snapshot.notes[i]?.disk?.text||n.disk?.path!==this.snapshot.notes[i]?.disk?.path))
-      for(const n of changes){
-        const previous=this.snapshot.notes.find(p=>p.id===n.id)
-        if(previous&&previous.text!==n.text)this.track(storage.checkpoint(previous,true))
+      const { files, skipped, images = [] } = await this.disk.scan()
+      if (vaultId !== this.snapshot.vault.id) return
+      this.images = images
+      const { notes, conflicts } = reconcile(this.snapshot.notes, files, skipped)
+      const changes = notes.filter(
+        (n, i) =>
+          n !== this.snapshot.notes[i] &&
+          (n.path !== this.snapshot.notes[i]?.path ||
+            n.text !== this.snapshot.notes[i]?.text ||
+            n.trashed !== this.snapshot.notes[i]?.trashed ||
+            n.disk?.text !== this.snapshot.notes[i]?.disk?.text ||
+            n.disk?.path !== this.snapshot.notes[i]?.disk?.path),
+      )
+      for (const n of changes) {
+        const previous = this.snapshot.notes.find((p) => p.id === n.id)
+        if (previous && previous.text !== n.text) this.track(storage.checkpoint(previous, true))
       }
-      const active=notes.find(n=>n.id===this.snapshot.active&&!n.trashed)??notes.find(n=>!n.trashed)
-      const changedActive=changes.some(n=>n.id===active?.id)
-      const warnings=[conflicts?'A file changed elsewhere. Your edits are safe in a separate local copy.':'',
-        skipped?skipped+' unsupported or oversized entries were left untouched.':''].filter(Boolean)
-      this.notify({notes,active:active?.id??null,rev:this.snapshot.rev+(changedActive?1:0),
-        error:undefined,warning:warnings.join(' ')||this.snapshot.warning})
-      this.track(storage.save(vaultId,changes))
-    }catch(e){this.fail(e)}
-    finally{this.moving=false}
-    if(!this.snapshot.error)await this.flush()
+      const active =
+        notes.find((n) => n.id === this.snapshot.active && !n.trashed) ??
+        notes.find((n) => !n.trashed)
+      const changedActive = changes.some((n) => n.id === active?.id)
+      const warnings = [
+        conflicts ? 'A file changed elsewhere. Your edits are safe in a separate local copy.' : '',
+        skipped ? skipped + ' unsupported or oversized entries were left untouched.' : '',
+      ].filter(Boolean)
+      this.notify({
+        notes,
+        active: active?.id ?? null,
+        rev: this.snapshot.rev + (changedActive ? 1 : 0),
+        error: undefined,
+        warning: warnings.join(' ') || this.snapshot.warning,
+      })
+      this.track(storage.save(vaultId, changes))
+    } catch (e) {
+      this.fail(e)
+    } finally {
+      this.moving = false
+    }
+    if (!this.snapshot.error) await this.flush()
   }
-  private replace(notes:Note[],changed:Note[],active=this.snapshot.active,rev=this.snapshot.rev){
-    this.notify({notes,active,rev,busy:!this.demo})
-    if(this.demo)return
-    this.track(storage.save(this.snapshot.vault.id,changed))
-    if(this.disk){
+  private replace(
+    notes: Note[],
+    changed: Note[],
+    active = this.snapshot.active,
+    rev = this.snapshot.rev,
+  ) {
+    this.notify({ notes, active, rev, busy: !this.demo })
+    if (this.demo) return
+    this.track(storage.save(this.snapshot.vault.id, changed))
+    if (this.disk) {
       clearTimeout(this.timer)
-      this.timer=setTimeout(()=>void this.flush(),350)
+      this.timer = setTimeout(() => void this.flush(), 350)
     }
   }
-  private async writeOut(){
-    if(!this.disk)return
-    let acknowledged=0
-    while(this.disk){
-      const n=this.snapshot.notes.find(dirty)
-      if(!n)break
-      const old=n.disk
-      if(!n.trashed){
-        await this.disk.write(n.path,n.text,old?.path===n.path?old.text:null)
+  private async writeOut() {
+    if (!this.disk) return
+    let acknowledged = 0
+    while (this.disk) {
+      const n = this.snapshot.notes.find(dirty)
+      if (!n) break
+      const old = n.disk
+      if (!n.trashed) {
+        await this.disk.write(n.path, n.text, old?.path === n.path ? old.text : null)
       }
-      if(old&&(n.trashed||old.path!==n.path)){
-        await this.disk.trash(old.path,old.text)
+      if (old && (n.trashed || old.path !== n.path)) {
+        await this.disk.trash(old.path, old.text)
       }
-      const live=this.snapshot.notes.find(item=>item.id===n.id)
-      if(!live)continue
-      const saved={...live,disk:n.trashed?undefined:{path:n.path,text:n.text}}
-      this.notify({notes:this.snapshot.notes.map(item=>item===live?saved:item)})
-      await storage.save(this.snapshot.vault.id,[saved])
+      const live = this.snapshot.notes.find((item) => item.id === n.id)
+      if (!live) continue
+      const saved = { ...live, disk: n.trashed ? undefined : { path: n.path, text: n.text } }
+      this.notify({ notes: this.snapshot.notes.map((item) => (item === live ? saved : item)) })
+      await storage.save(this.snapshot.vault.id, [saved])
       acknowledged++
     }
-    if(acknowledged)this.notify({error:undefined})
+    if (acknowledged) this.notify({ error: undefined })
   }
-  async flush(){
-    clearTimeout(this.timer);this.timer=undefined
-    if(this.moving)return
-    try{
+  async flush() {
+    clearTimeout(this.timer)
+    this.timer = undefined
+    if (this.moving) return
+    try {
       await this.drain()
-      if(this.writing)await this.writing
-      if(this.disk&&!this.writing&&this.snapshot.notes.some(dirty)){
-        this.notify({busy:true})
-        this.writing=this.writeOut().finally(()=>{this.writing=undefined})
+      if (this.writing) await this.writing
+      if (this.disk && !this.writing && this.snapshot.notes.some(dirty)) {
+        this.notify({ busy: true })
+        this.writing = this.writeOut().finally(() => {
+          this.writing = undefined
+        })
         await this.writing
       }
-    }catch(e){this.fail(e)}
-    finally{if(!this.pending.size&&!this.timer&&!this.writing)this.notify({busy:false})}
+    } catch (e) {
+      this.fail(e)
+    } finally {
+      if (!this.pending.size && !this.timer && !this.writing) this.notify({ busy: false })
+    }
   }
-  select=(id:string|null)=>{
-    if(id===this.snapshot.active)return
-    if(id&&!this.snapshot.notes.some(n=>n.id===id&&!n.trashed))return
-    this.notify({active:id})
-    this.updateVault({selected:id??undefined})
+  select = (id: string | null) => {
+    if (id === this.snapshot.active) return
+    if (id && !this.snapshot.notes.some((n) => n.id === id && !n.trashed)) return
+    this.notify({ active: id })
+    this.updateVault({ selected: id ?? undefined })
   }
-  private change(id:string,patch:Partial<Note>,reset=false){
-    const note=this.snapshot.notes.find(n=>n.id===id)
-    if(!note)return
-    const next={...note,...patch}
-    const notes=this.snapshot.notes.map(n=>n===note?next:n)
-    const active=next.trashed&&this.snapshot.active===id?notes.find(n=>!n.trashed)?.id??null:this.snapshot.active
-    this.replace(notes,[next],active,this.snapshot.rev+(reset?1:0))
-    if(active!==this.snapshot.vault.selected)this.updateVault({selected:active??undefined})
+  private change(id: string, patch: Partial<Note>, reset = false) {
+    const note = this.snapshot.notes.find((n) => n.id === id)
+    if (!note) return
+    const next = { ...note, ...patch }
+    const notes = this.snapshot.notes.map((n) => (n === note ? next : n))
+    const active =
+      next.trashed && this.snapshot.active === id
+        ? (notes.find((n) => !n.trashed)?.id ?? null)
+        : this.snapshot.active
+    this.replace(notes, [next], active, this.snapshot.rev + (reset ? 1 : 0))
+    if (active !== this.snapshot.vault.selected) this.updateVault({ selected: active ?? undefined })
   }
-  private paths(except?:string){
-    return this.snapshot.notes.filter(n=>!n.trashed&&n.id!==except).map(n=>n.path)
+  private paths(except?: string) {
+    return this.snapshot.notes.filter((n) => !n.trashed && n.id !== except).map((n) => n.path)
   }
-  addNotes(notes:Note[]){
-    if(!notes.length)return
-    const paths=this.paths()
-    const added=notes.map(n=>{
+  addNotes(notes: Note[]) {
+    if (!notes.length) return
+    const paths = this.paths()
+    const added = notes.map((n) => {
       assertText(n.text)
-      const path=availablePath(dirname(n.path),title(n.path),paths)
+      const path = availablePath(dirname(n.path), title(n.path), paths, extension(n.path))
       paths.push(path)
-      return {...n,path}
+      return { ...n, path }
     })
-    this.replace([...added,...this.snapshot.notes],added)
+    this.replace([...added, ...this.snapshot.notes], added)
     this.select(added[0].id)
   }
-  create=(folder='',name='Untitled',text='')=>{
-    const n=makeNote(availablePath(folder,cleanTitle(name),this.paths()),text)
+  create = (folder = '', name = 'Untitled', text = '') => {
+    const n = makeNote(availablePath(folder, cleanTitle(name), this.paths()), text)
     this.addNotes([n])
     return n.id
   }
-  duplicate=(n:Note)=>this.create(dirname(n.path),title(n.path)+' copy',n.text)
-  edit=(id:string,text:string,reset=false)=>{
-    const note=this.snapshot.notes.find(n=>n.id===id)
-    if(!note||note.text===text)return
-    try{assertText(text)}catch(e){this.fail(e);return}
-    const now=Date.now()
-    if(!this.demo&&(reset||now-(this.checkpointAt.get(id)??0)>300000)){
-      this.track(storage.checkpoint(note,reset))
-      this.checkpointAt.set(id,now)
+  duplicate = (n: Note) =>
+    this.create(dirname(n.path), title(n.path) + ' copy' + extension(n.path), n.text)
+  edit = (id: string, text: string, reset = false) => {
+    const note = this.snapshot.notes.find((n) => n.id === id)
+    if (!note || note.text === text) return
+    try {
+      assertText(text)
+    } catch (e) {
+      this.fail(e)
+      return
     }
-    this.change(id,{text,modified:now},reset)
+    const now = Date.now()
+    if (!this.demo && (reset || now - (this.checkpointAt.get(id) ?? 0) > 300000)) {
+      this.track(storage.checkpoint(note, reset))
+      this.checkpointAt.set(id, now)
+    }
+    this.change(id, { text, modified: now }, reset)
   }
-  rename=(n:Note,name:string,folder=dirname(n.path))=>{
-    const clean=name.trim().replace(/\.md$/i,'').trim()
-    if(!clean||clean.includes('/'))throw new Error('Enter a filename without slashes.')
-    const path=validatePath(join(folder,clean+'.md'))
-    if(n.path===path)return
-    if(this.disk && keyForPath(path)===keyForPath(n.path))throw new Error('Rename to an intermediate filename before changing case.')
-    if(this.paths(n.id).some(p=>keyForPath(p)===keyForPath(path)))throw new Error('A note with that name already exists here.')
-    this.change(n.id,{path,modified:Date.now()})
+  rename = (n: Note, name: string, folder = dirname(n.path)) => {
+    const clean = name
+      .trim()
+      .replace(/\.(md|tex)$/i, '')
+      .trim()
+    if (!clean || clean.includes('/')) throw new Error('Enter a filename without slashes.')
+    const path = validatePath(join(folder, clean + extension(n.path)))
+    if (n.path === path) return
+    if (this.disk && keyForPath(path) === keyForPath(n.path))
+      throw new Error('Rename to an intermediate filename before changing case.')
+    if (this.paths(n.id).some((p) => keyForPath(p) === keyForPath(path)))
+      throw new Error('A note with that name already exists here.')
+    this.change(n.id, { path, modified: Date.now() })
   }
-  async addFolder(name:string){
-    const path=validatePath(name.trim(),true)
-    if(this.disk)await this.disk.mkdir(path)
-    this.updateVault({folders:[...new Set([...this.snapshot.vault.folders,path])]})
+  async addFolder(name: string) {
+    const path = validatePath(name.trim(), true)
+    if (this.disk) await this.disk.mkdir(path)
+    this.updateVault({ folders: [...new Set([...this.snapshot.vault.folders, path])] })
   }
-  favorite=(n:Note)=>this.change(n.id,{favorite:!n.favorite})
-  cover=(n:Note,cover:Note['cover'])=>this.change(n.id,{cover})
-  trash=(n:Note)=>this.change(n.id,{trashed:Date.now()})
-  restore=(n:Note)=>{
-    const path=availablePath(dirname(n.path),title(n.path),this.paths(n.id))
-    this.change(n.id,{path,trashed:undefined})
+  setDefaultFolder(folder: string) {
+    if (folder) validatePath(folder, true)
+    this.updateVault({ defaultFolder: folder })
+  }
+  applyDraft(source: Note, text: string, added: Note[] = []) {
+    const original = this.snapshot.notes.find((n) => n.id === source.id && !n.trashed)
+    if (!original || original.text !== source.text || original.path !== source.path)
+      throw new Error('This note changed. Review the latest version and try again.')
+    const paths = new Set(this.paths().map(keyForPath))
+    for (const n of added) {
+      assertText(n.text)
+      const key = keyForPath(validatePath(n.path))
+      if (paths.has(key)) throw new Error('Another note already has this name.')
+      paths.add(key)
+    }
+    assertText(text)
+    const updated = { ...original, text, modified: Date.now() }
+    if (!this.demo) this.track(storage.checkpoint(original, true))
+    this.replace(
+      [...added, ...this.snapshot.notes.map((n) => (n === original ? updated : n))],
+      [updated, ...added],
+      this.snapshot.active,
+      this.snapshot.rev + 1,
+    )
+  }
+  async configureSync(connection?: Vault['connection']) {
+    const previous = this.snapshot.vault.connection
+    this.updateVault({ connection })
+    await this.drain()
+    if (previous && previous.id !== connection?.id) {
+      await storage.remove('key:' + previous.id)
+      await storage.remove('base:' + previous.id)
+    }
+  }
+  availableForSync() {
+    return !this.moving && !this.snapshot.isDetached && !this.snapshot.error && !this.writing
+  }
+  applySync(result: Awaited<ReturnType<typeof exchange>>) {
+    if (!result.update) return
+    const { texts, accepted, conflicts } = result
+    const { notes, rev, active } = this.snapshot
+    const existing = new Map(notes.filter((n) => !n.trashed).map((n) => [keyForPath(n.path), n]))
+    const next = notes.filter((n) => n.trashed)
+    const changes: Note[] = []
+    const previous = notes.find((n) => n.id === active)
+    const conflict = previous && conflicts.get(keyForPath(previous.path))
+    for (const f of accepted.data.files) {
+      const key = keyForPath(f.path)
+      const n = existing.get(key)
+      existing.delete(key)
+      const text = texts.get(f.hash)
+      if (text === undefined) throw new Error('Some files have not finished downloading.')
+      if (
+        n &&
+        n.text === text &&
+        n.path === f.path &&
+        !!n.favorite === !!f.favorite &&
+        n.cover === f.cover &&
+        n.coverY === f.coverY
+      ) {
+        next.push(n)
+        continue
+      }
+      const updated = {
+        ...(n ?? makeNote(f.path)),
+        text,
+        path: f.path,
+        modified: f.modified,
+        favorite: f.favorite,
+        cover: f.cover,
+        coverY: f.coverY,
+      }
+      if (n && n.text !== text) this.track(storage.checkpoint(n, true))
+      next.push(updated)
+      changes.push(updated)
+    }
+    for (const n of existing.values()) {
+      const deleted = { ...n, trashed: Date.now() }
+      changes.push(deleted)
+      next.push(deleted)
+    }
+    const selected =
+      next.find((n) => !n.trashed && (conflict ? n.path === conflict : n.id === active)) ??
+      next.find((n) => !n.trashed)
+    this.replace(
+      next,
+      changes,
+      selected?.id ?? null,
+      rev + Number(selected?.text !== previous?.text),
+    )
+    if (selected?.id !== active) this.updateVault({ selected: selected?.id })
+    if (conflicts.size)
+      this.warn(
+        'Conflicting edits were kept in separate notes. Search for “conflict” to compare them.',
+      )
+  }
+  favorite = (n: Note) => this.change(n.id, { favorite: !n.favorite, modified: Date.now() })
+  cover = (n: Note, cover: Note['cover'], coverY?: number) =>
+    this.change(n.id, { cover, coverY, modified: Date.now() })
+  trash = (n: Note) => this.change(n.id, { trashed: Date.now() })
+  restore = (n: Note) => {
+    const path = availablePath(dirname(n.path), title(n.path), this.paths(n.id), extension(n.path))
+    this.change(n.id, { path, trashed: undefined })
     this.select(n.id)
   }
-  async purge(n:Note){
+  async purge(n: Note) {
     await this.flush()
-    const current=this.snapshot.notes.find(item=>item.id===n.id)
-    if(!current?.trashed||current.disk)throw new Error('Finish moving the file to the trash first.')
-    if(!this.demo)await storage.forgetNote(this.snapshot.vault.id,n.id)
-    this.notify({notes:this.snapshot.notes.filter(item=>item.id!==n.id)})
+    const current = this.snapshot.notes.find((item) => item.id === n.id)
+    if (!current?.trashed || current.disk)
+      throw new Error('Finish moving the file to the trash first.')
+    if (!this.demo) await storage.forgetNote(this.snapshot.vault.id, n.id)
+    this.notify({ notes: this.snapshot.notes.filter((item) => item.id !== n.id) })
   }
-  follow=(value:string)=>{
-    const n=resolveNote(this.snapshot.notes,value)
-    if(n)this.select(n.id)
-    else this.create('',cleanTitle(value))
+  follow = (value: string) => {
+    const n = resolveNote(this.snapshot.notes, value)
+    if (n) this.select(n.id)
+    else this.create('', cleanTitle(value))
   }
 }

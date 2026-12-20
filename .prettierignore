@@ -1,0 +1,9 @@
+convex/_generated
+convex/tsconfig.json
+src/core/collection.json
+public
+artifacts
+dist
+src-tauri
+package-lock.json
+server/data

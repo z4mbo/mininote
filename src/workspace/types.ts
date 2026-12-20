@@ -1,14 +1,46 @@
-import type {ColorScheme,ReadingFont} from '../core/model'
-import type {Notebook} from '../core/store'
+import type { ColorScheme, ReadingFont } from '../core/model'
+import type { Notebook } from '../core/store'
 
-export type Panel='search'|'settings'|'trash'|'move'|'history'|'newFolder'|'newVault'|'shortcuts'|'sync'|'cover'|'vaults'|'demo'|'sourceWarning'
-export type Preferences={font:ReadingFont;size:number;wide:boolean;theme:ColorScheme;spellcheck:boolean}
-export type WorkspaceActions={
-  book:Notebook
-  show:(panel:Panel|null)=>void
-  open:(id:string)=>void
-  create:(folder?:string)=>void
-  notify:(text:string)=>void
-  safe:(action:()=>unknown)=>void
+export type Panel =
+  | 'share'
+  | 'newNote'
+  | 'templates'
+  | 'saveTemplate'
+  | 'aiSettings'
+  | 'search'
+  | 'settings'
+  | 'trash'
+  | 'move'
+  | 'history'
+  | 'newFolder'
+  | 'newVault'
+  | 'shortcuts'
+  | 'sync'
+  | 'openCloud'
+  | 'openServer'
+  | 'cover'
+  | 'vaults'
+  | 'demo'
+  | 'sourceWarning'
+export type Preferences = {
+  font: ReadingFont
+  size: number
+  wide: boolean
+  theme: ColorScheme
+  spellcheck: boolean
 }
-export const defaults:Preferences={font:'sans',size:16,wide:false,theme:'system',spellcheck:true}
+export type WorkspaceActions = {
+  book: Notebook
+  show: (panel: Panel | null) => void
+  open: (id: string) => void
+  create: (folder?: string) => void
+  notify: (text: string) => void
+  safe: (action: () => unknown) => void
+}
+export const defaults: Preferences = {
+  font: 'sans',
+  size: 16,
+  wide: false,
+  theme: 'system',
+  spellcheck: true,
+}

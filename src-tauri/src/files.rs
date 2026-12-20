@@ -30,6 +30,7 @@ pub struct Record {
 #[derive(Serialize, Default)]
 pub struct Scan {
     files: Vec<Record>,
+    images: Vec<String>,
     skipped: u32,
 }
 
@@ -125,7 +126,7 @@ fn target(root: &Path, relative: &str, folder: bool, create: bool) -> Result<Pat
         return directory(root, &parts, create);
     }
     let name = parts.pop().ok_or(INVALID)?;
-    if !name.to_lowercase().ends_with(".md") {
+    if !(name.to_lowercase().ends_with(".md") || name.to_lowercase().ends_with(".tex")) {
         return Err(INVALID.into());
     }
     let path = directory(root, &parts, create)?.join(name);
@@ -134,6 +135,35 @@ fn target(root: &Path, relative: &str, folder: bool, create: bool) -> Result<Pat
         Err(e) if e.kind() != io::ErrorKind::NotFound => Err(err(e)),
         _ => Ok(path),
     }
+}
+fn picture(name: &str) -> bool {
+    matches!(
+        name.rsplit_once('.')
+            .map(|(_, ext)| ext.to_ascii_lowercase())
+            .as_deref(),
+        Some("png" | "webp" | "jpeg" | "jpg" | "gif" | "avif")
+    )
+}
+pub fn image(root: &Path, relative: &str) -> Result<Vec<u8>, String> {
+    let mut parts: Vec<_> = relative.split('/').collect();
+    if parts.len() > 24 || relative.encode_utf16().count() > 720 || !parts.iter().all(|n| valid(n))
+    {
+        return Err(INVALID.into());
+    }
+    let name = parts.pop().ok_or(INVALID)?;
+    if !picture(name) {
+        return Err(INVALID.into());
+    }
+    let path = directory(root, &parts, false)?.join(name);
+    let meta = fs::symlink_metadata(&path).map_err(err)?;
+    if !meta.is_file()
+        || link(&meta)
+        || meta.len() > 12 * 1024 * 1024
+        || !path.canonicalize().map_err(err)?.starts_with(root)
+    {
+        return Err(INVALID.into());
+    }
+    fs::read(path).map_err(err)
 }
 pub fn mkdir(root: &Path, path: &str) -> Result<(), String> {
     target(root, path, true, true).map(drop)
@@ -166,8 +196,8 @@ pub fn export(path: &Path, bytes: &[u8]) -> Result<(), String> {
         .unwrap_or_default()
         .to_string_lossy()
         .to_lowercase();
-    if !matches!(extension.as_str(), "zip" | "md") {
-        return Err("Use a .zip or .md extension.".into());
+    if !matches!(extension.as_str(), "zip" | "md" | "tex" | "pdf") {
+        return Err("Choose a .zip, .md, .tex or .pdf file.".into());
     }
     stage(path, bytes)?.persist(path).map_err(err)?;
     Ok(())
@@ -244,7 +274,13 @@ pub fn scan(root: &Path) -> Result<Scan, String> {
                 dirs.push((entry.path(), relative + "/"));
                 continue;
             }
-            if !meta.is_file() || !name.to_lowercase().ends_with(".md") {
+            if meta.is_file() && picture(&name) {
+                scan.images.push(relative);
+                continue;
+            }
+            if !meta.is_file()
+                || !(name.to_lowercase().ends_with(".md") || name.to_lowercase().ends_with(".tex"))
+            {
                 continue;
             }
             if meta.len() > LIMIT as u64 {
@@ -280,6 +316,25 @@ pub fn scan(root: &Path) -> Result<Scan, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn only_vault_images_are_readable() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().canonicalize().unwrap();
+        fs::write(root.join("photo.png"), [1, 2, 3]).unwrap();
+        assert_eq!(image(&root, "photo.png").unwrap(), [1, 2, 3]);
+        assert_eq!(scan(&root).unwrap().images, vec!["photo.png"]);
+        for bad in [
+            "../photo.png",
+            "dir/../photo.png",
+            "private.md",
+            "../private.key",
+            "//host/file.png",
+        ] {
+            assert!(image(&root, bad).is_err());
+        }
+        write(&root, "Equation.tex", r"\begin{document}", None).unwrap();
+        assert_eq!(scan(&root).unwrap().files[0].path, "Equation.tex");
+    }
     #[test]
     fn local_round_trip() {
         let temp = tempfile::tempdir().unwrap();

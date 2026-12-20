@@ -1,0 +1,141 @@
+.compose {
+  width: 508px;
+}
+.compose .form {
+  gap: 16px;
+}
+.compose .compose-name {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.compose .compose-name input[aria-label] {
+  font-size: 19px;
+  font-weight: 510;
+  padding: 12px 71px 12px 14px;
+  letter-spacing: -0.036em;
+}
+.compose .format-select {
+  position: absolute;
+  right: 11px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--secondary);
+  font: 12px var(--mono);
+  border-radius: 7px;
+  background: var(--hover);
+  padding: 5px 7px;
+}
+.compose .format-select select {
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+  opacity: 0;
+}
+.compose .format-select:focus-within {
+  outline: 2px solid var(--accent);
+}
+.compose .compose-line {
+  display: grid;
+  grid-template-columns: 94px minmax(0, 1fr) 32px;
+  align-items: center;
+  gap: 8px;
+}
+.compose .compose-line label,
+.compose .remember-path {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 450;
+  color: var(--secondary);
+}
+.compose .compose-line :is(select, input) {
+  padding: 9px;
+  font-size: 13px;
+  letter-spacing: -0.015em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.compose .remember-path {
+  margin: -7px 0 0 100px;
+  font-size: 12px;
+}
+.remember-path input {
+  accent-color: var(--accent);
+  margin: 0;
+}
+.compose .form-end {
+  justify-content: space-between;
+  margin-top: 8px;
+}
+.compose textarea,
+.template-preview pre {
+  font: 13px/1.65 var(--mono);
+  resize: vertical;
+  min-height: 84px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.compose p code {
+  background: var(--hover);
+  padding: 1px 3px;
+  border-radius: 4px;
+}
+.template-preview summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--secondary);
+}
+.template-preview pre {
+  padding: 10px 12px;
+  background: var(--sidebar);
+  border-radius: 9px;
+  margin-top: 12px;
+  max-height: 160px;
+  overflow: auto;
+}
+.template-row {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line);
+}
+.template-row > button:first-child {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.template-row > button > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.template-row .button {
+  font-size: 13px;
+  padding: 7px 10px;
+}
+@media (max-width: 500px) {
+  .compose .compose-line {
+    grid-template-columns: 76px minmax(0, 1fr) 32px;
+    gap: 5px;
+  }
+  .compose .compose-line label {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .compose .remember-path {
+    margin-left: 80px;
+  }
+  .compose .form-end .button {
+    font-size: 13px;
+    padding: 11px;
+  }
+}
