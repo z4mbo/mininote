@@ -1,0 +1,115 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod files;
+use files::{Directory, Scan};
+use std::fs;
+use std::path::PathBuf;
+use tauri::{AppHandle, Manager};
+use tauri_plugin_dialog::DialogExt;
+
+fn registry(app: &AppHandle) -> Result<PathBuf, String> {
+    Ok(app
+        .path()
+        .app_config_dir()
+        .map_err(|e| e.to_string())?
+        .join("roots"))
+}
+
+#[tauri::command]
+async fn choose_vault(app: AppHandle, default_folder: bool) -> Result<Option<Directory>, String> {
+    let path = if default_folder {
+        let path = app
+            .path()
+            .document_dir()
+            .map_err(|e| e.to_string())?
+            .join("Mininote");
+        fs::create_dir_all(&path).map_err(|e| e.to_string())?;
+        path
+    } else {
+        let Some(picked) = app
+            .dialog()
+            .file()
+            .set_title("Choose a Markdown vault")
+            .blocking_pick_folder()
+        else {
+            return Ok(None);
+        };
+        picked.into_path().map_err(|e| e.to_string())?
+    };
+    files::remember(&registry(&app)?, &path).map(Some)
+}
+fn root(app: &AppHandle, id: &str) -> Result<PathBuf, String> {
+    files::resolve(&registry(app)?, id)
+}
+
+#[tauri::command]
+async fn scan_vault(app: AppHandle, id: String) -> Result<Scan, String> {
+    let folder = root(&app, &id)?;
+    tauri::async_runtime::spawn_blocking(move || files::scan(&folder))
+        .await
+        .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+async fn write_note(
+    app: AppHandle,
+    id: String,
+    path: String,
+    text: String,
+    expected: Option<String>,
+) -> Result<(), String> {
+    files::write(&root(&app, &id)?, &path, &text, expected.as_deref())
+}
+#[tauri::command]
+async fn trash_note(
+    app: AppHandle,
+    id: String,
+    path: String,
+    expected: String,
+) -> Result<(), String> {
+    files::trash(&root(&app, &id)?, &path, &expected)
+}
+#[tauri::command]
+async fn make_directory(app: AppHandle, id: String, path: String) -> Result<(), String> {
+    files::mkdir(&root(&app, &id)?, &path)
+}
+#[tauri::command]
+async fn export_file(app: AppHandle, name: String, bytes: Vec<u8>) -> Result<bool, String> {
+    let file = std::path::Path::new(&name);
+    if file.file_name().and_then(|s| s.to_str()) != Some(name.as_str())
+        || !(name.to_lowercase().ends_with(".md") || name.ends_with(".zip"))
+    {
+        return Err("Choose a Markdown or ZIP file.".into());
+    }
+    let Some(picked) = app
+        .dialog()
+        .file()
+        .set_file_name(&name)
+        .blocking_save_file()
+    else {
+        return Ok(false);
+    };
+    let path = picked.into_path().map_err(|e| e.to_string())?;
+    files::export(&path, &bytes)?;
+    Ok(true)
+}
+fn main() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.unminimize();
+                let _ = window.set_focus();
+            }
+        }))
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
+        .invoke_handler(tauri::generate_handler![
+            choose_vault,
+            scan_vault,
+            write_note,
+            trash_note,
+            make_directory,
+            export_file
+        ])
+        .run(tauri::generate_context!())
+        .expect("Could not run Mininote");
+}

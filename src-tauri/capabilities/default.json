@@ -1,0 +1,12 @@
+{
+  "identifier": "main-capability",
+  "description": "Only the bundled main window can use desktop commands.",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:default",
+    "opener:allow-open-url",
+    "opener:default"
+  ]
+}
