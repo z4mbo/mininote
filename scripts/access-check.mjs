@@ -18,6 +18,13 @@ const targets = {
   notes: '/app?panel=notes',
   search: '/app',
   study: '/app?panel=study',
+  studyAI: '/app?panel=study',
+  studyFrom: '/app?panel=study',
+  question: '/app?panel=study',
+  answer: '/app?panel=study',
+  quiz: '/app?panel=study',
+  result: '/app?panel=study',
+  schedule: '/app?panel=study',
   graph: '/app?panel=graph',
   sync: '/app?panel=sync',
   recall: '/app',
@@ -43,10 +50,33 @@ try {
       p.setDefaultTimeout(2800)
       try {
         await p.goto(new URL(path, base).href)
-        if (!['home', 'guide', 'graph', 'study'].includes(name))
+        const study = path.endsWith('panel=study')
+        if (!study && !['home', 'guide', 'graph'].includes(name))
           await p.locator('.prose').first().waitFor()
         if (name === 'graph') await p.locator('.graph-canvas').waitFor()
-        if (name === 'study') await p.locator('.study-view').waitFor()
+        if (study) await p.locator('.study-library').waitFor()
+        if (name === 'schedule') await p.getByRole('button', { name: 'Review schedule' }).click()
+        if (name === 'answer' || name === 'question') {
+          await p.locator('.deck-start').first().click()
+          if (name === 'answer') await p.locator('.study-card').click()
+        }
+        if (name === 'studyAI' || name === 'studyFrom') {
+          await p.locator('.deck-start').last().click()
+          await p.locator('.choice').first().click()
+          await p.locator(name === 'studyAI' ? '.study-explain' : '.study-source').click()
+          await p.locator(name === 'studyAI' ? '.help-passage' : '.reading-content mark').waitFor()
+        }
+        if (name === 'quiz' || name === 'result') {
+          await p.locator('.deck-start').last().click()
+          await p.locator('.choice').first().click()
+          if (name === 'result') {
+            for (let i = 0; i < 2; i++) {
+              await p.locator('.explanation button').click()
+              await p.locator('.choice').first().click()
+            }
+            await p.locator('.explanation button').click()
+          }
+        }
         if (name === 'search') await p.keyboard.press('Control+k')
         if (name === 'recall') {
           await p.keyboard.press('Control+Shift+j')

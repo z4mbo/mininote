@@ -1,478 +1,365 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   ArrowRight,
-  Check,
+  CalendarDays,
   ChevronLeft,
   ChevronRight,
-  CircleCheck,
-  FileText,
-  GraduationCap,
-  Layers3,
-  ListChecks,
+  FilePenLine,
   Plus,
   RotateCcw,
-  Sparkles,
+  Search,
   X,
 } from 'lucide-react'
-import { Dialog, IconButton } from '../ui'
+import { IconButton } from '../ui'
 import type { Note } from '../core/model'
 import { title } from '../core/paths'
-import { message } from '../core/store'
-import {
-  cardId,
-  deckText,
-  delayLabel,
-  parseDeck,
-  schedule,
-  type Card,
-  type Deck,
-  type Grade,
-  type RecordBook,
-} from './decks'
 import type { Task } from '../ai/tasks'
 import type { WorkspaceActions } from '../workspace/types'
+import { Ink } from '../ai/Ink'
+import { Artwork } from '../workspace/Covers'
+import { Bookplate } from '../workspace/Bookplate'
+import { deckText } from './decks'
+import {
+  dailySession,
+  dueDate,
+  library,
+  mistakeCards,
+  plan,
+  quantity,
+  type Plan,
+  type Session,
+  type Prompt,
+} from './planner'
+import { Pond } from './Pond'
+import { WriteSet } from './WriteSet'
+import { Practice } from './Practice'
 import './study.css'
 
-type Entry = { note: Note; deck: Deck }
 type Props = WorkspaceActions & {
   initial: string
   close: () => void
   ask: (task: Task) => void
   source?: Note
 }
-const grades: Grade[] = ['again', 'hard', 'good', 'easy']
-function dueList({ deck, note }: Entry) {
-  const now = Date.now()
-  return deck.cards
-    .map((_, i) => i)
-    .filter((i) => deck.kind === 'quiz' || (note.reviews?.[cardId(deck.cards[i])]?.due ?? 0) <= now)
-}
 
-function WriteSet({
-  save,
-  close,
-  hasSource,
-  ask,
-}: {
-  save: (title: string, deck: Deck) => void
-  close: () => void
-  hasSource: boolean
-  ask: (task: Task) => void
-}) {
-  const [name, title] = useState('')
-  const [questions, change] = useState<Card[]>([{ question: '', answer: '' }])
-  const [error, warn] = useState('')
-  const complete = questions.filter((q) => q.question.trim() && q.answer.trim())
-  function update(i: number, patch: Partial<Card>) {
-    change(questions.map((q, j) => (i === j ? { ...q, ...patch } : q)))
-  }
+function Week({ week }: { week: ReturnType<typeof plan>['week'] }) {
+  const max = Math.max(1, ...week.map((d) => d.count))
   return (
-    <Dialog title="New study set" close={close} className="write-set">
-      <form
-        className="form"
-        onSubmit={(e) => {
-          e.preventDefault()
-          if (!complete.length || complete.length !== questions.length) {
-            warn('Fill in both sides of each card.')
-            return
-          }
-          try {
-            save(name, { kind: 'flashcards', cards: complete })
-          } catch (e) {
-            warn(message(e))
-          }
-        }}
-      >
-        {hasSource && (
-          <>
-            <p>Generate from the current note</p>
-            <div className="study-generate">
-              <button type="button" className="button" onClick={() => ask('flashcards')}>
-                <Sparkles />
-                Flashcards
-              </button>
-              <button type="button" className="button" onClick={() => ask('quiz')}>
-                <Sparkles />
-                Quiz
-              </button>
-            </div>
-            <hr />
-          </>
-        )}
-        <label>
-          Create cards by hand
-          <input
-            value={name}
-            data-focus
-            required
-            maxLength={124}
-            onChange={(e) => title(e.target.value)}
-            placeholder="Set name"
-          />
-        </label>
-        {questions.map((card, i) => (
-          <div className="manual-pair" key={i}>
-            <input
-              aria-label={'Question ' + (i + 1)}
-              required
-              placeholder="Question"
-              maxLength={400}
-              value={card.question}
-              onChange={(e) => update(i, { question: e.target.value })}
-            />
-            <input
-              aria-label={'Answer ' + (i + 1)}
-              required
-              placeholder="Answer"
-              maxLength={1200}
-              value={card.answer}
-              onChange={(e) => update(i, { answer: e.target.value })}
-            />
-            {questions.length > 1 && (
-              <IconButton
-                icon={X}
-                label="Remove card"
-                onClick={() => change(questions.filter((_, k) => k !== i))}
-              />
-            )}
-          </div>
-        ))}
-        {error && (
-          <p role="alert" className="danger">
-            {error}
-          </p>
-        )}
-        <div className="form-end">
-          <button
-            type="button"
-            className="button quiet"
-            onClick={() => {
-              change([...questions, { question: '', answer: '' }])
-              requestAnimationFrame(() =>
-                document
-                  .querySelector<HTMLInputElement>('.manual-pair:last-of-type input')
-                  ?.focus(),
-              )
-            }}
+    <section className="study-week" aria-label="Review schedule">
+      <div>
+        <h2>Coming up</h2>
+        <p>Cards by due date, including overdue cards today.</p>
+      </div>
+      <ol>
+        {week.map(({ start, count }, i) => (
+          <li
+            key={start}
+            aria-label={
+              new Date(start).toLocaleDateString('en', {
+                weekday: 'long',
+                month: 'short',
+                day: 'numeric',
+              }) +
+              ', ' +
+              quantity(count, 'card')
+            }
           >
-            <Plus />
-            Add card
-          </button>
-          <button className="button primary" disabled={!name.trim() || !complete.length}>
-            Save set <ArrowRight />
-          </button>
-        </div>
-      </form>
-    </Dialog>
+            <span>{count || '–'}</span>
+            <span className="day-mark" style={{ height: Math.max(2, (count / max) * 43) + 'px' }} />
+            <span>
+              {i === 0 ? 'Today' : new Date(start).toLocaleDateString('en', { weekday: 'short' })}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </section>
   )
 }
 
-function Practice({
-  entry,
-  ids,
-  grade,
-  progress,
-  exit,
+function DeckRow({
+  set,
+  now,
+  start,
+  open,
 }: {
-  entry: Entry
-  ids: number[]
-  progress: RecordBook
-  grade: (key: string, g: Grade) => void
-  exit: () => void
+  set: Plan
+  now: number
+  start: (session: Session) => void
+  open: Props['open']
 }) {
-  const [step, advance] = useState(0)
-  const [reveal, show] = useState(false)
-  const [choice, choose] = useState<number>()
-  const [score, addScore] = useState(0)
-  const [order, reorder] = useState(ids)
-  const [missed, miss] = useState<number[]>([])
-  const { deck } = entry
-  const i = order[step]
-  const card = deck.cards[i]
-  const quiz = deck.kind === 'quiz'
-  const id = card && cardId(card)
-  const cont = useRef<HTMLButtonElement>(null)
-  function next(g?: Grade) {
-    if (!card) return
-    if ('choices' in card && choice !== undefined) {
-      if (card.correct === choice) addScore((v) => v + 1)
-      else miss((a) => [...a, i])
-    } else if (g) {
-      grade(id, g)
-      if (g === 'again') miss((a) => [...a, i])
-    } else return
-    advance((v) => v + 1)
-    choose(undefined)
-    show(false)
-  }
-  useEffect(() => {
-    function key(e: KeyboardEvent) {
-      if (
-        !card ||
-        e.defaultPrevented ||
-        e.metaKey ||
-        e.ctrlKey ||
-        e.altKey ||
-        e.repeat ||
-        document.querySelector('dialog[open]')
-      )
-        return
-      if (e.key === ' ' || e.key === 'Enter') {
-        if ((e.target as HTMLElement)?.closest('button') && e.key === 'Enter') return
-        if (quiz && choice !== undefined) next()
-        else if (!quiz) show(true)
-        else return
-      } else if (/^[1-6]$/.test(e.key)) {
-        const index = Number(e.key) - 1
-        if ('choices' in card && index < card.choices.length && choice === undefined) choose(index)
-        else if (!quiz && reveal && grades[index]) next(grades[index])
-        else return
-      } else return
-      e.preventDefault()
-    }
-    document.addEventListener('keydown', key)
-    return () => document.removeEventListener('keydown', key)
-  })
-  useEffect(() => {
-    if (choice !== undefined) cont.current?.focus({ preventScroll: true })
-  }, [choice])
-  if (!card)
-    return (
-      <div className="study-finish">
-        <CircleCheck size={36} />
-        <h1>{quiz ? score + ' of ' + order.length + ' correct' : 'Session complete'}</h1>
-        <p>
-          {quiz
-            ? missed.length
-              ? 'Give the tricky ones another try.'
-              : 'You answered every question correctly.'
-            : order.length + ' reviewed. Your next reviews are scheduled.'}
-        </p>
-        <div>
-          <button
-            className="button"
-            onClick={() => {
-              reorder(missed.length ? missed : ids)
-              miss([])
-              addScore(0)
-              advance(0)
-            }}
-          >
-            <RotateCcw />
-            {missed.length ? 'Retry missed' : 'Practice again'}
-          </button>
-          <button className="button primary" onClick={exit}>
-            Done <Check />
-          </button>
-        </div>
-      </div>
-    )
+  const { note, deck, items, due, sources, missed, correct } = set
+  const art = note.cover ? note : sources.find((n) => n.cover)
+  const flash = deck.kind === 'flashcards'
+  const name = title(note.path)
+  const status = flash
+    ? due.length
+      ? due.length + ' due'
+      : set.next
+        ? 'Next ' + dueDate(set.next, now)
+        : 'Reviewed'
+    : correct || missed.length
+      ? correct + ' correct' + (missed.length ? ' · ' + missed.length + ' to revisit' : '')
+      : ''
   return (
-    <div className="practice">
-      <div className="practice-label">
-        <span>{quiz ? 'Quiz' : 'Flashcards'}</span>
-        <span>
-          {step + 1} / {order.length}
-        </span>
-      </div>
-      <div className="progress-track">
-        <div style={{ width: (100 * (step + 1)) / order.length + '%' }} />
-      </div>
-      <div className="practice-step" key={step}>
-        {'answer' in card ? (
-          <>
-            <button
-              className={'study-card ' + (reveal ? 'flipped' : '')}
-              aria-label={reveal ? 'Hide answer' : 'Show answer'}
-              onClick={() => show(!reveal)}
-            >
-              <span className="card-face" aria-hidden={reveal}>
-                <small>Question</small>
-                <span>{card.question}</span>
-              </span>
-              <span className="card-face card-back" aria-hidden={!reveal}>
-                <small>Answer</small>
-                <span>{card.answer}</span>
-              </span>
-            </button>
-            {reveal ? (
-              <div className="score-row">
-                {grades.map((g, index) => (
-                  <button onClick={() => next(g)} key={g} title={String(index + 1)}>
-                    <span>{g[0].toUpperCase() + g.slice(1)}</span>
-                    <small>{delayLabel(schedule(progress[id], g))}</small>
-                  </button>
-                ))}
-              </div>
+    <div className="deck-row">
+      <button className="deck-start" onClick={() => start({ items: due.length ? due : items })}>
+        <span aria-hidden="true" className={'deck-print ' + (flash ? 'stack' : 'sheet')}>
+          <span>
+            {art?.cover ? (
+              <Artwork id={art.cover} thumb y={art.coverY} />
             ) : (
-              <button className="reveal-card button primary" onClick={() => show(true)}>
-                Reveal answer <kbd>Space</kbd>
-              </button>
+              <Bookplate name={name} />
             )}
-          </>
-        ) : (
-          <div className="quiz-step">
-            <h2>{card.question}</h2>
-            {card.choices.map((item, k) => (
-              <button
-                key={k}
-                className={
-                  'choice ' +
-                  (choice === undefined
-                    ? ''
-                    : k === card.correct
-                      ? 'right'
-                      : k === choice
-                        ? 'wrong'
-                        : 'dim')
-                }
-                disabled={choice !== undefined}
-                onClick={() => choose(k)}
-              >
-                <span>{String.fromCharCode(65 + k)}</span>
-                {item}
-                {choice !== undefined && k === card.correct && <Check size={16} />}
-                {choice === k && k !== card.correct && <X size={16} />}
-              </button>
-            ))}
-            {choice !== undefined && (
-              <div className="explanation" role="status">
-                <p>
-                  <strong>{choice === card.correct ? 'Correct.' : 'Not quite.'}</strong>{' '}
-                  {card.explanation}
-                </p>
-                <button className="button primary" ref={cont} onClick={() => next()}>
-                  {step + 1 === order.length ? 'See result' : 'Next'}
-                  <ArrowRight />
-                </button>
-              </div>
+          </span>
+        </span>
+        <span className="deck-name">
+          <strong>{name}</strong>
+          <small>
+            {quantity(items.length, flash ? 'card' : 'question')}
+            {status && (
+              <>
+                {' '}
+                · <span>{status}</span>
+              </>
             )}
-          </div>
-        )}
-      </div>
+          </small>
+        </span>
+        <ChevronRight className="deck-chevron" size={16} />
+      </button>
+      {missed.length > 0 && (
+        <IconButton
+          icon={RotateCcw}
+          label={'Retry missed in ' + name}
+          onClick={() => start({ items: missed })}
+        />
+      )}
+      <IconButton icon={FilePenLine} label={'Edit ' + name} onClick={() => open(note.id)} />
     </div>
   )
 }
 
-export function Study({ book, source, close, open, ask, initial, notify }: Props) {
+function firstSession(notes: Note[], initial: string) {
+  const note = initial && notes.find((n) => n.id === initial && !n.trashed)
+  if (!note) return
+  const set = plan(library([note]), Date.now()).sets[0]
+  if (set) return { items: set.items }
+}
+
+export function Study({ book, source, close, open, ask, initial, notify, safe }: Props) {
   const { notes } = book.state()
-  const entries = useMemo(
-    () =>
-      notes
-        .flatMap<Entry>((note) => {
-          const deck = !note.trashed && parseDeck(note.text)
-          return deck ? [{ note, deck }] : []
-        })
-        .sort((a, b) => a.note.path.localeCompare(b.note.path)),
-    [notes],
-  )
-  const [selected, select] = useState(initial)
+  const [session, start] = useState<Session | undefined>(() => firstSession(notes, initial))
   const [add, showAdd] = useState(false)
-  const [ids, setIds] = useState<number[]>()
   const [filter, pick] = useState<'all' | 'flashcards' | 'quiz'>('all')
-  const entry = entries.find((e) => e.note.id === selected)
-  const due = entries
-    .filter((e) => e.deck.kind === 'flashcards')
-    .reduce((n, e) => n + dueList(e).length, 0)
-  function start(e: Entry) {
-    const cards = dueList(e)
-    setIds(cards.length ? cards : e.deck.cards.map((_, i) => i))
-    select(e.note.id)
-  }
+  const [search, showSearch] = useState(false)
+  const [query, find] = useState('')
+  const [limit, more] = useState(40)
+  const [forecast, toggleForecast] = useState(false)
+  const [now, tick] = useState(Date.now)
+  const entries = useMemo(() => (session ? [] : library(notes)), [session, notes])
+  const { sets, total, week, next, missed } = useMemo(() => plan(entries, now), [entries, now])
+  const text = query.toLocaleLowerCase().trim()
+  const results = sets.filter(
+    (s) =>
+      (filter === 'all' || filter === s.deck.kind) &&
+      (!text ||
+        s.note.path.toLocaleLowerCase().includes(text) ||
+        s.note.text.toLocaleLowerCase().includes(text)),
+  )
+  useEffect(() => {
+    if (session) return
+    const refresh = () => tick(Date.now())
+    const timer = setTimeout(
+      refresh,
+      Math.min(60000, Math.max(10, (next ?? Infinity) - Date.now() + 10)),
+    )
+    window.addEventListener('focus', refresh)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('focus', refresh)
+    }
+  }, [now, next, session])
   function exit() {
-    select('')
-    setIds(undefined)
+    tick(Date.now())
+    start(undefined)
   }
+  function resetSearch() {
+    showSearch(false)
+    find('')
+  }
+  function saveMistakes(prompts: Prompt[]) {
+    safe(() => {
+      const cards = mistakeCards(prompts)
+      const ids = new Set(prompts.map((p) => p.noteId))
+      const sources = notes.filter((n) => ids.has(n.id) && !n.trashed)
+      if (!cards.cards.length || !sources.length) throw Error('The original quiz is unavailable.')
+      const name = sources.length === 1 ? title(sources[0].path).replace(/ · Quiz$/i, '') : 'Quiz'
+      const id = book.create(
+        'Study',
+        name.slice(0, 94) + ' · Review.md',
+        deckText(cards, undefined, sources),
+      )
+      notify('Saved ' + quantity(cards.cards.length, 'flashcard') + ' in Study')
+      start(firstSession(book.state().notes, id))
+    })
+  }
+  const newSet = () => showAdd(true)
+  const hasDue = total > 0
+  const count = total || missed
+  const practice = () => start(dailySession(sets, hasDue ? 'due' : 'missed'))
   return (
     <main className="study-view" aria-label="Study">
-      <header>
-        <button onClick={entry ? exit : close}>
-          <ChevronLeft size={17} />
-          {entry ? 'Study' : 'Notes'}
-        </button>
-        {entry && <strong>{title(entry.note.path)}</strong>}
-        {entry ? (
-          <IconButton icon={FileText} label="Edit study set" onClick={() => open(entry.note.id)} />
-        ) : (
-          <button onClick={() => showAdd(true)}>
-            <Plus size={16} />
-            New set
-          </button>
-        )}
-      </header>
-      <div className="study-scroll">
-        {entry ? (
-          <Practice
-            entry={entry}
-            key={entry.note.id + entry.note.modified}
-            ids={ids ?? entry.deck.cards.map((_, i) => i)}
-            grade={(key, grade) => book.review(entry.note.id, key, grade)}
-            progress={entry.note.reviews ?? {}}
-            exit={exit}
-          />
-        ) : (
-          <div className="study-library">
-            <div className="study-art">
-              <GraduationCap size={23} />
-              <h1>Study</h1>
-              <p>
-                {!entries.length
-                  ? 'Make a set from a note, or write your own cards.'
-                  : due
-                    ? due + ' ' + (due === 1 ? 'card is' : 'cards are') + ' ready to review.'
-                    : 'All caught up. Practice a set anytime.'}
-              </p>
-            </div>
-            {!!entries.length && (
-              <div className="study-filter">
-                {(['all', 'flashcards', 'quiz'] as const).map((f) => (
-                  <button key={f} onClick={() => pick(f)} aria-pressed={filter === f}>
-                    {f === 'all' ? 'All sets' : f === 'quiz' ? 'Quizzes' : 'Flashcards'}
-                  </button>
-                ))}
-              </div>
-            )}
-            {entries
-              .filter((e) => filter === 'all' || filter === e.deck.kind)
-              .map((e) => {
-                const { deck, note } = e
-                const flash = deck.kind === 'flashcards'
-                const Icon = flash ? Layers3 : ListChecks
-                const count = deck.cards.length
-                const todo = dueList(e).length
-                return (
-                  <div className="deck-row" key={note.id}>
-                    <button onClick={() => start(e)}>
-                      <Icon size={20} />
-                      <span>
-                        <strong>{title(note.path)}</strong>
-                        <small>
-                          {count} {flash ? 'card' : 'question'}
-                          {count === 1 ? '' : 's'}
-                          {flash ? ' · ' + (todo ? todo + ' due' : 'Reviewed') : ''}
-                        </small>
-                      </span>
-                      <ChevronRight size={16} />
-                    </button>
-                    <IconButton
-                      label={'Edit ' + title(note.path)}
-                      icon={FileText}
-                      onClick={() => open(note.id)}
-                    />
-                  </div>
-                )
-              })}
-            <button className="study-create" onClick={() => showAdd(true)}>
-              <Plus size={16} />
-              Create a study set
+      {session ? (
+        <Practice
+          key={session.items[0].noteId + Boolean(session.daily)}
+          {...{ session, book, open, exit, saveMistakes }}
+        />
+      ) : (
+        <>
+          <header>
+            <button onClick={close}>
+              <ChevronLeft size={17} /> Notes
             </button>
+            <button onClick={newSet}>
+              <Plus size={16} />
+              New set
+            </button>
+          </header>
+          <div className="study-scroll">
+            <div className="study-library">
+              <div className="study-intro">
+                <Pond />
+                <div className="study-today">
+                  <time dateTime={new Date(now).toISOString()}>
+                    {new Date(now).toLocaleDateString('en', {
+                      weekday: 'long',
+                      day: 'numeric',
+                      month: 'long',
+                    })}
+                  </time>
+                  <h1>Study</h1>
+                  {count > 0 ? (
+                    <button className="button primary study-go" onClick={practice}>
+                      {hasDue
+                        ? 'Review ' + quantity(count, 'card')
+                        : 'Retry ' + quantity(count, 'question')}
+                      <ArrowRight />
+                    </button>
+                  ) : !sets.length ? (
+                    <button className="button primary study-go" onClick={newSet}>
+                      Make a set
+                      <ArrowRight />
+                    </button>
+                  ) : (
+                    <p>
+                      {next
+                        ? 'All caught up. Next review ' + dueDate(next, now) + '.'
+                        : 'Pick a quiz to begin.'}
+                    </p>
+                  )}
+                </div>
+              </div>
+              {sets.length > 0 && (
+                <>
+                  <div className="study-filter">
+                    {search ? (
+                      <label className="study-search">
+                        <Search size={16} />
+                        <input
+                          autoFocus
+                          aria-label="Search sets"
+                          placeholder="Search sets and questions…"
+                          value={query}
+                          onChange={(e) => {
+                            find(e.target.value)
+                            more(40)
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Escape') {
+                              e.preventDefault()
+                              e.stopPropagation()
+                              resetSearch()
+                            }
+                          }}
+                        />
+                      </label>
+                    ) : (
+                      (['all', 'flashcards', 'quiz'] as const).map((f) => (
+                        <button
+                          key={f}
+                          onClick={() => {
+                            pick(f)
+                            more(40)
+                          }}
+                          aria-pressed={filter === f}
+                        >
+                          {f === 'all' ? 'All sets' : f === 'quiz' ? 'Quizzes' : 'Flashcards'}
+                        </button>
+                      ))
+                    )}
+                    <span className="study-tools">
+                      <IconButton
+                        label={search ? 'Close set search' : 'Find a set'}
+                        icon={search ? X : Search}
+                        onClick={
+                          search
+                            ? resetSearch
+                            : () => {
+                                pick('all')
+                                showSearch(true)
+                              }
+                        }
+                      />
+                      <IconButton
+                        icon={CalendarDays}
+                        label="Review schedule"
+                        aria-expanded={forecast}
+                        onClick={() => toggleForecast(!forecast)}
+                      />
+                    </span>
+                  </div>
+                  {forecast && <Week week={week} />}
+                  {results.slice(0, limit).map((set) => (
+                    <DeckRow key={set.note.id} {...{ set, now, start, open }} />
+                  ))}
+                  {results.length > limit && (
+                    <button className="study-more" onClick={() => more(limit + 40)}>
+                      Show more sets
+                    </button>
+                  )}
+                  {!results.length && (
+                    <p className="study-empty">
+                      {text
+                        ? 'No sets match that search.'
+                        : filter === 'quiz'
+                          ? 'No quizzes yet. Make one from a note.'
+                          : 'No flashcards yet. Turn a note into a study set.'}
+                    </p>
+                  )}
+                </>
+              )}
+              {source && !sets.some((s) => s.note.id === source.id) && (
+                <div className="study-from" aria-label="Make a study set with AI" role="group">
+                  <p>
+                    <Ink /> From <strong>{title(source.path)}</strong>
+                  </p>
+                  <div>
+                    <button onClick={() => ask('flashcards')}>
+                      Make flashcards <ArrowRight />
+                    </button>
+                    <button onClick={() => ask('quiz')}>
+                      Make a quiz <ArrowRight />
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
-        )}
-      </div>
+        </>
+      )}
       {add && (
         <WriteSet
           close={() => showAdd(false)}
-          hasSource={!!source}
+          hasSource={!!source && !sets.some((s) => s.note.id === source.id)}
           ask={ask}
           save={(name, deck) => {
             const id = book.create(
@@ -480,7 +367,7 @@ export function Study({ book, source, close, open, ask, initial, notify }: Props
               name.replace(/\.tex$/i, '') + '.md',
               deckText(deck, source),
             )
-            select(id)
+            start(firstSession(book.state().notes, id))
             showAdd(false)
             notify('Saved in Study')
           }}

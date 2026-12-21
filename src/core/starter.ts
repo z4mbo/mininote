@@ -115,8 +115,9 @@ Open Notes, then the vault menu to choose a folder, create a vault or export a M
     'Journal/Morning pages.md': 'lilies',
     'Travel/Japan by train.md': 'ejiri',
     'Reading list.md': 'ink',
+    'Study/Japanese phrases.md': 'summit',
   }
-  for (const n of notes) if (covers[n.path]) n.cover = covers[n.path]
   notes.push(...demoDecks(notes[0]).map((n) => makeNote(n.path, n.text)))
+  for (const n of notes) if (covers[n.path]) n.cover = covers[n.path]
   return notes.map((n, i) => ({ ...n, modified: Date.now() - i * 60000 }))
 }

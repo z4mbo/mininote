@@ -105,12 +105,36 @@ try {
   await expect(a.locator('.study-card')).toContainText('Two in Italian')
   await a.keyboard.press('Escape')
   await synced(a)
+  await a.keyboard.press('Control+Shift+m')
+  await a.getByLabel('New note title').fill('Language quiz')
+  await a.getByRole('button', { name: 'Create note', exact: true }).click()
+  await write(
+    a,
+    '---\nmininote: quiz\n---\n\n## One in Italian?\n\n- [ ] Due\n- [x] Uno\n\n> Uno means one.\n',
+  )
+  await a.keyboard.press('Control+Shift+l')
+  await a.locator('.deck-row strong').filter({ hasText: 'Language quiz' }).click()
+  await a.locator('.choice').first().click()
+  await expect(a.locator('.explanation')).toContainText('Not quite.')
+  await a.keyboard.press('Escape')
+  await synced(a)
   const b = await device()
   await b.keyboard.press('Control+Shift+m')
   await expect(b.locator('#folder')).toHaveValue('Study')
   await b.keyboard.press('Escape')
   await b.keyboard.press('Control+Shift+l')
-  await expect(b.locator('.deck-row')).toContainText('1 due')
+  await expect(b.locator('.deck-row').filter({ hasText: 'Language practice' })).toContainText(
+    '1 due',
+  )
+  await expect(b.locator('.deck-row').filter({ hasText: 'Language quiz' })).toContainText(
+    '1 to revisit',
+  )
+  await b.getByRole('button', { name: 'Retry missed in Language quiz' }).click()
+  await b.keyboard.press('b')
+  await expect(b.locator('.explanation')).toContainText('Correct.')
+  await b.keyboard.press('Escape')
+  await synced(b)
+  await b.keyboard.press('Control+Shift+l')
   await b.locator('.deck-row strong').filter({ hasText: 'Language practice' }).click()
   await expect(b.locator('.study-card')).toContainText('Two in Italian')
   await b.keyboard.press('Escape')
@@ -136,6 +160,15 @@ try {
   console.log('Second device preserved both offline and online edits')
   await a.reload()
   await synced(a)
+  await a.keyboard.press('Control+Shift+l')
+  await expect(a.locator('.deck-row').filter({ hasText: 'Language quiz' })).toContainText(
+    '1 correct',
+  )
+  await expect(a.locator('.deck-row').filter({ hasText: 'Language quiz' })).not.toContainText(
+    'to revisit',
+  )
+  await a.keyboard.press('Escape')
+  console.log('A missed quiz answer synced to a second device, then its correction synced back')
   await find(a, prefix + ' (conflict')
   await expect(a.locator('.prose')).toContainText('Offline version')
   await find(a, prefix)

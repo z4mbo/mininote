@@ -57,29 +57,39 @@ export function mergeReviews(left?: RecordBook, right?: RecordBook) {
 async function keyFor(id: string) {
   return checksum(new TextEncoder().encode(id).buffer)
 }
-export async function exportReviews(note: Note) {
-  if (!note.reviews) return
-  const deck = parseDeck(note.text)
-  if (deck?.kind !== 'flashcards') return
-  const scores = note.reviews
-  const result: RecordBook = {}
-  for (const card of deck.cards) {
-    const key = cardId(card)
-    if (scores[key]) result[await keyFor(key)] = scores[key]
-  }
-  return Object.keys(result).length ? result : undefined
-}
-export async function importReviews(text: string, scores?: RecordBook) {
+// Bound the number of pending Web Crypto calls even for imported sets
+// with thousands of cards. Yield between batches to keep typing responsive.
+async function transfer(text: string, scores: RecordBook | undefined, reading: boolean) {
   if (!scores) return
+  const total = Object.keys(scores).length
+  if (!total) return
   const deck = parseDeck(text)
-  if (deck?.kind !== 'flashcards') return
+  if (!deck) return
   const result: RecordBook = {}
-  for (const card of deck.cards) {
-    const id = cardId(card)
-    const score = scores[await keyFor(id)]
-    if (score) result[id] = score
+  let count = 0
+  for (let i = 0; i < deck.cards.length && count < total; i += 32) {
+    const cards = deck.cards.slice(i, i + 32)
+    await Promise.all(
+      cards.map(async (card) => {
+        const key = cardId(card)
+        if (!reading && !scores[key]) return
+        const hash = await keyFor(key)
+        const value = scores[reading ? hash : key]
+        const target = reading ? key : hash
+        if (value && !result[target]) {
+          result[target] = value
+          count++
+        }
+      }),
+    )
   }
-  return Object.keys(result).length ? result : undefined
+  return count ? result : undefined
+}
+export function exportReviews(note: Note) {
+  return transfer(note.text, note.reviews, false)
+}
+export function importReviews(text: string, scores?: RecordBook) {
+  return transfer(text, scores, true)
 }
 export function legacyReviews(note: Note, legacy: RecordBook) {
   if (note.reviews) return note

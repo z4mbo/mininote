@@ -61,6 +61,25 @@ const scenes = {
   findPhone: [390, 844, '/app'],
   findFilters: [1360, 860, '/app'],
   findRecent: [1360, 860, '/app'],
+  studyPhone: [390, 844, '/app?panel=study'],
+  studyMini: [320, 600, '/app?panel=study'],
+  studyDark: [1280, 790, '/app?panel=study'],
+  studySource: [1130, 825, '/app?panel=study'],
+  studyCoach: [1150, 838, '/app?panel=study'],
+  studyCoachPhone: [390, 814, '/app?panel=study'],
+  studyCoachDark: [1200, 820, '/app?panel=study'],
+  studySchedule: [1140, 840, '/app?panel=study'],
+  studyMotion: [1120, 790, '/app?panel=study'],
+  studyFlip: [1150, 770, '/app?panel=study'],
+  studyFlipPhone: [390, 810, '/app?panel=study'],
+  studyCardPhone: [390, 810, '/app?panel=study'],
+  studyQuiz: [1150, 798, '/app?panel=study'],
+  studyQuizPhone: [390, 810, '/app?panel=study'],
+  studyResult: [1180, 855, '/app?panel=study'],
+  studyResultPhone: [390, 844, '/app?panel=study'],
+  studySaved: [1150, 790, '/app?panel=study'],
+  studyQuizDark: [1150, 820, '/app?panel=study'],
+  studyCardDark: [1150, 820, '/app?panel=study'],
   study: [1440, 910, '/app?panel=study'],
   studyCard: [1320, 870, '/app?panel=study'],
   coverStudio: [1360, 911, '/app'],
@@ -123,7 +142,7 @@ const scenes = {
 try {
   for (const name of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(scenes)) {
     const [width, height, path] = scenes[name]
-    const motion = ['spring', 'breeze', 'evening', 'smallEvening'].includes(name)
+    const motion = ['spring', 'breeze', 'evening', 'smallEvening', 'studyMotion'].includes(name)
     const page = await browser.newPage({
       viewport: { width, height },
       reducedMotion: motion ? 'no-preference' : 'reduce',
@@ -388,8 +407,38 @@ try {
       await page.getByLabel('New note title').focus()
     }
     if (name.startsWith('study')) await page.locator('.study-library').waitFor()
-    if (name === 'studyCard')
+    if (name === 'studySchedule')
+      await page.getByRole('button', { name: 'Review schedule' }).click()
+    if (/^study(Card|Flip)/.test(name)) {
       await page.locator('.deck-row').first().getByRole('button').first().click()
+      if (name.startsWith('studyFlip'))
+        await page.getByRole('button', { name: /Show answer/ }).click()
+    }
+    if (/^study(Quiz|Result|Saved)/.test(name)) {
+      await page.locator('.deck-row').last().getByRole('button').first().click()
+      await page.locator('.choice').first().click()
+      if (!name.startsWith('studyQuiz')) {
+        await page.locator('.explanation button').click()
+        await page.locator('.choice').nth(2).click()
+        await page.locator('.explanation button').click()
+        await page.locator('.choice').first().click()
+        await page.locator('.explanation button').click()
+        if (name === 'studySaved') await page.getByText('Done', { exact: true }).click()
+      }
+    }
+    if (/^study(Source|Coach)/.test(name)) {
+      page.setDefaultTimeout(5200)
+      await page.locator('.deck-start').last().click()
+      await page.locator('.choice').first().click()
+      if (name === 'studySource') {
+        await page.locator('.study-source').click()
+        await page.locator('.reading-print img').waitFor()
+      } else {
+        await page.locator('.study-explain').click()
+        await page.locator('.help-passage').waitFor()
+        if (!name.endsWith('Phone')) await page.getByLabel('Include passage').check()
+      }
+    }
     if (motion) {
       if (name.toLowerCase().includes('evening'))
         await page.evaluate(() =>
