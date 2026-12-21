@@ -241,8 +241,21 @@
   font-weight: 630;
   color: var(--ink);
 }
+/* Keep the caret on the correct side of the link. display:none makes
+   WebKit and Chromium put the next keystroke inside the visible label. */
 .wiki-delimiter {
-  display: none;
+  font-size: 0;
+  white-space: nowrap;
+  letter-spacing: 0;
+}
+.wiki-delimiter.wiki-end {
+  font-family: monospace;
+  font-size: inherit;
+  font-style: normal;
+  letter-spacing: -1ch;
+  color: transparent;
+  caret-color: var(--ink);
+  text-shadow: none;
 }
 .wiki-punctuation {
   color: var(--muted);

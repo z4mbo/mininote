@@ -24,6 +24,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import type { Note } from '../core/model'
+import { wikiPath } from '../core/links'
 import { title, isTex } from '../core/paths'
 import { message } from '../core/store'
 import { IconButton, external, mod } from '../ui'
@@ -48,6 +49,8 @@ type Props = WorkspaceActions & {
   note: Note
   selection: string
   initial?: Task
+  trail?: string[]
+  pair?: string
   close: () => void
   study: (id: string) => void
   graph: () => void
@@ -64,6 +67,7 @@ type CopyState = {
   passage?: Passage | null
   prompt: string
   source: Note
+  sources?: Note[]
   instruction: string
   context: string
   task: Task
@@ -75,6 +79,8 @@ export function Assistant({
   passage,
   selectedSource,
   initial,
+  trail,
+  pair,
   notify,
   open,
   study,
@@ -88,7 +94,13 @@ export function Assistant({
   const [scope, setScope] = useState<'selection' | 'note' | 'none'>(
     selection ? 'selection' : 'note',
   )
-  const [input, write] = useState('')
+  const [input, write] = useState(
+    pair
+      ? 'What connects these two notes? Use a specific detail from each.'
+      : trail
+        ? 'Write a short note connecting these pages. Use details from each and end with a question I could explore next.'
+        : '',
+  )
   const [amount, count] = useState(5)
   const [busy, working] = useState(false)
   const [error, warn] = useState('')
@@ -99,7 +111,7 @@ export function Assistant({
   const scroll = useRef<HTMLDivElement>(null)
   const field = useRef<HTMLTextAreaElement>(null)
 
-  const [extras, attach] = useState<string[]>([])
+  const [extras, attach] = useState<string[]>(trail ?? (pair ? [pair] : []))
   const [picking, setPicking] = useState(false)
   const [prior, setPrior] = useState<{ question: string; answer: string }>()
   const [dismissed, dismiss] = useState(false)
@@ -114,11 +126,15 @@ export function Assistant({
   const practice = chosen === 'flashcards' || chosen === 'quiz'
   const multi = practice || chosen === 'ask' || chosen === 'create'
   const attached = multi
-    ? book.state().notes.filter((n) => !n.trashed && extras.includes(n.id) && n.id !== note.id)
+    ? extras
+        .map((id) => book.state().notes.find((n) => n.id === id && !n.trashed && n.id !== note.id))
+        .filter((n): n is Note => !!n)
     : []
   const primary = scope === 'selection' ? selection : scope === 'note' ? note.text : ''
   const context = additionalContext(
-    primary,
+    (pair || (trail && chosen === 'create')) && scope === 'note'
+      ? 'Starting note — ' + title(note.path) + '\n' + primary
+      : primary,
     attached.map((n) => ({ name: title(n.path), text: n.text })),
     multi ? prior : undefined,
   )
@@ -157,6 +173,11 @@ export function Assistant({
   }
   function finish(data: CopyState, text: string) {
     const output = parseOutput(data.task, text)
+    if (output.kind === 'create' && data.sources?.length) {
+      // Paths stay local. Keep source links editable in the review step.
+      const refs = data.sources.map((n) => '[[/' + wikiPath(n.path) + ']]')
+      output.body = output.body.trimEnd() + '\n\n' + refs.join(' · ')
+    }
     review({
       passage: data.passage,
       source: data.source,
@@ -225,6 +246,10 @@ export function Assistant({
       instruction,
       context,
       source: note,
+      sources:
+        trail && chosen === 'create'
+          ? [...(scope === 'note' ? [note] : []), ...attached]
+          : undefined,
       prompt: taskPrompt(chosen, context, instruction, amount),
     }
     if (data.prompt.length > 55000) {
@@ -385,7 +410,13 @@ export function Assistant({
                       : 'Ask about your notes'}
               </h3>
               {task && (
-                <p>{prior ? 'Your previous question and reply are attached.' : action.hint}</p>
+                <p>
+                  {prior
+                    ? 'Your previous question and reply are attached.'
+                    : trail && task === 'create'
+                      ? 'Review the draft and its source links before saving.'
+                      : action.hint}
+                </p>
               )}
             </div>
             <form

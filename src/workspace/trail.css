@@ -1,0 +1,367 @@
+.trail {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y pinch-zoom;
+  text-align: center;
+  outline: none;
+  background: var(--ground);
+  container-type: size;
+  animation: fade 0.34s;
+}
+
+@container (height < 570px) {
+  .trail-inner {
+    padding: 9px 0 16px;
+  }
+  .trail-caption {
+    min-height: 0;
+    margin: 13px var(--margin) 23px;
+    gap: 7px;
+  }
+  .trail-caption blockquote,
+  .trail-caption h3 {
+    font-size: clamp(20px, 4cqw, 26px);
+  }
+  .trail-lead {
+    margin-bottom: 22px;
+  }
+  .trail-caption h3 {
+    margin-top: 0;
+  }
+}
+@container (height >= 570px) and (width >= 600px) {
+  .trail-name {
+    width: min(var(--span), 228px, 26cqw);
+  }
+}
+.trail-inner {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 18px 0 clamp(20px, 7cqh, 100px);
+}
+.trail-lead,
+.trail-paging,
+.trail-choices,
+.trail-confirm,
+.trail-paging button,
+.trail-lead button,
+.trail-choices button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 36px;
+  font: 490 13px/1.35 var(--sans);
+  letter-spacing: -0.02em;
+}
+.trail-lead {
+  gap: 18px;
+  color: var(--secondary);
+  margin-bottom: clamp(23px, 9cqh, 97px);
+}
+.trail-lead button:after {
+  content: '';
+  height: 12px;
+  width: 1px;
+  background: var(--border);
+  margin-left: 10px;
+}
+.trail-lead button:hover,
+.trail-paging button:hover {
+  color: var(--ink);
+}
+.trail-art {
+  position: relative;
+  width: 100%;
+  isolation: isolate;
+}
+.trail-thread {
+  position: absolute;
+  inset: 0 auto auto 50%;
+  transform: translateX(-50%);
+  overflow: visible;
+}
+.trail-thread path {
+  stroke: var(--border);
+  fill: none;
+  stroke-width: 1.35;
+  stroke-linecap: round;
+  transition: stroke 0.3s;
+  stroke-dasharray: 100;
+  animation: trail-draw 0.7s var(--wait) both var(--ease);
+}
+@keyframes trail-draw {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.trail-thread circle {
+  fill: var(--border);
+  transition: fill 0.26s;
+}
+.trail-art .active path {
+  stroke: var(--accent);
+}
+.trail-art .active circle {
+  fill: var(--accent);
+}
+.separated .trail-art .active path {
+  stroke: var(--faint);
+  stroke-dasharray: 1 4;
+  animation: none;
+}
+.trail-stop {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: var(--size);
+  height: var(--size);
+  transform: translate(-50%, -50%);
+  transition: opacity 0.38s;
+}
+.trail-stop:not(.here) {
+  opacity: 0.68;
+}
+.trail-stop:hover,
+.trail-stop:focus-visible {
+  opacity: 1;
+}
+.trail-picture {
+  position: relative;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: var(--ground);
+  outline: 6px solid var(--ground);
+  transition: scale 0.54s var(--ease);
+  animation: seed-in 0.68s var(--wait) both var(--ease);
+}
+.trail-picture:after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  transition:
+    border-color 0.4s,
+    transform 0.52s var(--ease);
+}
+.trail-stop.here .trail-picture:after {
+  border-color: var(--accent);
+}
+.separated .trail-stop .trail-picture:after {
+  border-color: var(--border);
+}
+.trail-picture img,
+.trail-picture .wash-pigment {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.trail-stop:is(:hover, :focus-visible) .trail-picture {
+  scale: 1.035;
+}
+.trail-stop:is(:hover, :focus-visible) .trail-picture:after {
+  transform: scale(1.05);
+}
+.trail-picture.gliding {
+  animation: none;
+}
+.trail-picture .bookplate {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--body);
+}
+.trail-picture .bookplate path {
+  transition: translate 0.8s var(--ease);
+}
+.trail-stop:hover .bookplate path:nth-child(even) {
+  translate: 0 -0.85px;
+}
+.trail-picture .bookplate circle {
+  transition: translate 0.8s var(--ease);
+}
+.trail-stop:hover .bookplate circle {
+  translate: 0 -4px;
+}
+.trail-name {
+  position: absolute;
+  top: calc(100% + 21px);
+  text-align: center;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  width: min(var(--span), min(228px, 27cqw));
+  font: 490 clamp(17px, 2.1cqw, 26px)/1.07 var(--display);
+  letter-spacing: -0.04em;
+  animation: fade 0.6s var(--wait) both;
+}
+.trail-overflow {
+  position: absolute;
+  top: 31%;
+  border-radius: 50%;
+  font-size: 12px;
+  min-width: 32px;
+  min-height: 32px;
+  color: var(--secondary);
+  background: var(--hover);
+}
+.trail-overflow.previous {
+  left: 2%;
+}
+.trail-overflow.later {
+  right: 2%;
+}
+.trail-caption {
+  margin: clamp(18px, 6cqh, 68px) var(--margin) clamp(14px, 4cqh, 55px);
+  max-width: min(650px, 88%);
+  min-height: min(158px, 24cqh);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 14px;
+}
+.trail-paging {
+  max-width: 100%;
+  color: var(--secondary);
+  gap: 16px;
+}
+.trail-paging button {
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.trail-paging .icon-button {
+  min-width: 32px;
+  border-radius: 50%;
+}
+.trail-paging button span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.trail-paging button svg {
+  flex-shrink: 0;
+}
+.trail-caption blockquote,
+.trail-caption h3 {
+  font: 410 clamp(24px, 2.45cqw, 32px)/1.26 var(--display);
+  letter-spacing: -0.032em;
+  margin: 0;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  animation: trail-read 0.45s var(--ease) both;
+}
+.trail-caption h3 {
+  margin-top: 26px;
+}
+.trail-caption p {
+  font-size: 14px;
+  color: var(--secondary);
+}
+.trail-caption blockquote button {
+  display: inline;
+  font: inherit;
+  font-style: italic;
+  letter-spacing: inherit;
+  color: var(--accent-fg);
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  text-align: inherit;
+}
+.trail-caption blockquote button:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 5px;
+}
+@keyframes trail-read {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+}
+.trail-choices {
+  gap: 18px;
+  flex-wrap: wrap;
+  width: min(calc(100% - var(--margin) * 2), 710px);
+}
+.trail-choices button {
+  border-radius: 9px;
+  padding: 4px 11px;
+  white-space: nowrap;
+}
+.trail-choices button:hover {
+  background: var(--hover);
+}
+.trail-choices .trail-ai svg:first-child {
+  width: 27px;
+  height: 27px;
+  transition: rotate 1s var(--ease);
+}
+.trail-choices .trail-ai:hover svg:first-child {
+  rotate: 155deg;
+}
+.trail-confirm {
+  flex-wrap: wrap;
+}
+.trail-confirm p {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.trail-confirm code {
+  font: 12px/1.4 var(--mono);
+  color: var(--accent-fg);
+}
+.trail [role='alert'] {
+  color: var(--danger);
+  padding-top: 10px;
+}
+@container (max-width:600px) {
+  .trail-lead {
+    margin-bottom: clamp(24px, 8cqh, 76px);
+  }
+  .trail-caption {
+    min-height: clamp(122px, 24cqh, 178px);
+    gap: 14px;
+  }
+  .trail-paging {
+    gap: 6px;
+  }
+  .trail-name {
+    font: 530 clamp(12px, 3.3cqw, 16px)/1.22 var(--sans);
+    letter-spacing: -0.025em;
+    top: calc(100% + 16px);
+  }
+  .trail-choices {
+    gap: 7px;
+  }
+  .trail-choices button {
+    font-size: 12px;
+    padding: 6px;
+  }
+  .trail-overflow {
+    background: var(--ground);
+    border: 1px solid var(--line);
+    top: -24px;
+  }
+}

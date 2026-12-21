@@ -37,10 +37,17 @@ export function linkIndex(notes: Note[]) {
   }
 }
 
-type Ref = { from: number; to: number; value: string; kind: 'wiki' | 'md' }
+type Ref = {
+  from: number
+  to: number
+  value: string
+  kind: 'wiki' | 'md'
+  start: number
+  end: number
+}
 const wiki = /(?<![!\\])\[\[([^\[\]\n|\0]+?)(?:\|[^\]\n\0]+)?\]\]/g
 const md =
-  /(?<![!\\])\[[^\]\n\0]*\]\(<?([^):\n\0]+?\.(?:md|tex))(?:#[^)\s>]*)?>?(?:\s+"[^"]*")?\)/gi
+  /(?<![!\\])\[[^\[\]\n\0]*\]\(<?([^):\n\0]+?\.(?:md|tex))(?:#[^)\s>]*)?>?(?:\s+"[^"]*")?\)/gi
 export function references(text: string): Ref[] {
   const clean = proseMask(text)
   const refs: Ref[] = []
@@ -48,13 +55,27 @@ export function references(text: string): Ref[] {
     const value = match[1].split('#')[0].trim()
     if (!value) continue
     const from = match.index + 2 + match[1].indexOf(value)
-    refs.push({ from, to: from + value.length, value, kind: 'wiki' })
+    refs.push({
+      start: match.index,
+      end: match.index + match[0].length,
+      from,
+      to: from + value.length,
+      value,
+      kind: 'wiki',
+    })
   }
   for (const match of clean.matchAll(md)) {
     const value = match[1]
     if (/^\/\//.test(value)) continue
     const from = match.index + match[0].indexOf(value, match[0].indexOf('](') + 2)
-    refs.push({ from, to: from + value.length, value, kind: 'md' })
+    refs.push({
+      start: match.index,
+      end: match.index + match[0].length,
+      from,
+      to: from + value.length,
+      value,
+      kind: 'md',
+    })
   }
   return refs
 }
@@ -122,22 +143,23 @@ export function graphData(notes: Note[]) {
   const live = notes.filter((n) => !n.trashed)
   const resolve = linkIndex(live)
   const neighbors = new Map(live.map((n) => [n.id, new Set<string>()]))
-  const edges: { source: string; target: string }[] = []
+  const byId = new Map(live.map((n) => [n.id, n]))
+  const edges: { source: string; target: string; start: number; end: number }[] = []
   const tags = new Map<string, string[]>()
   for (const n of live) {
     if (isTex(n.path)) continue
-    for (const { value, kind } of references(n.text)) {
+    for (const { value, kind, start, end } of n.text.includes('[') ? references(n.text) : []) {
       const to = resolve(value, n.path, kind)
       if (!to || n.id === to.id || neighbors.get(n.id)!.has(to.id)) continue
       neighbors.get(n.id)!.add(to.id)
       neighbors.get(to.id)!.add(n.id)
-      edges.push({ source: n.id, target: to.id })
+      edges.push({ source: n.id, target: to.id, start, end })
     }
-    for (const tag of localTags(n.text)) {
+    for (const tag of n.text.includes('#') ? localTags(n.text) : []) {
       const members = tags.get(tag)
       if (members) members.push(n.id)
       else tags.set(tag, [n.id])
     }
   }
-  return { live, neighbors, edges, tags }
+  return { live, neighbors, edges, tags, byId }
 }

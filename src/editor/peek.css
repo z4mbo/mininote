@@ -1,0 +1,207 @@
+.link-card-position {
+  position: fixed;
+  z-index: 110;
+  width: min(346px, 100vw - 28px);
+  padding-block: 6px;
+  max-height: calc(100dvh - 26px);
+  overflow: visible;
+}
+.note-peek {
+  border-radius: 16px;
+  box-shadow:
+    0 12px 58px -6px #28241924,
+    0 1px 5px #221f160b;
+  border: 1px solid var(--line);
+  background: var(--canvas);
+  overflow: hidden;
+  animation: open-peek 0.32s var(--ease) both;
+  transform-origin: 50% 0;
+}
+[data-theme='dark'] .note-peek {
+  box-shadow: 0 16px 76px #0006;
+  border-color: var(--border);
+}
+.link-card-position[data-side='top'] .note-peek {
+  transform-origin: 50% 100%;
+}
+@keyframes open-peek {
+  from {
+    opacity: 0;
+    transform: scale(0.966);
+  }
+}
+.link-card-open {
+  display: block;
+  text-align: left;
+  width: 100%;
+  outline-offset: -4px;
+}
+.link-card-art {
+  display: block;
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  height: min(93px, 16dvh);
+  overflow: hidden;
+}
+.link-card-art img,
+.link-card-art .wash-pigment {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: scale 0.78s var(--ease);
+}
+.link-card-open:hover .link-card-art img {
+  scale: 1.04;
+}
+.link-card-copy {
+  padding: 18px 20px 14px;
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  color: var(--ink);
+}
+.link-card-copy small {
+  color: var(--secondary);
+  font: 500 11px/1.5 var(--sans);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.link-card-copy strong {
+  font: 500 26px/1.17 var(--display);
+  letter-spacing: -0.04em;
+  padding-top: 1px;
+}
+.link-card-copy strong,
+.link-card-copy > span {
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.link-card-copy > span {
+  font: 410 13.5px/1.55 var(--sans);
+  letter-spacing: -0.012em;
+  color: var(--secondary);
+  -webkit-line-clamp: 3;
+}
+.link-card-actions {
+  display: flex;
+  align-items: center;
+  margin: 0 11px;
+  padding: 8px 0;
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+}
+.link-card-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border-radius: 8px;
+  padding: 5px 8px;
+  min-height: 32px;
+  font: 500 12px var(--sans);
+  letter-spacing: -0.02em;
+  color: var(--body);
+}
+.link-card-actions button:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.link-card-actions kbd {
+  font: 11px var(--sans);
+  margin-left: 3px;
+  color: var(--secondary);
+}
+.link-card-actions button:nth-child(2):not(.icon-button) svg {
+  width: 23px;
+  height: 23px;
+  transition: rotate 0.9s var(--ease);
+}
+.link-card-actions button:hover svg {
+  rotate: 12deg;
+}
+@media (max-width: 380px) {
+  .link-card-actions kbd {
+    display: none;
+  }
+  .link-card-actions button {
+    padding-inline: 6px;
+  }
+}
+@media (max-height: 500px) {
+  .link-card-art {
+    display: none;
+  }
+  .link-card-copy > span {
+    -webkit-line-clamp: 2;
+  }
+  .link-card-actions {
+    padding: 4px 0;
+  }
+}
+
+.link-card-open:focus-visible {
+  outline: none;
+}
+.note-peek:has(.link-card-open:focus-visible) {
+  outline: 1.5px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.link-card-copy .link-card-tasks {
+  display: grid;
+  gap: 4px;
+  padding-top: 4px;
+  color: var(--body);
+  font-size: 13px;
+}
+.link-card-tasks > span {
+  display: block;
+  position: relative;
+  padding-left: 22px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.link-card-tasks > span:before {
+  content: '';
+  position: absolute;
+  left: 1px;
+  top: 3px;
+  width: 13px;
+  height: 13px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+.link-card-tasks > span[data-done='true'] {
+  color: var(--secondary);
+  text-decoration: line-through;
+}
+.link-card-tasks > span[data-done='true']:before {
+  background: var(--accent);
+  border-color: transparent;
+}
+.link-card-tasks > span[data-done='true']:after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  width: 7px;
+  top: 7px;
+  height: 4px;
+  border: solid white;
+  border-width: 0 0 1.5px 1.5px;
+  transform: rotate(-45deg);
+}
+.link-card-tasks small {
+  padding-left: 22px;
+}
+@media (max-height: 550px) {
+  .link-card-copy .link-card-tasks {
+    display: none;
+  }
+}

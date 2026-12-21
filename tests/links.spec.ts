@@ -1,0 +1,109 @@
+import { test, expect, type Page } from '@playwright/test'
+import { start, body, button, title, source, saved, newNote, write } from './helpers'
+
+async function selectText(page: Page, phrase: string, caret = false) {
+  await body(page).evaluate(
+    (root, { phrase, caret }) => {
+      root.focus()
+      const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+      let n: Node | null
+      while ((n = walk.nextNode())) {
+        const start = n.textContent!.indexOf(phrase)
+        if (start < 0) continue
+        const range = document.createRange()
+        range.setStart(n, caret ? start + 1 : start)
+        range.setEnd(n, caret ? start + 1 : start + phrase.length)
+        const sel = getSelection()!
+        sel.removeAllRanges()
+        sel.addRange(range)
+        return
+      }
+      throw Error('missing phrase')
+    },
+    { phrase, caret },
+  )
+  if (!caret) await expect(button(page, 'Link selection to note')).toBeVisible()
+}
+const preview = (page: Page) => page.getByRole('dialog', { name: 'Note preview' })
+const wiki = (page: Page, label: string) => page.getByRole('link', { name: label, exact: true })
+test('keyboard alias, undo, redo, reload and follow without losing the paragraph', async ({
+  page,
+}) => {
+  await start(page)
+  const words = 'the small camera'
+  await selectText(page, words)
+  await page.keyboard.press('Control+Shift+k')
+  const field = page.getByLabel('Choose a linked note')
+  await field.fill('Travel photo')
+  await field.press('Enter')
+  await expect(wiki(page, words)).toHaveAttribute('data-note', 'Travel/Travel photography')
+  await expect(body(page)).toBeFocused()
+  await page.keyboard.press('Control+z')
+  await expect(wiki(page, words)).toHaveCount(0)
+  await expect(body(page)).toContainText(words)
+  await page.keyboard.press('Control+Shift+z')
+  await expect(wiki(page, words)).toBeVisible()
+  await saved(page)
+  await page.reload()
+  await expect(wiki(page, words)).toBeVisible()
+  await page.keyboard.press('Control+Shift+e')
+  await expect(source(page)).toHaveValue(
+    /\[\[Travel\/Travel photography\|the small camera\]\] from my \[\[Packing list\]\]/,
+  )
+  await page.keyboard.press('Control+Shift+e')
+  await expect(body(page)).toBeVisible()
+  await selectText(page, words, true)
+  await expect(page.locator('.wiki-punctuation')).toHaveCount(2)
+  await page.keyboard.press('Alt+Enter')
+  await expect(preview(page)).toContainText('Pack one camera')
+  await page.keyboard.press('Escape')
+  await expect(preview(page)).toHaveCount(0)
+  await expect(body(page)).toBeFocused()
+  await page.keyboard.press('Control+Enter')
+  await expect(title(page)).toHaveValue('Travel photography')
+})
+test('preview a checklist and choose AI without sending a note', async ({ page }) => {
+  const writes: string[] = []
+  page.on('request', (req) => {
+    if (req.method() !== 'GET') writes.push(req.method())
+  })
+  await start(page)
+  await wiki(page, 'Packing list').hover()
+  await expect(preview(page)).toContainText('Comfortable shoes')
+  await button(page, 'Ask about both').click()
+  await expect(button(page, 'Remove Packing list')).toBeVisible()
+  await expect(page.getByLabel('AI instructions')).toHaveValue(/two notes/)
+  expect(writes).toEqual([])
+})
+test('bracket menu inserts a legible nested link, unresolved previews only offer creation', async ({
+  page,
+}) => {
+  await start(page)
+  await newNote(page, 'Keyboard')
+  await body(page).click()
+  await page.keyboard.type('Read [[Travel photo')
+  await expect(page.getByRole('option').first()).toContainText('Travel photography')
+  await page.keyboard.press('Enter')
+  await expect(wiki(page, 'Travel photography')).toBeVisible()
+  await page.keyboard.type(' and [[The sound of water')
+  await expect(page.getByRole('option').first()).toContainText('Create when opened')
+  await page.keyboard.press('Enter')
+  await wiki(page, 'The sound of water').hover()
+  await expect(preview(page)).toContainText('no note here yet')
+  await preview(page).getByRole('button', { name: 'New note' }).click()
+  await expect(page.getByLabel('New note title')).toHaveValue('The sound of water')
+  await page.keyboard.press('Escape')
+  await expect(title(page)).toHaveValue('Keyboard')
+})
+test('preview relative markdown links without turning inline code into links', async ({ page }) => {
+  await start(page)
+  await newNote(page, 'Interlude')
+  await write(
+    page,
+    '[Tomorrow](Travel/Kyoto%20in%20spring.md)\\n\\n`[[Ideas]]`'.replaceAll('\\n', '\n'),
+  )
+  await page.keyboard.press('Control+Shift+e')
+  await expect(page.locator('.wiki-link')).toHaveCount(0)
+  await wiki(page, 'Tomorrow').hover()
+  await expect(preview(page)).toContainText('Kyoto in spring')
+})

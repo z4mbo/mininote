@@ -1,0 +1,152 @@
+import { type graphData, linkIndex, references, wikiPath } from './links'
+import type { Note } from './model'
+import { isTex, keyForPath, title } from './paths'
+
+export type NoteGraph = ReturnType<typeof graphData>
+
+// Search all files, including those outside the visible graph. Exact names come
+// first. Keep the path on each result so duplicate names remain distinguishable.
+export function matchGraph(graph: NoteGraph, query: string, focus?: string) {
+  const q = keyForPath(query.trim())
+  const local = focus ? graph.neighbors.get(focus) : undefined
+  const allowed = (n: Note) => !focus || n.id === focus || !!local?.has(n.id)
+  if (!q) return graph.live.filter(allowed)
+  if (q.startsWith('#')) {
+    const ids = new Set<string>()
+    for (const [tag, files] of graph.tags)
+      if (keyForPath(tag).startsWith(q.slice(1))) for (const id of files) ids.add(id)
+    return graph.live.filter((n) => allowed(n) && ids.has(n.id))
+  }
+  const buckets: Note[][] = [[], [], [], []]
+  for (const n of graph.live) {
+    if (!allowed(n) || !keyForPath(n.path).includes(q)) continue
+    const name = keyForPath(title(n.path))
+    buckets[name === q ? 0 : name.startsWith(q) ? 1 : name.includes(q) ? 2 : 3].push(n)
+  }
+  return buckets.flat()
+}
+
+// Render a connected neighborhood first. A large vault often has hundreds of
+// unrelated files ahead of the current one in directory order.
+export function neighborhood(
+  graph: NoteGraph,
+  candidates: Note[],
+  current: string | undefined,
+  max: number,
+) {
+  if (candidates.length <= max) return candidates
+  const eligible = new Set(candidates.map((n) => n.id))
+  const queue: Note[] = []
+  const enqueue = (n: Note) => {
+    if (queue.length < max && eligible.delete(n.id)) queue.push(n)
+  }
+  if (current && graph.byId.has(current)) enqueue(graph.byId.get(current)!)
+  let seed = 0
+  for (let i = 0; i < max; i++) {
+    while (i === queue.length && seed < candidates.length) enqueue(candidates[seed++])
+    if (i === queue.length) break
+    for (const id of graph.neighbors.get(queue[i].id) ?? []) {
+      if (eligible.has(id)) enqueue(graph.byId.get(id)!)
+      if (queue.length === max) break
+    }
+  }
+  return queue
+}
+
+// Each entry points one hop toward the start. Reuse this breadth-first search
+// for every hovered destination, regardless of the graph's display limit.
+export function pathsFrom(graph: NoteGraph, start: string) {
+  const previous = new Map<string, string>()
+  if (graph.byId.has(start)) {
+    const queue = [start]
+    for (let i = 0; i < queue.length; i++) {
+      const current = queue[i]
+      for (const next of graph.neighbors.get(current) ?? []) {
+        if (next === start || previous.has(next)) continue
+        queue.push(next)
+        previous.set(next, current)
+      }
+    }
+  }
+  return (destination: string) => {
+    const trail: Note[] = []
+    let cursor: string | undefined = destination
+    while (cursor && graph.byId.has(cursor)) {
+      trail.push(graph.byId.get(cursor)!)
+      if (cursor === start) return trail.reverse()
+      cursor = previous.get(cursor)
+    }
+    return []
+  }
+}
+
+function plain(text: string) {
+  return text
+    .replace(/^\s*(?:#+\s+|[-*] (?:\[[x ]\]\s*)?|> )/, '')
+    .replace(
+      /\[\[([^\]\n[]+)\]\]/g,
+      (_, value: string) => value.split('|').at(-1)?.split('/').at(-1) ?? '',
+    )
+    .replace(/\[([^\]\n[]+)\]\([^\n)]*\)/g, '$1')
+    .replace(/[*_\x60~]+/g, '')
+    .replace(/\s+/g, ' ')
+}
+
+// Show the line where the real link lives, even when walking a backlink.
+// Offsets are measured in the original source, including its CRLFs and aliases.
+export function mention(graph: NoteGraph, a: Note, b: Note) {
+  const edge = graph.edges.find(
+    (e) => (e.source === a.id && e.target === b.id) || (e.source === b.id && e.target === a.id),
+  )
+  if (!edge) return
+  const from = graph.byId.get(edge.source)!,
+    to = graph.byId.get(edge.target)!
+  const { start, end } = edge
+  const line =
+    from.text
+      .slice(Math.max(start - 240, 0), start)
+      .split(/\r?\n/)
+      .at(-1) ?? ''
+  const rest = from.text.slice(end, end + 240).split(/\r?\n/)[0]
+  const actual = from.text.slice(start, end)
+  const alias = actual.startsWith('[[')
+    ? actual.slice(2, -2).split('|')[1]
+    : actual.slice(1, actual.indexOf(']('))
+  let before = plain(line).trimStart(),
+    after = plain(rest).trimEnd()
+  // Prefer one complete sentence over the trailing half of the previous
+  // thought. Keep the link as a single word even if its title has punctuation.
+  if (typeof Intl.Segmenter === 'function') {
+    const marker = 'MininoteLink'
+    const complete = before + marker + after
+    const sentences = new Intl.Segmenter(undefined, { granularity: 'sentence' }).segment(complete)
+    const sentence = sentences.containing(before.length)
+    if (sentence) {
+      const offset = before.length - sentence.index
+      before = sentence.segment.slice(0, offset).trimStart()
+      after = sentence.segment.slice(offset + marker.length).trimEnd()
+    }
+  }
+  if (before.length > 76) before = '…' + before.slice(-76).replace(/^\S{1,20}\s/, '')
+  if (after.length > 88) after = after.slice(0, 88).replace(/\s\S{1,20}$/, '') + '…'
+  return { from, to, before, after, word: alias?.trim() || title(to.path) }
+}
+
+export function linkAppendix(source: Note, target: Note, notes: Note[]) {
+  if (isTex(source.path) || source.id === target.id || source.trashed || target.trashed) return
+  const resolve = linkIndex(notes)
+  let path = wikiPath(target.path)
+  if (resolve(path, source.path)?.id !== target.id) path = '/' + path
+  if (resolve(path, source.path)?.id !== target.id) return
+  const ending = source.text.includes('\r\n') ? '\r\n' : '\n'
+  const gap =
+    !source.text || source.text.endsWith(ending + ending)
+      ? ''
+      : source.text.endsWith(ending)
+        ? ending
+        : ending + ending
+  const line = '[[' + path + ']]'
+  const text = source.text + gap + line + (source.text.endsWith(ending) ? ending : '')
+  if (!references(text).some((r) => r.start === source.text.length + gap.length)) return
+  return { line, text }
+}

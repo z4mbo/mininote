@@ -180,6 +180,8 @@ export default function Workspace({ book }: { book: Notebook }) {
   const [ai, setAI] = useState<{
     selection: string
     initial?: Task
+    trail?: string[]
+    pair?: string
     passage?: Passage | null
     selectedSource?: string
   } | null>(null)
@@ -691,6 +693,11 @@ export default function Workspace({ book }: { book: Notebook }) {
             open={open}
             close={() => setGraph(false)}
             suggest={() => askAI('scan')}
+            link={(source, text) => book.applyDraft(source, text)}
+            write={([first, ...rest]) => {
+              open(first.id)
+              setAI({ initial: 'create', selection: '', trail: rest.map((n) => n.id) })
+            }}
           />
         </Suspense>
       )}
@@ -1038,6 +1045,18 @@ export default function Workspace({ book }: { book: Notebook }) {
                     key={rev}
                     text={note.text}
                     notes={notes}
+                    source={note}
+                    askPair={
+                      ai
+                        ? undefined
+                        : (target) => {
+                            setWriting(false)
+                            setAI({ initial: 'ask', selection: '', pair: target.id })
+                            setFocus(false)
+                            setDrawer(false)
+                            setOutline(false)
+                          }
+                    }
                     onEdit={(text) => book.edit(note.id, text)}
                     onReady={ready}
                     readImage={(path) => book.picture(path, note.path)}
@@ -1069,7 +1088,7 @@ export default function Workspace({ book }: { book: Notebook }) {
           {ai && note && !focus && (
             <Suspense fallback={<div className="assistant" />}>
               <Assistant
-                key={note.id}
+                key={note.id + (ai.pair ?? '')}
                 {...actions}
                 note={note}
                 {...ai}

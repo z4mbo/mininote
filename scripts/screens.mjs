@@ -84,6 +84,23 @@ const scenes = {
   app: [1440, 900, '/app'],
   mobile: [390, 844, '/app'],
   dark: [1260, 820, '/app'],
+  graphTrace: [1320, 840, '/app?panel=graph'],
+  graphTrail: [1350, 840, '/app?panel=graph'],
+  graphSearch: [1170, 800, '/app?panel=graph'],
+  graphTrailDark: [1140, 770, '/app?panel=graph'],
+  graphTrailPhone: [390, 844, '/app?panel=graph'],
+  graphTrailMini: [320, 600, '/app?panel=graph'],
+  graphTrailFar: [1130, 770, '/app?panel=graph'],
+  graphTrailNext: [1100, 790, '/app?panel=graph'],
+  graphTrailAI: [1230, 830, '/app?panel=graph'],
+  alias: [1300, 830, '/app'],
+  aliasDark: [1150, 770, '/app'],
+  aliasPhone: [390, 820, '/app'],
+  peek: [1360, 840, '/app'],
+  peekDark: [1200, 820, '/app'],
+  peekPlain: [1120, 790, '/app'],
+  peekAI: [1330, 850, '/app'],
+  peekPhone: [390, 820, '/app'],
   graphHover: [1320, 866, '/app?panel=graph'],
   graphNearby: [1270, 860, '/app?panel=graph'],
   graphTags: [1320, 855, '/app?panel=graph'],
@@ -122,6 +139,61 @@ try {
       await document.fonts.ready
       await Promise.all([...document.images].map((img) => img.decode().catch(() => {})))
     })
+    if (name.startsWith('alias')) {
+      page.setDefaultTimeout(4100)
+      const input = await (async (p, phrase = 'the only sound is water') => {
+        const prose = p.locator('.paper .prose')
+        await prose.evaluate((el, value) => {
+          el.focus()
+          const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+          let n
+          while ((n = walk.nextNode())) {
+            const start = n.textContent.indexOf(value)
+            if (start < 0) continue
+            const range = document.createRange()
+            range.setStart(n, start)
+            range.setEnd(n, start + value.length)
+            const sel = getSelection()
+            sel.removeAllRanges()
+            sel.addRange(range)
+            return
+          }
+          throw Error('missing phrase')
+        }, phrase)
+        await p.getByRole('button', { name: 'Link selection to note' }).waitFor()
+        await p.keyboard.press('Control+Shift+k')
+        const input = p.getByLabel('Choose a linked note')
+        await input.waitFor()
+        return input
+      })(page, 'the small camera')
+      await input.fill('Travel')
+      await input.press('ArrowDown')
+    }
+    if (name.startsWith('peek')) {
+      page.setDefaultTimeout(3800)
+      const link = page.getByRole('link', {
+        name: name === 'peekPlain' ? 'Packing list' : 'Travel photography',
+        exact: true,
+      })
+      if (name === 'peekPhone' || name === 'peekDark') {
+        await link.evaluate((el) => {
+          el.closest('.prose').focus()
+          const range = document.createRange()
+          range.setStart(el.firstChild, 2)
+          range.collapse(true)
+          const selection = window.getSelection()
+          selection.removeAllRanges()
+          selection.addRange(range)
+        })
+        await page.locator('.wiki-punctuation').first().waitFor()
+        await page.keyboard.press('Alt+Enter')
+      } else await link.hover()
+      await page.getByRole('dialog', { name: 'Note preview' }).waitFor()
+      if (name === 'peekAI') {
+        await page.getByRole('button', { name: 'Ask about both' }).click()
+        await page.getByLabel('AI instructions').waitFor()
+      }
+    }
     if (name.startsWith('print')) {
       page.setDefaultTimeout(4100)
       await page.keyboard.press('Control+Shift+m')
@@ -134,13 +206,11 @@ try {
       )
       await page.keyboard.press('Enter')
       const choose = async (id, label) => {
-        await page
-          .getByLabel('Insert images')
-          .setInputFiles({
-            name: label + '.webp',
-            mimeType: 'image/webp',
-            buffer: await readFile('public/art/' + id + '.webp'),
-          })
+        await page.getByLabel('Insert images').setInputFiles({
+          name: label + '.webp',
+          mimeType: 'image/webp',
+          buffer: await readFile('public/art/' + id + '.webp'),
+        })
         await page.locator('.prose .embedded-picture').last().scrollIntoViewIfNeeded()
         await page.getByLabel('View ' + label, { exact: true }).waitFor()
       }
@@ -221,6 +291,31 @@ try {
       }
       await page.waitForTimeout(360)
     }
+    if (name.startsWith('graphTr')) {
+      page.setDefaultTimeout(4000)
+      await page.getByRole('button', { name: 'Paths', exact: true }).click()
+      if (name === 'graphTrailFar') {
+        await page
+          .getByRole('button', { name: 'Change start from Kyoto in spring', exact: true })
+          .click()
+        await page.getByRole('button', { name: 'Start at Japanese phrases', exact: true }).click()
+      }
+      const dest = page.getByRole('button', {
+        name: 'Trace to ' + (name === 'graphTrailDark' ? 'Morning pages' : 'Evening walk'),
+        exact: true,
+      })
+      if (name === 'graphTrace') await dest.hover()
+      else {
+        await dest.click()
+        await page.locator('.trail-caption').waitFor()
+        if (name === 'graphTrailNext') await page.getByRole('button', { name: 'Next link' }).click()
+        if (name === 'graphTrailAI') {
+          await page.getByText('Connect with AI').click()
+          await page.getByLabel('AI instructions').waitFor()
+        }
+      }
+    }
+    if (name === 'graphSearch') await page.getByLabel('Find in graph').fill('#travel')
     if (name === 'graphHover') await page.getByLabel('Open Travel photography').hover()
     if (name === 'graphTags') await page.getByRole('button', { name: 'Tags', exact: true }).click()
     if (name === 'graphNearby') await page.getByRole('button', { name: 'This note' }).click()

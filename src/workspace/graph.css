@@ -56,8 +56,7 @@
 }
 .map-filters button,
 .map-connect,
-.map-summary button,
-.graph-hit button {
+.map-summary button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -90,7 +89,7 @@
 .map-filters button:is([aria-pressed='true'], :hover) {
   color: var(--ink);
 }
-.map-filters button:last-child {
+.map-filters button:nth-child(3) {
   gap: 2px;
 }
 .graph-find {
@@ -300,7 +299,6 @@
   opacity: 0.23;
   z-index: 0;
 }
-.graph-hit,
 .graph-empty {
   position: absolute;
   display: flex;
@@ -308,16 +306,6 @@
   color: var(--secondary);
   gap: 10px;
   justify-content: center;
-}
-.graph-hit {
-  top: 3px;
-  right: var(--margin);
-}
-.graph-hit button {
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--ground);
-  padding: 0 10px;
 }
 .graph-empty {
   left: 50%;
@@ -482,6 +470,185 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .map-trace {
+    display: none;
+  }
+}
+
+.map-header {
+  z-index: 6;
+}
+.graph-find {
+  position: relative;
+}
+.graph-find input {
+  min-width: 0;
+}
+#graph-matches {
+  position: absolute;
+  z-index: 6;
+  inset: calc(100% + 9px) 0 auto auto;
+  max-height: min(350px, 49dvh);
+  width: min(310px, 100cqw - 40px);
+  padding: 6px;
+  overflow: auto;
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+  background: var(--ground);
+}
+#graph-matches button {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  width: 100%;
+  padding: 10px 11px;
+  gap: 12px;
+  min-height: 53px;
+  color: var(--ink);
+  border-radius: 8px;
+}
+#graph-matches button > span:not(.hit-marker, .wash-pigment) {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+  flex: 1;
+}
+#graph-matches strong,
+#graph-matches small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#graph-matches strong {
+  font: 540 13px var(--sans);
+  letter-spacing: -0.02em;
+}
+#graph-matches small,
+#graph-matches p {
+  font-size: 11.5px;
+  color: var(--secondary);
+}
+#graph-matches p {
+  padding: 10px;
+}
+#graph-matches button :is(img, .wash-pigment, .hit-marker) {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 29px;
+  height: 29px;
+  flex-shrink: 0;
+  object-fit: cover;
+  border-radius: 50%;
+}
+.hit-marker:before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+#graph-matches button svg {
+  visibility: hidden;
+}
+#graph-matches button:is(:hover, [aria-selected='true']) {
+  background: var(--hover);
+}
+#graph-matches button:is(:hover, [aria-selected='true']) svg {
+  visibility: visible;
+  color: var(--secondary);
+}
+.route-open .graph-stage {
+  display: none;
+}
+.tracing .map-dot.on-route .map-seed:before {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  border: 1.4px solid var(--accent);
+}
+.tracing .map-dot.on-route .map-name {
+  color: var(--ink);
+  font-weight: 550;
+}
+.tracing .map-edge.lit {
+  stroke-width: 1.6;
+}
+.tracing .map-edge.lit .map-trace {
+  animation-delay: calc(var(--step) * 0.17s);
+}
+.trail-hint {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  width: calc(100% - 180px);
+  color: var(--secondary);
+  font-size: 13px;
+}
+.trail-hint button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  font-weight: 510;
+  color: var(--ink);
+  max-width: 45%;
+  flex-shrink: 0;
+}
+.trail-hint button span:nth-child(2),
+.trail-hint > span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.trail-hint button span:nth-child(3) {
+  font-size: 12px;
+  color: var(--secondary);
+  margin-left: 3px;
+}
+.trail-hint button:hover span:nth-child(3) {
+  text-decoration: underline;
+}
+.trail-hint button .seed-mark {
+  flex-shrink: 0;
+}
+@container (max-width:760px) {
+  .map-filters {
+    gap: clamp(10px, 4cqw, 26px);
+  }
+  .trail-hint {
+    width: calc(100% - 55px);
+    display: block;
+    min-width: 0;
+    font-size: 12px;
+  }
+  .trail-hint button {
+    max-width: 100%;
+    min-height: 29px;
+  }
+  .trail-hint > span {
+    display: block;
+  }
+  .tracing .graph-zoom > button:not(:last-child) {
+    display: none;
+  }
+  .tracing .graph-zoom .icon-button:last-child {
+    display: flex;
+  }
+}
+@container (max-width:379px) {
+  .map-filters {
+    gap: 14px;
+    justify-content: space-between;
+  }
+  .map-filters button:last-child svg {
+    display: none;
+  }
+  .graph-find {
+    padding-inline: 8px;
+    gap: 3px;
+  }
+  .graph-find kbd {
     display: none;
   }
 }

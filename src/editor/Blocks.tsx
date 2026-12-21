@@ -1,3 +1,5 @@
+import { usePeek } from './Peek'
+import { internalLink, withinWiki } from './wiki'
 import { Pictures, type Photo } from './Pictures'
 import { imageInput, insertImages, type InsertImage } from './insertImage'
 import {
@@ -39,12 +41,14 @@ import { sourceWriter } from './preserve'
 import { editorExtensions, unpack } from './extensions'
 import type { Note } from '../core/model'
 import { title } from '../core/paths'
-import { wikiPath } from '../core/links'
+import { LinkSelection, linkChoice, type MarkedText } from './LinkSelection'
 import './editor.css'
 
 type Props = {
   text: string
   notes: Note[]
+  source?: Note
+  askPair?: (target: Note) => void
   onEdit: (text: string) => void
   follow: (name: string, kind?: 'wiki' | 'md') => void
   error: (e: unknown) => void
@@ -98,6 +102,8 @@ function blockRange(editor: Editor, index: number) {
 export function Blocks({
   text,
   notes,
+  source,
+  askPair,
   onEdit,
   follow,
   error,
@@ -116,6 +122,7 @@ export function Blocks({
   const [index, setIndex] = useState(0)
   const [position, setPosition] = useState<Position | null>(null)
   const [actions, setActions] = useState(false)
+  const [linking, linkText] = useState<MarkedText>()
   const [image, view] = useState<Photo>()
   const [equation, setEquation] = useState<Equation | null>(null)
   const [url, setUrl] = useState<string | null>(null)
@@ -167,19 +174,16 @@ export function Blocks({
       handleKeyDown: (_, event) => keyHandler.current(event),
       handleClick: (_, __, event) => {
         const element = event.target as HTMLElement
-        const wiki = element.closest<HTMLElement>('[data-note]')
-        if (wiki?.dataset.note) {
+        const internal = internalLink(element)
+        if (internal) {
           event.preventDefault()
-          latest.current.follow(wiki.dataset.note)
+          latest.current.follow(internal.value, internal.kind)
           return true
         }
         const anchor = element.closest('a')
         if (anchor) {
           event.preventDefault()
-          const href = anchor.getAttribute('href') ?? ''
-          if (/^(?![a-z][a-z0-9+.-]*:|\/\/)[^?#]+\.(?:md|tex)(?:#.*)?$/i.test(href))
-            latest.current.follow(href, 'md')
-          else void external(anchor.href).catch(latest.current.error)
+          void external(anchor.href).catch(latest.current.error)
           return true
         }
         return false
@@ -224,6 +228,7 @@ export function Blocks({
       list.scrollTop = current.offsetTop + current.offsetHeight - list.clientHeight
   }, [index])
 
+  const peek = usePeek({ editor, source, notes, open: follow, ask: askPair })
   if (!editor) return null
   const query = popup?.query.toLowerCase() ?? ''
   const matches: Command[] =
@@ -240,7 +245,7 @@ export function Blocks({
               ed
                 .chain()
                 .focus()
-                .insertContent({ type: 'text', text: '[[' + wikiPath(n.path) + ']]' })
+                .insertContent({ type: 'text', text: linkChoice(notes, n, source) })
                 .run(),
           }))
       : [
@@ -301,8 +306,28 @@ export function Blocks({
     if (!editor) return
     const { from, to, $from, $to } = editor.state.selection
     if (!$from.sameParent($to)) return
-    const value = editor.state.doc.textBetween(from, to)
-    if (/[\[\]\n]/.test(value)) return
+    const value = editor.state.doc.textBetween(from, to, '', '\ufffc')
+    if (/[\[\]\n\ufffc]/.test(value) || $from.parent.type.spec.code) return
+    if (source && value.trim()) {
+      const { doc } = editor.state
+      if (
+        withinWiki(editor.state) ||
+        doc.rangeHasMark(from, to, editor.schema.marks.code) ||
+        doc.rangeHasMark(from, to, editor.schema.marks.link)
+      ) {
+        error(new Error('Choose a phrase outside code or an existing link.'))
+        return
+      }
+      // A single Markdown alias cannot represent a phrase whose formatting
+      // changes in the middle. Preserve the existing text in that case.
+      if (doc.slice(from, to).content.childCount > 1) {
+        error(new Error('Choose a phrase with the same formatting throughout.'))
+        return
+      }
+      setPopup(null)
+      linkText({ from, to, value, doc })
+      return
+    }
     editor
       .chain()
       .focus()
@@ -311,6 +336,7 @@ export function Blocks({
     updateMenu(editor)
   }
   keyHandler.current = (e) => {
+    if (peek.shortcut(e)) return true
     if (!e.isComposing && (e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'k') {
       connect()
       return true
@@ -428,6 +454,22 @@ export function Blocks({
         />
       )}
       <EditorContent editor={editor} />
+      {peek.content}
+      {linking && source && (
+        <LinkSelection
+          editor={editor}
+          source={source}
+          notes={notes}
+          range={linking}
+          close={() => {
+            linkText(undefined)
+            requestAnimationFrame(() => {
+              if (!editor.isDestroyed) editor.view.focus()
+            })
+          }}
+        />
+      )}
+
       {position && range && (
         <div className="block-tools" style={{ top: position.top }}>
           <IconButton

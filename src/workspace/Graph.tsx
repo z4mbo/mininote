@@ -7,12 +7,15 @@ import {
   Minus,
   Plus,
   Search,
+  Route,
   Waypoints,
   X,
 } from 'lucide-react'
 import type { Note } from '../core/model'
 import { graphData } from '../core/links'
-import { title } from '../core/paths'
+import { dirname, title } from '../core/paths'
+import { matchGraph, pathsFrom } from '../core/trails'
+import { Trail } from './Trail'
 import { IconButton } from '../ui'
 import { Ink } from '../ai/Ink'
 import { Artwork } from './Covers'
@@ -26,6 +29,8 @@ type GraphProps = {
   open: (id: string) => void
   close: () => void
   suggest?: () => void
+  write?: (notes: Note[]) => void
+  link?: (source: Note, text: string) => void
 }
 type Point = { x: number; y: number }
 type Camera = Point & { zoom: number }
@@ -56,10 +61,20 @@ function offset(el: HTMLElement, x: number, y: number) {
   const box = el.getBoundingClientRect()
   return { x: x - box.left - box.width / 2, y: y - box.top - box.height / 2 }
 }
-export function Graph({ notes, current, open, close, suggest }: GraphProps) {
+export function Graph({ notes, current, open, close, suggest, link, write }: GraphProps) {
   const [showTags, setShowTags] = useState(false)
   const [local, setLocal] = useState(false)
   const [query, setQuery] = useState('')
+  const [tracing, trace] = useState(false)
+  const [origin, begin] = useState<string>()
+  const [destination, end] = useState<string>()
+  const [changing, change] = useState(false)
+  const [origins, launch] = useState<Map<string, DOMRect>>()
+  const [row, cursor] = useState(0)
+  const [filtered, filter] = useState('')
+  const [expanded, expand] = useState(false)
+  const results = useRef<HTMLDivElement>(null)
+
   const [hover, setHover] = useState<string>()
   const [camera, set] = useState(start)
   const [size, setSize] = useState({ width: 0, height: 0 })
@@ -77,19 +92,59 @@ export function Graph({ notes, current, open, close, suggest }: GraphProps) {
   const pinch = useRef<{ distance: number; before: Camera; at: Point } | undefined>(undefined)
   const raw = useMemo(() => graphData(notes), [notes])
   const text = query.trim().toLowerCase()
-  const search = raw.live.length > limit ? text : ''
-  const focus = local ? current?.id : undefined
+  const from = (origin && raw.byId.get(origin)) || current || raw.live[0]
+  const to =
+    tracing && destination && destination !== from?.id ? raw.byId.get(destination) : undefined
+  const root = tracing ? from?.id : current?.id
+  const trail = useMemo(
+    () => (tracing && root ? pathsFrom(raw, root) : undefined),
+    [raw, tracing, root],
+  )
+  const route = useMemo(() => (to && trail ? trail(to.id) : []), [to, trail])
+  const focus = local && !tracing ? current?.id : undefined
+  const large = raw.live.length > limit
+  const options = useMemo(() => {
+    if (!text) return []
+    return matchGraph(raw, text, focus).filter((n) => !tracing || changing || n.id !== root)
+  }, [raw, text, focus, tracing, changing, root])
+  useEffect(() => {
+    if (!large || !text) {
+      filter('')
+      return
+    }
+    const timer = setTimeout(() => filter(text), 165)
+    return () => clearTimeout(timer)
+  }, [text, large])
+  const candidates = useMemo(
+    () => (filtered && large ? matchGraph(raw, filtered, focus) : undefined),
+    [filtered, large, raw, focus],
+  )
   const graph = useMemo(
-    () => layout(raw, { ...size, tags: showTags, current: current?.id, focus, search }),
-    [raw, size, showTags, current?.id, focus, search],
+    () => layout(raw, { ...size, tags: showTags && !tracing, current: root, focus, candidates }),
+    [raw, size, showTags, tracing, root, focus, candidates],
   )
   const { nodes, edges } = graph
   const { zoom } = camera
-  const matches = nodes.filter((n) => n.name.toLowerCase().includes(text))
-  const selected = hover || (text ? matches[0]?.id : undefined)
-  const preview = nodes.find((n) => n.id === selected)
+  const matches = useMemo(() => new Set(options.map((n) => n.id)), [options])
+  const hits = options.slice(0, 30)
+  const result = hits[row] ?? hits[0]
+  const listOpen = expanded && !!text
+  useEffect(() => {
+    if (listOpen)
+      results.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' })
+  }, [listOpen, row, text])
+  const selected = hover || result?.id
+  const preview = selected && raw.byId.get(selected)
   const adjacent = new Set<string>()
-  if (selected)
+  const chain = useMemo(
+    () => (selected && trail && !changing ? trail(selected) : []),
+    [trail, selected, changing],
+  )
+  const steps = new Map(chain.map((n, i) => [n.id, i]))
+  if (tracing && !changing) {
+    for (const n of chain) adjacent.add(n.id)
+    if (root) adjacent.add(root)
+  } else if (selected)
     for (const e of edges) {
       if (e.source.id === selected) adjacent.add(e.target.id)
       if (e.target.id === selected) adjacent.add(e.source.id)
@@ -99,6 +154,59 @@ export function Graph({ notes, current, open, close, suggest }: GraphProps) {
   function reset() {
     set(start)
     setHover(undefined)
+  }
+  function clearSearch() {
+    setQuery('')
+    filter('')
+    cursor(0)
+    expand(false)
+    setHover(undefined)
+  }
+  function choose(id: string) {
+    if (!tracing) {
+      open(id)
+      return
+    }
+    if (changing) {
+      begin(id)
+      change(false)
+    } else if (root !== id) {
+      const starts = new Map<string, DOMRect>()
+      if (!to && root && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const ids = new Set((trail?.(id) ?? []).slice(0, 6).map((n) => n.id))
+        ids.add(id)
+        ids.add(root)
+        for (const dot of area.current?.querySelectorAll<HTMLElement>('.map-dot') ?? []) {
+          const key = dot.dataset.point!
+          if (ids.has(key)) starts.set(key, dot.firstElementChild!.getBoundingClientRect())
+        }
+      }
+      launch(starts)
+      end(id)
+    }
+    clearSearch()
+    reset()
+    find.current?.blur()
+  }
+  function mode(where: 'vault' | 'local' | 'trace') {
+    trace(where === 'trace')
+    setLocal(where === 'local')
+    begin(undefined)
+    end(undefined)
+    change(false)
+    clearSearch()
+    reset()
+  }
+  function rewind() {
+    if (to) {
+      end(undefined)
+      clearSearch()
+      reset()
+    } else if (changing) {
+      change(false)
+      clearSearch()
+    } else if (tracing) mode('vault')
+    else close()
   }
   useEffect(() => {
     const el = area.current!
@@ -199,8 +307,15 @@ export function Graph({ notes, current, open, close, suggest }: GraphProps) {
     }
   }
   function pick(n: Dot) {
-    if (n.tag) setQuery(n.name === query ? '' : n.name)
-    else open(n.id)
+    if (n.tag) {
+      setQuery(n.name === query ? '' : n.name)
+      cursor(0)
+      expand(false)
+      reset()
+    } else if (tracing && n.id === root && !changing) {
+      change(true)
+      setHover(undefined)
+    } else choose(n.id)
   }
   function step(node: Dot, key: string) {
     const vector = (
@@ -236,66 +351,103 @@ export function Graph({ notes, current, open, close, suggest }: GraphProps) {
     centerX,
     centerY,
     zoom,
-    current: current?.id,
+    current: root,
     selected,
     adjacent,
     dense: graph.dense,
   })
   return (
-    <section className="graph-view" aria-label="Graph view">
+    <section
+      className={'graph-view' + (tracing ? ' tracing' : '') + (to ? ' route-open' : '')}
+      aria-label="Graph view"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && !e.defaultPrevented) {
+          e.preventDefault()
+          e.stopPropagation()
+          rewind()
+        }
+      }}
+    >
       <div className="map-header">
-        <IconButton icon={ArrowLeft} size={19} label="Back to notes" onClick={close} />
+        <IconButton
+          icon={ArrowLeft}
+          size={19}
+          label={tracing ? 'Back to graph' : 'Back to notes'}
+          onClick={rewind}
+        />
         <h2>Graph</h2>
         <span>
           {shown} {shown === 1 ? 'note' : 'notes'} · {links} {links === 1 ? 'link' : 'links'}
         </span>
         <div className="map-filters">
-          <button
-            aria-pressed={!local}
-            onClick={() => {
-              setLocal(false)
-              reset()
-            }}
-          >
+          <button aria-pressed={!local && !tracing} onClick={() => mode('vault')}>
             Entire vault
           </button>
-          <button
-            aria-pressed={local}
-            disabled={!current}
-            onClick={() => {
-              setLocal(true)
-              reset()
-            }}
-          >
+          <button aria-pressed={local} disabled={!current} onClick={() => mode('local')}>
             This note
           </button>
           <button
-            aria-pressed={showTags}
+            aria-pressed={showTags && !tracing}
             onClick={() => {
-              setShowTags(!showTags)
+              if (tracing) mode('vault')
+              setShowTags(tracing || !showTags)
               reset()
             }}
           >
             <Hash size={14} />
             Tags
           </button>
+          <button
+            aria-pressed={tracing}
+            disabled={raw.live.length < 2}
+            onClick={() => mode(tracing ? 'vault' : 'trace')}
+          >
+            <Route size={15} /> Paths
+          </button>
         </div>
-        <div className="graph-find">
+        <div
+          className="graph-find"
+          onBlur={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget)) expand(false)
+          }}
+        >
           <Search size={16} />
           <input
             ref={find}
             aria-label="Find in graph"
-            placeholder="Find a note"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded={listOpen}
+            aria-controls={listOpen ? 'graph-matches' : undefined}
+            aria-activedescendant={listOpen && result ? 'hit-' + result.id : undefined}
+            autoComplete="off"
+            maxLength={180}
+            onFocus={() => expand(true)}
+            placeholder={tracing ? (changing ? 'Start at…' : 'Destination') : 'Find a note'}
             value={query}
             onChange={(e) => {
               setQuery(e.target.value)
+              cursor(0)
+              expand(true)
               reset()
             }}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && matches[0]) pick(matches[0])
-              if (e.key === 'Escape') {
+              if (e.nativeEvent.isComposing) return
+              if (e.key === 'Enter' && result) {
+                e.preventDefault()
+                choose(result.id)
+              }
+              if (['ArrowDown', 'ArrowUp'].includes(e.key) && hits.length) {
+                e.preventDefault()
+                expand(true)
+                cursor(
+                  (hits.indexOf(result) + (e.key === 'ArrowDown' ? 1 : -1) + hits.length) %
+                    hits.length,
+                )
+              }
+              if (e.key === 'Escape' && query) {
                 e.stopPropagation()
-                setQuery('')
+                clearSearch()
                 e.currentTarget.blur()
               }
             }}
@@ -305,10 +457,46 @@ export function Graph({ notes, current, open, close, suggest }: GraphProps) {
               icon={X}
               size={14}
               label="Clear graph search"
-              onClick={() => setQuery('')}
+              onClick={() => {
+                clearSearch()
+                find.current?.focus()
+              }}
             />
           ) : (
             <kbd>/</kbd>
+          )}
+          {listOpen && (
+            <div ref={results} role="listbox" id="graph-matches" aria-label="Matching notes">
+              {hits.map((n) => (
+                <button
+                  type="button"
+                  role="option"
+                  tabIndex={-1}
+                  aria-selected={n === result}
+                  id={'hit-' + n.id}
+                  key={n.id}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => choose(n.id)}
+                >
+                  {n.cover ? (
+                    <Artwork id={n.cover} thumb y={n.coverY} />
+                  ) : (
+                    <span className="hit-marker" />
+                  )}
+                  <span>
+                    <strong>{title(n.path)}</strong>
+                    <small>{dirname(n.path) || 'Vault root'}</small>
+                  </span>
+                  <ArrowUpRight size={14} />
+                </button>
+              ))}
+              {!hits.length && <p>No matching notes</p>}
+              {options.length > hits.length && (
+                <p>
+                  Showing {hits.length} of {options.length}. Keep typing to narrow.
+                </p>
+              )}
+            </div>
           )}
         </div>
       </div>
@@ -316,6 +504,7 @@ export function Graph({ notes, current, open, close, suggest }: GraphProps) {
         <div
           ref={area}
           role="group"
+          inert={!!to}
           aria-label="Connected notes"
           className={'graph-canvas' + (selected ? ' has-selection' : '')}
           onPointerDown={down}
@@ -326,12 +515,23 @@ export function Graph({ notes, current, open, close, suggest }: GraphProps) {
           <svg className="map-lines" aria-hidden="true">
             <g transform={'translate(' + centerX + ' ' + centerY + ') scale(' + zoom + ')'}>
               {edges.map(({ source: a, target: b, bend }, i) => {
-                const lit = selected === a.id || selected === b.id
-                const direct = current?.id === a.id || current?.id === b.id
+                const lit = tracing
+                  ? steps.has(a.id) &&
+                    steps.has(b.id) &&
+                    Math.abs(steps.get(a.id)! - steps.get(b.id)!) === 1
+                  : selected === a.id || selected === b.id
+                const direct = root === a.id || root === b.id
                 const d = line(a, b, bend ?? (i % 2 === 0 ? 1 : -1) * (0.46 + (i % 5) * 0.11))
                 return (
                   <g
                     key={a.id + b.id}
+                    style={
+                      tracing && lit
+                        ? ({
+                            '--step': Math.min(steps.get(a.id)!, steps.get(b.id)!),
+                          } as CSSProperties)
+                        : undefined
+                    }
                     className={
                       'map-edge' +
                       (lit ? ' lit' : '') +
@@ -360,8 +560,8 @@ export function Graph({ notes, current, open, close, suggest }: GraphProps) {
                 !!(selected || text) &&
                 !highlight &&
                 !adjacent.has(n.id) &&
-                !(text && matches.includes(n))
-              const origin = current?.id === n.id
+                !(text && matches.has(n.id))
+              const origin = root === n.id
               const radius = projectedRadius(n, zoom)
               const art = n.note?.cover && (origin || !graph.compact) ? n.note.cover : undefined
               const x = centerX + n.x * zoom,
@@ -373,6 +573,7 @@ export function Graph({ notes, current, open, close, suggest }: GraphProps) {
                   className={
                     'map-dot' +
                     (highlight ? ' highlight' : '') +
+                    (tracing && steps.has(n.id) ? ' on-route' : '') +
                     (origin ? ' origin' : '') +
                     (n.tag ? ' is-tag' : '') +
                     (art ? ' painted' : '') +
@@ -395,7 +596,17 @@ export function Graph({ notes, current, open, close, suggest }: GraphProps) {
                     if (!e.detail) pick(n)
                   }}
                   data-point={n.id}
-                  aria-label={n.tag ? 'Filter ' + n.name : 'Open ' + n.name}
+                  aria-label={
+                    n.tag
+                      ? 'Filter ' + n.name
+                      : (tracing
+                          ? changing
+                            ? 'Start at '
+                            : origin
+                              ? 'Change start from '
+                              : 'Trace to '
+                          : 'Open ') + n.name
+                  }
                   style={
                     {
                       '--dot': radius * 2 + 'px',
@@ -429,59 +640,104 @@ export function Graph({ notes, current, open, close, suggest }: GraphProps) {
               )
             })}
         </div>
-        {(!nodes.length || (text && !matches.length)) && (
+        {!to && !listOpen && (!nodes.length || (text && !matches.size)) && (
           <div className="graph-empty">
             <Waypoints size={26} />
             {text ? 'No matching notes' : 'Create a note to start your graph'}
           </div>
         )}
-        {text && matches.length > 0 && (
-          <div className="graph-hit">
-            <button onClick={() => pick(matches[0])}>
-              {matches[0].name} <ArrowUpRight size={14} />
-            </button>
+      </div>
+      {to && from && (
+        <Trail
+          key={from.id + to.id}
+          origins={origins}
+          graph={raw}
+          start={from}
+          end={to}
+          route={route}
+          size={size}
+          reset={rewind}
+          open={open}
+          write={write}
+          link={link}
+        />
+      )}
+      {!to && (
+        <div className="map-foot">
+          {tracing && from ? (
+            <div className="trail-hint">
+              <button
+                onClick={() => {
+                  change(!changing)
+                  clearSearch()
+                }}
+                title={from.path}
+              >
+                <span className="seed-mark" />
+                <span>{changing ? 'Cancel' : title(from.path)}</span>
+                {!changing && <span>Change</span>}
+              </button>
+              <span aria-live="polite">
+                {changing
+                  ? 'Pick a starting note'
+                  : preview && selected !== root
+                    ? chain.length
+                      ? chain.length -
+                        1 +
+                        (chain.length === 2 ? ' link' : ' links') +
+                        ' to ' +
+                        title(preview.path)
+                      : 'No path to ' + title(preview.path)
+                    : 'Pick a destination on the map or search'}
+              </span>
+            </div>
+          ) : (
+            <>
+              <div className="map-summary">
+                {preview ? (
+                  <button
+                    className="map-preview"
+                    key={preview.id}
+                    onClick={() => choose(preview.id)}
+                  >
+                    <strong>{title(preview.path)}</strong>
+                    <span>{excerpt(preview) || 'Blank page'}</span>
+                  </button>
+                ) : graph.total > limit ? (
+                  <span>Showing {limit} notes. Search to narrow the graph.</span>
+                ) : current ? (
+                  <button onClick={() => open(current.id)}>
+                    <span className="seed-mark" />
+                    {title(current.path)}
+                    <ArrowUpRight size={14} />
+                  </button>
+                ) : null}
+              </div>
+              {current && suggest && (
+                <button className="map-connect" onClick={suggest}>
+                  <Ink />
+                  Find connections
+                </button>
+              )}
+            </>
+          )}
+          <div className="graph-zoom">
+            <IconButton
+              icon={Minus}
+              size={16}
+              label="Zoom out"
+              onClick={() => set(magnify(camera, zoom * 0.8))}
+            />
+            <button onClick={reset}>{Math.round(zoom * 100)}%</button>
+            <IconButton
+              icon={Plus}
+              label="Zoom in"
+              onClick={() => set(magnify(camera, zoom * 1.25))}
+            />
+            <IconButton icon={Focus} label="Fit graph" onClick={reset} />
           </div>
-        )}
-      </div>
-      <div className="map-foot">
-        <div className="map-summary">
-          {preview?.note ? (
-            <button className="map-preview" key={preview.id} onClick={() => pick(preview)}>
-              <strong>{preview.name}</strong>
-              <span>{excerpt(preview.note) || 'Blank page'}</span>
-            </button>
-          ) : graph.total > limit ? (
-            <span>Showing {limit} notes. Search to narrow the graph.</span>
-          ) : current ? (
-            <button onClick={() => open(current.id)}>
-              <span className="seed-mark" />
-              {title(current.path)}
-              <ArrowUpRight size={14} />
-            </button>
-          ) : null}
         </div>
-        {current && suggest && (
-          <button className="map-connect" onClick={suggest}>
-            <Ink />
-            Find connections
-          </button>
-        )}
-        <div className="graph-zoom">
-          <IconButton
-            icon={Minus}
-            size={16}
-            label="Zoom out"
-            onClick={() => set(magnify(camera, zoom * 0.8))}
-          />
-          <button onClick={reset}>{Math.round(zoom * 100)}%</button>
-          <IconButton
-            icon={Plus}
-            label="Zoom in"
-            onClick={() => set(magnify(camera, zoom * 1.25))}
-          />
-          <IconButton icon={Focus} label="Fit graph" onClick={reset} />
-        </div>
-      </div>
+      )}
     </section>
   )
 }

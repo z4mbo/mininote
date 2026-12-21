@@ -1,0 +1,117 @@
+body:has(.link-selection[open]) .format-menu {
+  visibility: hidden;
+}
+.link-selection {
+  width: 465px;
+}
+.link-selection .dialog-heading {
+  margin-bottom: 20px;
+}
+.link-selection .dialog-heading h2 {
+  color: var(--secondary);
+  font-size: 13px;
+  font-weight: 510;
+  letter-spacing: -0.02em;
+}
+.link-selection p {
+  margin: 0 0 22px;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+  letter-spacing: -0.04em;
+  font: italic 440 27px/1.2 var(--display);
+}
+.link-filter {
+  min-height: 44px;
+  background: var(--hover);
+  display: flex;
+  align-items: center;
+  color: var(--secondary);
+  padding: 0 13px;
+  border-radius: 11px;
+  gap: 11px;
+}
+.link-filter input {
+  flex: 1;
+  background: transparent;
+  color: var(--ink);
+  font: 440 14px/1.6 var(--sans);
+}
+.link-filter:focus-within {
+  box-shadow: 0 0 0 1px var(--border);
+}
+#link-results {
+  max-height: min(37dvh, 306px);
+  margin: 14px -6px -9px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#link-results button {
+  min-height: 57px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 11px;
+  width: 100%;
+  border-radius: 11px;
+}
+#link-results button:is([aria-selected='true'], :hover) {
+  background: var(--hover);
+}
+#link-results button > span:first-child {
+  width: 37px;
+  height: 37px;
+  display: grid;
+  place-items: center;
+  position: relative;
+  isolation: isolate;
+  border-radius: 8px;
+  background: var(--sidebar);
+  color: var(--secondary);
+  overflow: hidden;
+}
+#link-results :is(img, .wash-pigment) {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+#link-results button > span + span {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 1px;
+}
+#link-results strong,
+#link-results small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#link-results strong {
+  font: 530 14px/1.6 var(--sans);
+  letter-spacing: -0.018em;
+}
+#link-results small {
+  font-size: 12px;
+  color: var(--secondary);
+}
+#link-results button > svg {
+  color: var(--secondary);
+}
+#link-results p,
+.link-selection p[role='alert'] {
+  font: 13px var(--sans);
+  color: var(--secondary);
+  margin: 11px;
+}
+@media (max-width: 500px) {
+  .link-filter input {
+    font-size: 16px;
+  }
+  .link-selection .dialog-inside {
+    padding: 16px 18px 22px;
+  }
+}

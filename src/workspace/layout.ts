@@ -9,7 +9,7 @@ import {
   type SimulationNodeDatum,
   type SimulationLinkDatum,
 } from 'd3-force'
-import { graphData } from '../core/links'
+import { neighborhood, type NoteGraph } from '../core/trails'
 import type { Note } from '../core/model'
 import { dirname, title } from '../core/paths'
 
@@ -34,7 +34,7 @@ type Config = {
   tags: boolean
   current?: string
   focus?: string
-  search?: string
+  candidates?: Note[]
 }
 function caption(name: string, length: number) {
   if (name.length <= length) return name
@@ -45,8 +45,8 @@ function caption(name: string, length: number) {
     .trimEnd()
   return start + '…' + suffix
 }
-export function layout(graph: ReturnType<typeof graphData>, config: Config) {
-  const { width, height, current, focus, search, tags } = config
+export function layout(graph: NoteGraph, config: Config) {
+  const { width, height, current, focus, candidates, tags } = config
   const portrait = width < 570
   if (!width || !height)
     return {
@@ -56,18 +56,12 @@ export function layout(graph: ReturnType<typeof graphData>, config: Config) {
       compact: false,
       dense: false,
     }
-  const subset = graph.live.filter(
-    (n) => !focus || n.id === focus || graph.neighbors.get(focus)?.has(n.id),
-  )
   const items =
-    subset.length > limit && search
-      ? subset.filter((n) => n.path.toLowerCase().includes(search))
-      : subset
-  const live = items.slice(0, limit)
-  if (current && items.length > limit && !live.some((n) => n.id === current)) {
-    const n = items.find((n) => n.id === current)
-    if (n) live[live.length - 1] = n
-  }
+    candidates ??
+    (focus
+      ? graph.live.filter((n) => n.id === focus || graph.neighbors.get(focus)?.has(n.id))
+      : graph.live)
+  const live = [...neighborhood(graph, items, current, limit)]
   live.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
   const compact = live.length > 42 || (width * height) / live.length < 9500
   const crowded = portrait && compact
