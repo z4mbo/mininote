@@ -173,11 +173,12 @@ export function DraftSwitch({
   )
 }
 
-export function Answer({ text }: { text: string }) {
+export function Answer({ text, controls }: { text: string; controls?: ReactNode }) {
   const [source, toggle] = useState(false)
   return (
     <div className="ai-text">
       <div className="draft-view">
+        {controls}
         <DraftSwitch source={source} change={toggle} />
       </div>
       <DraftPage text={text} source={source} />

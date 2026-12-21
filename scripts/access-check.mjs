@@ -1,4 +1,5 @@
 import { showSync } from './sync-demo.mjs'
+import { showForm } from './template-demo.mjs'
 import { showCook } from './cook-demo.mjs'
 import { showProof } from './proof-demo.mjs'
 import { chromium } from '@playwright/test'
@@ -20,6 +21,10 @@ const targets = {
   ai: '/app?panel=ai',
   notes: '/app?panel=notes',
   search: '/app',
+  aiFormFields: '/app',
+  aiForm: '/app',
+  aiFormChosen: '/app',
+  aiFormReview: '/app',
   commands: '/app',
   commandFiltered: '/app',
   cookPrepPhone: '/app',
@@ -59,14 +64,15 @@ const phone = process.argv.includes('--phone')
 const checks = process.argv.slice(2).filter((n) => n !== '--phone')
 try {
   for (const theme of ['light', 'dark']) {
-    const ctx = await browser.newContext({
+    const options = {
       reducedMotion: 'reduce',
       colorScheme: theme,
       viewport: phone ? { width: 390, height: 844 } : { width: 1290, height: 840 },
       serviceWorkers: 'block',
-    })
+    }
     for (const [name, path] of Object.entries(targets)) {
       if (checks.length && !checks.includes(name)) continue
+      const ctx = await browser.newContext(options)
       const p = await ctx.newPage()
       p.setDefaultTimeout(2800)
       try {
@@ -94,6 +100,7 @@ try {
           }
         }
         if (name.startsWith('sync')) await showSync(p, name)
+        if (name.startsWith('aiForm')) await showForm(p, name, phone ? 390 : 1290)
         if (name.startsWith('cook')) await showCook(p, name, phone ? 390 : 1290)
         if (name.startsWith('proof')) await showProof(p, name)
         if (path.endsWith('panel=calendar')) await p.locator('.calendar-agenda').waitFor()
@@ -159,10 +166,9 @@ try {
         process.exitCode = 1
         console.log(name, e.message.slice(0, 158))
       } finally {
-        await p.close()
+        await ctx.close()
       }
     }
-    await ctx.close()
   }
   await writeFile(
     phone ? 'artifacts/access-phone.json' : 'artifacts/access-report.json',

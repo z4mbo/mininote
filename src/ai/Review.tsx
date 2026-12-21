@@ -2,8 +2,12 @@ import { useMemo, useState } from 'react'
 import { compare, revised } from './corrections'
 import { Proofread } from './Proofread'
 import { Check, Copy, FilePlus2, GraduationCap, Link2 } from 'lucide-react'
-import type { Note } from '../core/model'
-import { isTex, title } from '../core/paths'
+import { makeNote, type Note } from '../core/model'
+import { wikiPath } from '../core/links'
+import { DraftHeader, DraftTools } from './DraftHeader'
+import { renderFields, formOf, type Filled } from './pattern'
+import { LocalFields } from './LocalFields'
+import { availablePath, isTex, title } from '../core/paths'
 import { Answer } from './DraftPage'
 import { foldersFor } from '../core/templates'
 import { ReviewCards } from '../study/ReviewCards'
@@ -17,6 +21,9 @@ import { asRevision, changesSyntax, locate, type Passage } from './passage'
 import type { Deck } from '../study/decks'
 
 export type ReviewState = {
+  links?: Note[]
+  includeLinks?: boolean
+  filled?: Filled
   passage?: Passage | null
   source: Note
   evidence?: Evidence[]
@@ -50,8 +57,14 @@ export function Review({
   const { notes, vault } = book.state()
   const { source, context, output: o } = review
   const [error, setError] = useState('')
-  const [draft, setDraft] = useState(
-    o.kind === 'grammar' || o.kind === 'answer' ? o.text : o.kind === 'create' ? o.body : '',
+  const [edited, setDraft] = useState<string | undefined>(
+    review.filled
+      ? undefined
+      : o.kind === 'grammar' || o.kind === 'answer'
+        ? o.text
+        : o.kind === 'create'
+          ? o.body
+          : '',
   )
   const [editing, setEditing] = useState(false)
   const [name, setName] = useState(
@@ -65,6 +78,41 @@ export function Review({
       : o.kind === 'flashcards' || o.kind === 'quiz'
         ? 'Study'
         : (vault.defaultFolder ?? ''),
+  )
+  const [include, addLinks] = useState(!!review.includeLinks)
+  const [art, illustrate] = useState(true)
+  const pattern = review.filled?.form.pattern
+  const [fields, updateFields] = useState(review.filled)
+  const [editingFields, openFields] = useState(false)
+  const fullForm = useMemo(() => (pattern ? formOf(pattern) : undefined), [pattern])
+  const empty = fullForm?.fields.filter((f) => !fields?.values[f.id]?.trim()).length ?? 0
+  const refs = useMemo(
+    () =>
+      review.links
+        ?.map((link) => notes.find((n) => n.id === link.id && !n.trashed))
+        .filter((n): n is Note => !!n) ?? [],
+    [review.links, notes],
+  )
+  const destination = useMemo(() => {
+    if (o.kind !== 'create' && o.kind !== 'answer') return ''
+    try {
+      return availablePath(
+        directory,
+        safeName(name) + '.md',
+        notes.filter((n) => !n.trashed).map((n) => n.path),
+        '.md',
+      )
+    } catch {
+      return ''
+    }
+  }, [o.kind, directory, name, notes])
+  const draft = useMemo(
+    () =>
+      edited ??
+      (fields
+        ? renderFields(fields, destination ? title(destination) : safeName(name), directory)
+        : ''),
+    [edited, fields, destination, name, directory],
   )
   const [inline, setInline] = useState(review.passage !== null)
   const [approveSyntax, setApproveSyntax] = useState(false)
@@ -177,7 +225,11 @@ export function Review({
         (n) => n.id === s.note.id && !n.trashed && n.path === s.note.path && n.text === s.note.text,
       ),
   )
-  const finalDraft = sources ? citedMarkdown(accepted, sources) : accepted
+  const finalDraft = sources
+    ? citedMarkdown(accepted, sources)
+    : include && refs.length
+      ? accepted.trimEnd() + '\n\n' + refs.map((n) => '[[/' + wikiPath(n.path) + ']]').join(' · ')
+      : accepted
   function apply() {
     setError('')
     try {
@@ -206,8 +258,14 @@ export function Review({
         study(n.id)
         notify('Saved in ' + (directory || vault.name))
       } else {
-        const id = book.create(directory, safeName(name) + '.md', finalDraft)
-        open(id)
+        if (!destination) throw Error('Choose a shorter file name or folder.')
+        const created = makeNote(
+          destination,
+          finalDraft,
+          art && pattern?.cover ? { cover: pattern.cover, coverY: pattern.coverY } : {},
+        )
+        book.addNotes([created])
+        open(created.id)
         notify('Saved as a new note')
       }
     } catch (e) {
@@ -244,6 +302,14 @@ export function Review({
     </div>
   )
   const saveAs = o.kind === 'answer' || o.kind === 'create'
+  const creating = o.kind === 'create' && !sources
+  const tools = creating ? (
+    <DraftTools
+      {...{ folders, directory, setDirectory, refs, include, addLinks, art, illustrate }}
+      vault={vault.name}
+      cover={pattern?.cover}
+    />
+  ) : null
   const disabled =
     outdated ||
     editingCard ||
@@ -254,9 +320,9 @@ export function Review({
         changed ||
         (syntax && !approveSyntax))) ||
     (plan && (!plan.links.length || changed || undecided)) ||
-    (!deck && !plan && (!draft.trim() || (saveAs && !name.trim())))
+    (!deck && !plan && (!draft.trim() || (saveAs && (!name.trim() || !destination))))
   return (
-    <div className={'ai-review' + (plan ? ' ai-connections' : '')}>
+    <div className={'ai-review' + (plan ? ' ai-connections' : creating ? ' page-review' : '')}>
       {plan ? (
         <>
           <Branches
@@ -332,7 +398,7 @@ export function Review({
         </>
       ) : (
         <>
-          <h3>
+          <h3 className={creating ? 'sr-only' : undefined}>
             {sources
               ? review.instruction
               : o.kind === 'grammar'
@@ -345,7 +411,39 @@ export function Review({
                   ? 'Answer'
                   : 'Draft note'}
           </h3>
-          {saveAs && !sources && saveFields}
+          {creating ? (
+            <DraftHeader art={art} pattern={pattern} name={name} change={setName} />
+          ) : (
+            saveAs && !sources && saveFields
+          )}
+          {saveAs && (!destination || title(destination) !== safeName(name)) && (
+            <p className="draft-blank" role="status">
+              {destination
+                ? 'File name · ' + title(destination) + '.md'
+                : 'Use a shorter title or folder.'}
+            </p>
+          )}
+          {editing && tools}
+          {fields && edited == null && empty > 0 && (
+            <button type="button" className="draft-fill" onClick={() => openFields(true)}>
+              Fill {empty === 1 ? 'one blank field' : empty + ' blank fields'} by hand
+            </button>
+          )}
+          {editingFields && fullForm && fields && review.filled && (
+            <LocalFields
+              form={fullForm}
+              original={review.filled}
+              filled={fields}
+              close={() => openFields(false)}
+              apply={(next) => {
+                updateFields(next)
+                openFields(false)
+              }}
+            />
+          )}
+          {!!review.filled && edited != null && (
+            <p className="draft-blank">Your manual edits now replace the automatic fields.</p>
+          )}
           {editing ? (
             <textarea
               className="field draft"
@@ -372,9 +470,14 @@ export function Review({
           ) : sources ? (
             <Citations draft={draft} sources={sources} />
           ) : (
-            <Answer text={draft} />
+            <Answer text={finalDraft} controls={tools} />
           )}
           <div className="ai-tools">
+            {fields && edited == null && !editing && (
+              <button type="button" onClick={() => openFields(true)}>
+                Edit fields
+              </button>
+            )}
             <button
               onClick={() => {
                 if (proof) {

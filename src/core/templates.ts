@@ -19,12 +19,14 @@ export function templatesOf(notes: Note[]) {
 }
 const variable = /\{\{\s*([\p{L}][\p{L}\d _-]{0,40}?)\s*\}\}/gu
 const auto = new Set(['title', 'date', 'time', 'folder', 'year'])
+export function* customFields(body: string) {
+  for (const match of body.matchAll(variable)) {
+    if (!auto.has(match[1].toLowerCase()))
+      yield { name: match[1], start: match.index, end: match.index + match[0].length }
+  }
+}
 export function templateFields(body: string) {
-  return [
-    ...new Set(
-      [...body.matchAll(variable)].map((m) => m[1]).filter((name) => !auto.has(name.toLowerCase())),
-    ),
-  ].slice(0, 20)
+  return Array.from(new Set(Array.from(customFields(body), (field) => field.name))).slice(0, 20)
 }
 export function fillTemplate(
   body: string,

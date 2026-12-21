@@ -1,3 +1,4 @@
+import { showForm } from './template-demo.mjs'
 import { showCook } from './cook-demo.mjs'
 import { showSync } from './sync-demo.mjs'
 import { showProof } from './proof-demo.mjs'
@@ -80,6 +81,19 @@ const scenes = {
   cookTimerPhone: [390, 844, '/app'],
   cookFinish: [1360, 820, '/app'],
   cookMini: [320, 600, '/app'],
+  aiFormFieldsPhone: [390, 844, '/app'],
+  aiFormFields: [1360, 840, '/app'],
+  aiFormFieldsDark: [1260, 790, '/app'],
+  aiForm: [1330, 880, '/app'],
+  aiFormDark: [1330, 880, '/app'],
+  aiFormPhone: [390, 844, '/app'],
+  aiFormListPhone: [390, 844, '/app'],
+  aiFormChosen: [1330, 880, '/app'],
+  aiFormChosenPhone: [390, 844, '/app'],
+  aiFormReview: [1330, 880, '/app'],
+  aiFormReviewPhone: [390, 844, '/app'],
+  aiFormRecipeDark: [1330, 880, '/app'],
+  aiFormRequest: [1330, 880, '/app'],
   commands: [1360, 860, '/app'],
   commandsAIPhone: [390, 844, '/app'],
   commandsRecipe: [1340, 850, '/app'],
@@ -437,6 +451,7 @@ try {
     }
     if (name === 'recentPhone')
       await page.getByRole('button', { name: 'Recent', exact: true }).click()
+    if (name.startsWith('aiForm')) await showForm(page, name, width)
     if (name.startsWith('cook')) await showCook(page, name, width)
     if (name.startsWith('commands')) {
       await page.keyboard.press('Control+p')

@@ -25,7 +25,8 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import type { Note } from '../core/model'
-import { wikiPath } from '../core/links'
+import { TemplateChoice } from './TemplateChoice'
+import { instructionsFor, readFields, type Form } from './pattern'
 import { title, isTex } from '../core/paths'
 import { message } from '../core/store'
 import { IconButton, external, mod } from '../ui'
@@ -81,6 +82,8 @@ type CopyState = {
   prompt: string
   source: Note
   sources?: Note[]
+  form?: Form
+  includeLinks?: boolean
   evidence?: Evidence[]
   instruction: string
   context: string
@@ -110,6 +113,7 @@ export function Assistant({
   const [purpose, setPurpose] = useState<Purpose>('ask')
   const [access, join] = useState(false)
   const [task, pick] = useState<Task | undefined>(initial)
+  const [template, setTemplate] = useState<Form>()
   const [scope, setScope] = useState<'selection' | 'note' | 'none'>(
     selection ? 'selection' : 'note',
   )
@@ -146,6 +150,7 @@ export function Assistant({
       ? 'create'
       : purpose
     : (task ?? inferred ?? 'ask')
+  const form = chosen === 'create' ? template : undefined
   const practice = chosen === 'flashcards' || chosen === 'quiz'
   const multi = practice || chosen === 'ask' || chosen === 'create'
   const notes = book.state().notes
@@ -179,6 +184,24 @@ export function Assistant({
     [safePrimary, attached, multi, prior, note.path, pair, trail, chosen, scope],
   )
   const p = config && providers[config.provider]
+  const staleForm =
+    !!form?.pattern.folder &&
+    !notes.some((n) => n.id === form.pattern.id && !n.trashed && n.text === form.pattern.text)
+  const request = useMemo(
+    () =>
+      chosen === 'create'
+        ? taskPrompt('create', context, input, amount, form ? instructionsFor(form) : undefined)
+        : '',
+    [chosen, context, input, amount, form],
+  )
+  function chooseForm(value?: Form) {
+    setTemplate(value)
+    warn('')
+    if (!value) return
+    pick('create')
+    if (value.pattern.id === note.id) setScope('none')
+    if (extras.includes(value.pattern.id)) attach(extras.filter((id) => id !== value.pattern.id))
+  }
   const local = !config && (chosen === 'scan' || practice)
   useEffect(
     () => () => {
@@ -195,6 +218,7 @@ export function Assistant({
     explore(false)
     showReading(undefined)
     setPurpose('ask')
+    setTemplate(undefined)
     pick(action)
     dismiss(false)
     setPrior(undefined)
@@ -215,14 +239,15 @@ export function Assistant({
     }
   }
   function finish(data: CopyState, text: string) {
-    const output = parseOutput(data.task, text)
+    const result = data.form ? readFields(data.form, text) : undefined
+    const output = result
+      ? { kind: 'create' as const, title: result.title, body: '' }
+      : parseOutput(data.task, text)
     if (data.shield && output.kind === 'grammar') output.text = restore(output.text, data.shield)
-    if (output.kind === 'create' && data.sources?.length) {
-      // Paths stay local. Keep source links editable in the review step.
-      const refs = data.sources.map((n) => '[[/' + wikiPath(n.path) + ']]')
-      output.body = output.body.trimEnd() + '\n\n' + refs.join(' · ')
-    }
     review({
+      filled: result?.filled,
+      links: data.sources,
+      includeLinks: data.includeLinks,
       passage: data.passage,
       source: data.source,
       context: data.context,
@@ -234,10 +259,10 @@ export function Assistant({
     reply('')
   }
   async function run(offline = false) {
-    if (busy) return
+    if (busy || staleForm) return
     warn('')
     const instruction = input.trim()
-    if ((chosen === 'ask' || chosen === 'create') && !instruction) {
+    if ((chosen === 'ask' || chosen === 'create') && !instruction && !(form && context.trim())) {
       field.current?.focus()
       return
     }
@@ -296,11 +321,10 @@ export function Assistant({
       shield,
       context: shield ? primary : context,
       source: note,
-      sources:
-        trail && chosen === 'create'
-          ? [...(scope === 'note' ? [note] : []), ...attached]
-          : undefined,
-      prompt: taskPrompt(chosen, context, instruction, amount),
+      form,
+      includeLinks: !!trail,
+      sources: chosen === 'create' ? [...(scope === 'none' ? [] : [note]), ...attached] : undefined,
+      prompt: request || taskPrompt(chosen, context, instruction, amount),
     }
     await send(data)
   }
@@ -380,7 +404,10 @@ export function Assistant({
     working(false)
   }
   const action = actions[chosen]
-  const disabled = busy || ((chosen === 'ask' || chosen === 'create') && !input.trim())
+  const disabled =
+    busy ||
+    staleForm ||
+    ((chosen === 'ask' || chosen === 'create') && !input.trim() && !(form && context.trim()))
   return (
     <aside
       className={'assistant' + (recall ? ' recall-mode' : '')}
@@ -572,8 +599,10 @@ export function Assistant({
                       value={scope}
                       onChange={(e) => setScope(e.target.value as typeof scope)}
                     >
-                      {selection && <option value="selection">Selected text</option>}
-                      <option value="note">Entire note</option>
+                      {selection && form?.pattern.id !== note.id && (
+                        <option value="selection">Selected text</option>
+                      )}
+                      {form?.pattern.id !== note.id && <option value="note">Entire note</option>}
                       {['ask', 'create'].includes(chosen) && (
                         <option value="none">No note attached</option>
                       )}
@@ -625,11 +654,13 @@ export function Assistant({
                   }}
                   maxLength={4000}
                   placeholder={
-                    prior
-                      ? 'Ask a follow-up…'
-                      : task
-                        ? action.placeholder
-                        : 'Ask a question or describe a task…'
+                    form && context.trim()
+                      ? 'Optional instructions for these fields…'
+                      : prior
+                        ? 'Ask a follow-up…'
+                        : task
+                          ? action.placeholder
+                          : 'Ask a question or describe a task…'
                   }
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -673,6 +704,9 @@ export function Assistant({
               )}
               {chosen !== 'ask' && (
                 <>
+                  {chosen === 'create' && (
+                    <TemplateChoice notes={notes} form={form} choose={chooseForm} />
+                  )}
                   {practice && (
                     <label className="ai-count">
                       {local ? 'Maximum' : 'Number of'} {chosen === 'quiz' ? 'questions' : 'cards'}
@@ -749,19 +783,31 @@ export function Assistant({
                   })}
               </div>
             )}
-            {(task || inferred || attached.length > 0 || config || input) && context && (
+            {form ? (
               <details className="context-preview">
                 <summary>
-                  Review attached text · {context.length.toLocaleString()} characters
+                  Review request · {form.fields.length}{' '}
+                  {form.fields.length === 1 ? 'field' : 'fields'}
                 </summary>
-                {shield?.values.length ? (
-                  <p>
-                    Numbered marks stand for protected parts of the note. Mininote restores them
-                    locally when the reply arrives.
-                  </p>
-                ) : null}
-                <pre>{context}</pre>
+                <p>Check the field names, instructions and source text below before sending.</p>
+                <pre>{request}</pre>
               </details>
+            ) : (
+              (task || inferred || attached.length > 0 || config || input) &&
+              context && (
+                <details className="context-preview">
+                  <summary>
+                    Review attached text · {context.length.toLocaleString()} characters
+                  </summary>
+                  {shield?.values.length ? (
+                    <p>
+                      Numbered marks stand for protected parts of the note. Mininote restores them
+                      locally when the reply arrives.
+                    </p>
+                  ) : null}
+                  <pre>{context}</pre>
+                </details>
+              )
             )}
             <p className="ai-explain">
               {local
@@ -773,7 +819,9 @@ export function Assistant({
                     ? 'You’ll choose what to paste into your chat.'
                     : p.protocol === 'device' || config?.provider === 'ollama'
                       ? 'Requests stay on your device.'
-                      : 'Only the attached text and instructions go to ' +
+                      : (form
+                          ? 'Selected fields, attached text and instructions go to '
+                          : 'Only the attached text and instructions go to ') +
                         p.name +
                         ' when you submit. Review the result before saving.'
                   : task || inferred
@@ -796,7 +844,7 @@ export function Assistant({
       )}
       {picking && (
         <Attachments
-          notes={book.state().notes}
+          notes={form ? notes.filter((n) => n.id !== form.pattern.id) : notes}
           current={note.id}
           linked={extras}
           attach={attach}
