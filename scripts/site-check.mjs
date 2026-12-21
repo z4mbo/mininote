@@ -152,6 +152,35 @@ try {
       /^https:\/\/github.com\/z4mbo\/mininote\/releases\/download\/v/,
     )
   await p.keyboard.press('Escape')
+  const source = p.locator('#source')
+  await source.locator('.folded-crane').waitFor()
+  await p.evaluate(() => document.fonts.ready)
+  const star = source.locator('.github-star')
+  assert.equal(await star.getAttribute('href'), 'https://github.com/z4mbo/mininote')
+  for (const width of [320, 375, 390, 760, 761, 768, 810, 980, 1024, 1440]) {
+    await p.setViewportSize({ width, height: 820 })
+    const links = await source.locator('.open-links a').evaluateAll((nodes) =>
+      nodes.map((el) => {
+        const { top, height, left, right } = el.getBoundingClientRect()
+        return { top, height, left, right }
+      }),
+    )
+    assert.equal(links.length, 2)
+    assert.ok(
+      links.every((link) => link.height >= 44 && link.left >= 0 && link.right <= width),
+      'Open source links at ' + width,
+    )
+    assert.ok(Math.abs(links[0].top - links[1].top) < 4, 'Open source links wrap at ' + width)
+  }
+  await star.focus()
+  const hanging = source.locator('.crane-string')
+  assert.equal(await hanging.getAttribute('transform'), null, 'Crane should respect reduced motion')
+  await p.emulateMedia({ reducedMotion: 'no-preference' })
+  await p.waitForFunction(() =>
+    document.querySelector('.crane-string')?.getAttribute('transform')?.startsWith('rotate('),
+  )
+  await p.emulateMedia({ reducedMotion: 'reduce' })
+  await p.waitForFunction(() => !document.querySelector('.crane-string')?.hasAttribute('transform'))
   const features = p.locator('#features')
   const modes = features.locator('button')
   assert.equal(await modes.count(), 5)

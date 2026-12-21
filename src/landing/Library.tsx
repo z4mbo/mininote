@@ -12,6 +12,7 @@ import { MarkGithubIcon } from '@primer/octicons-react'
 import { starters, type Starter } from '../core/starters'
 import { coverUrl, prints } from '../core/catalog'
 import { Brand } from '../ui'
+import { Crane } from './Crane'
 import { guides } from './guides'
 
 import { pasta } from './pasta'
@@ -302,13 +303,10 @@ export function Guide({ item }: { item: Starter }) {
 export function OpenSource() {
   return (
     <section className="section open-source reveal" id="source">
-      <div>
-        <MarkGithubIcon size={31} />
+      <div className="source-words">
         <h2>
           Open by <em>design.</em>
         </h2>
-      </div>
-      <div>
         <p>
           Mininote is free and open source under the MIT license. Read the code, build the desktop
           app or run your own sync server.
@@ -320,6 +318,7 @@ export function OpenSource() {
           </a>
         </div>
       </div>
+      <Crane />
     </section>
   )
 }

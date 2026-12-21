@@ -337,11 +337,18 @@
   gap: 8%;
   align-items: center;
   border-top: 1px solid #35290d23;
-  padding-block: 90px;
+  padding-block: 66px;
 }
-.open-source h2 {
-  margin-top: 22px;
+.open-source .source-words p {
+  margin-top: 19px;
 }
+.folded-crane {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
 .open-source .github-star {
   background: var(--ink);
   border-color: var(--ink);
@@ -357,6 +364,10 @@
 }
 .open-links {
   gap: 16px;
+}
+.open-links a {
+  min-height: 44px;
+  white-space: nowrap;
 }
 .handbook {
   min-height: 100dvh;
@@ -612,13 +623,23 @@
   }
   .landing .open-source {
     gap: 4%;
-    grid-template-columns: 0.85fr 1fr;
+    grid-template-columns: minmax(325px, 1fr) 1.07fr;
   }
   .guide-intro {
     gap: 5%;
   }
   .guide-actions {
     gap: 16px;
+  }
+}
+@media (min-width: 761px) and (max-width: 980px) {
+  .open-links {
+    gap: 14px;
+    font-size: 13px;
+  }
+  .open-source .github-star {
+    padding: 12px 14px;
+    font-size: 13px;
   }
 }
 @media (max-width: 760px) {
@@ -687,11 +708,18 @@
     text-align: right;
   }
   .landing .open-source {
-    gap: 18px;
+    gap: 26px;
+    padding-block: 54px 74px;
   }
-  .open-source h2 {
-    margin-top: 15px;
+  .open-source .folded-crane {
+    width: min(340px, 100%);
+    margin: auto;
+    grid-row: 1;
   }
+  .open-source .source-words p {
+    margin-top: 14px;
+  }
+
   .open-source .github-star span {
     display: inline;
   }

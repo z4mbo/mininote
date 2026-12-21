@@ -90,6 +90,9 @@ const scenes = {
   shelfPhone: [390, 844, '/'],
   shelfSmall: [320, 740, '/'],
   openSource: [1320, 840, '/'],
+  openSourcePhone: [390, 844, '/'],
+  openSourceMini: [320, 630, '/'],
+  openSourceTablet: [810, 880, '/'],
   brain: [1360, 850, '/uses/second-brain'],
   brainPhone: [390, 844, '/uses/second-brain'],
   recipeGuide: [1440, 910, '/uses/recipe-book'],
@@ -556,9 +559,9 @@ try {
         .evaluateAll((imgs) => Promise.all(imgs.map((img) => img.decode())))
       await area.evaluate((n) => n.scrollIntoView({ block: 'center', behavior: 'instant' }))
     }
-    if (name.startsWith('shelf') || name === 'library' || name === 'openSource') {
+    if (name.startsWith('shelf') || name === 'library' || name.startsWith('openSource')) {
       await page
-        .locator(name === 'openSource' ? '.open-source' : '.library')
+        .locator(name.startsWith('openSource') ? '.open-source' : '.library')
         .evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
       if (name.startsWith('shelf'))
         await page
@@ -566,7 +569,7 @@ try {
           .click()
       await page.mouse.move(1, 1)
       await page.waitForTimeout(320)
-      if (name !== 'openSource')
+      if (!name.startsWith('openSource'))
         await page.locator('.library h2').evaluate((el) =>
           window.scrollBy({
             top: el.getBoundingClientRect().top - Math.round(innerHeight * 0.135),
