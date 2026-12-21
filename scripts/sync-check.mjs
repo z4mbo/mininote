@@ -27,13 +27,28 @@ const remote = cloud ? base : 'http://127.0.0.1:' + server.address().port
 const errs = []
 const wait = { timeout: 32000 }
 const prefix = 'Alpine notebook ' + Date.now()
-async function device() {
+async function device(useFolder = false) {
   const p = await browser.newPage({ reducedMotion: 'reduce' })
   p.on('pageerror', (e) => errs.push(e.message))
   p.on('response', (r) => {
     if (r.status() >= 400 && r.url().includes('/api/'))
       console.log('API', new URL(r.url()).pathname, r.status())
   })
+  const writes = []
+  p.on('request', (req) => {
+    if (req.method() === 'PUT') writes.push(new URL(req.url()).pathname)
+  })
+  if (useFolder)
+    await p.addInitScript(() => {
+      Object.defineProperty(window, 'showDirectoryPicker', {
+        value: async () => {
+          const root = await navigator.storage.getDirectory()
+          return root.getDirectoryHandle(sessionStorage.getItem('testFolder') ?? 'Downloaded', {
+            create: true,
+          })
+        },
+      })
+    })
   await p.goto(base + '/app?panel=sync')
   const dialog = p.getByRole('dialog')
   if (cloud) {
@@ -41,7 +56,59 @@ async function device() {
     await dialog.getByRole('button', { name: 'I have a sync key' }).click()
   } else await dialog.getByLabel('Server address').fill(remote)
   await dialog.locator('input[type=password]').fill(key)
-  await dialog.getByLabel('New vault name').fill('Notebook test')
+  await dialog.getByRole('button', { name: 'Check vault' }).click()
+  if (useFolder) {
+    await dialog.getByRole('button', { name: 'Back' }).click()
+    await expect(dialog.getByLabel('Server address')).toHaveValue(remote)
+    const keys = await p.evaluate(async () => {
+      const db = await new Promise((r) => {
+        const task = indexedDB.open('mininote')
+        task.onsuccess = () => r(task.result)
+      })
+      const task = db.transaction('settings').objectStore('settings').getAllKeys()
+      const count = await new Promise((r) => {
+        task.onsuccess = () => r(task.result.filter((k) => String(k).startsWith('key:')).length)
+      })
+      db.close()
+      return count
+    })
+    expect(keys).toBe(0)
+    await dialog.getByRole('button', { name: 'Check vault' }).click()
+    await dialog.getByText('Keep files in a folder').click()
+    const open = dialog.getByRole('button', { name: 'Open vault' })
+    await expect(open).toBeDisabled()
+    await p.evaluate(async () => {
+      const root = await navigator.storage.getDirectory()
+      const occupied = await root.getDirectoryHandle('Occupied', { create: true })
+      const write = await (
+        await occupied.getFileHandle('Local.md', { create: true })
+      ).createWritable()
+      await write.write('Keep on this machine')
+      await write.close()
+      sessionStorage.setItem('testFolder', 'Occupied')
+    })
+    const choose = dialog.getByRole('button', { name: 'Choose an empty folder' })
+    await choose.click()
+    await expect(dialog.getByRole('alert')).toContainText('Choose an empty folder')
+    await expect(open).toBeDisabled()
+    await p.evaluate(() => sessionStorage.setItem('testFolder', 'Changed'))
+    await choose.click()
+    await expect(open).toBeEnabled()
+    await p.evaluate(async () => {
+      const root = await navigator.storage.getDirectory()
+      const dir = await root.getDirectoryHandle('Changed')
+      await dir.getFileHandle('Last-minute note.md', { create: true })
+    })
+    await open.click()
+    await expect(dialog.getByRole('alert')).toContainText('Choose an empty folder')
+    await p.evaluate(() => sessionStorage.removeItem('testFolder'))
+    await dialog.locator('.sync-folder').click()
+    await expect(dialog.locator('.sync-folder')).toContainText('Downloaded')
+    expect(writes).toEqual([])
+    console.log(
+      'Read-only preview, cancel, occupied folder and last-second file creation left credentials and uploads untouched',
+    )
+  } else await dialog.getByLabel('New vault name').fill('Notebook test')
   await dialog.getByRole('button', { name: 'Open vault' }).click()
   await expect(dialog).toHaveCount(0, wait)
   await synced(p)
@@ -126,7 +193,31 @@ try {
   await a.locator('.calendar-agenda').waitFor()
   await a.keyboard.press('Escape')
   await synced(a)
-  const b = await device()
+  const b = await device(!cloud)
+  if (!cloud) {
+    const checked = await b.evaluate(async (name) => {
+      const root = await navigator.storage.getDirectory()
+      const dir = await root.getDirectoryHandle('Downloaded')
+      const file = async (place, path) => (await place.getFileHandle(path)).getFile()
+      const text = await (await file(dir, name + '.md')).text()
+      const picture = text.match(/Attachments\/(mn-[a-f0-9]{64}\.webp)/)
+      const image = await file(await dir.getDirectoryHandle('Attachments'), picture[1])
+      const practice = await file(await dir.getDirectoryHandle('Study'), 'Language practice.md')
+      const privateText = await (
+        await file(await root.getDirectoryHandle('Occupied'), 'Local.md')
+      ).text()
+      return [
+        text.includes('First draft'),
+        image.size > 100,
+        (await practice.text()).includes('Uno'),
+        privateText === 'Keep on this machine',
+      ]
+    }, prefix)
+    expect(checked).toEqual([true, true, true, true])
+    console.log(
+      'Second device has real Markdown, nested folders and a WebP on disk. Existing files are unchanged',
+    )
+  }
   await b.keyboard.press('Control+Alt+d')
   await b.getByRole('button', { name: 'Daily note settings' }).click()
   await expect(b.getByLabel('Daily note folder')).toHaveValue('Notebook/Days')

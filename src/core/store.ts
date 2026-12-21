@@ -19,6 +19,7 @@ import {
 import { storage, type Shelf } from './db'
 import { delta, rebase } from './replica'
 import { canPick, chooseFolder, desktop, openDisk } from './disk'
+import { independentFolder, emptyDestination } from './destinations'
 import { dirty, makeNote, type Disk, type Note, type Snapshot, type Vault } from './model'
 import {
   assertText,
@@ -201,6 +202,7 @@ export class Notebook {
   private writing?: Promise<void>
   private checkpointAt = new Map<string, number>()
   private moving = false
+  private refreshing?: Promise<void>
   private shelf!: Shelf
   private sequence = Promise.resolve()
   private channel?: BroadcastChannel
@@ -413,6 +415,42 @@ export class Notebook {
       folders: [],
     })
   }
+  private async downloadDisk(folder: Vault) {
+    await independentFolder(folder, await storage.vaults())
+    const disk = await openDisk(folder)
+    if (!disk) throw Error('Allow read and write access to connect this folder.')
+    await emptyDestination(disk)
+    return disk
+  }
+  async chooseDownloadFolder() {
+    const folder = await chooseFolder()
+    if (!folder) return
+    await this.downloadDisk(folder)
+    return folder
+  }
+  async startDownloadFolder(folder: Vault) {
+    const from = this.snapshot.vault.id
+    const run = async () => {
+      await this.flush()
+      if (this.snapshot.error) throw Error('Resolve the save error before opening a vault.')
+      const disk = await this.downloadDisk(folder)
+      if (this.snapshot.vault.id !== from)
+        throw Error('The active vault changed. Try connecting again.')
+      if ((await storage.initialize(folder, [])) !== folder)
+        throw Error('That folder is already open. Choose a different one.')
+      await this.activate(folder, await storage.vaults(), false, disk)
+      if (
+        this.snapshot.vault.id !== folder.id ||
+        this.snapshot.error ||
+        this.snapshot.notes.length ||
+        this.images.length
+      )
+        throw Error('The folder changed while opening. Sync is still off.')
+    }
+    if (typeof navigator !== 'undefined' && navigator.locks)
+      await navigator.locks.request('mininote:folders', run)
+    else await run()
+  }
   async pick() {
     if (!canPick) throw new Error('Folder access requires the desktop app, Chrome or Edge.')
     const chosen = await chooseFolder()
@@ -443,8 +481,26 @@ export class Notebook {
     this.notify({ vault, vaults: this.snapshot.vaults.map((v) => (v.id === vault.id ? vault : v)) })
     if (!this.demo) this.track(this.persist())
   }
-  async refresh() {
-    if (!this.disk || this.moving) return
+  refresh(): Promise<void> {
+    if (this.refreshing) return this.refreshing
+    if (!this.disk) return Promise.resolve()
+    this.refreshing = this.readFolder().finally(() => {
+      this.refreshing = undefined
+    })
+    return this.refreshing
+  }
+  async prepareClose() {
+    // A folder refresh can be reading when the window receives Close.
+    // Wait for that pass and any edits made while it was running.
+    do {
+      await this.refreshing
+      await this.flush()
+      if (this.snapshot.error) return false
+    } while (this.refreshing || this.timer || this.pending.size || this.writing)
+    return true
+  }
+  private async readFolder() {
+    if (!this.disk) return
     this.moving = true
     const vaultId = this.snapshot.vault.id
     try {

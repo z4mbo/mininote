@@ -1,3 +1,4 @@
+import { showSync } from './sync-demo.mjs'
 import { preview } from 'vite'
 import { chromium, webkit } from '@playwright/test'
 import { mkdir, readFile } from 'node:fs/promises'
@@ -102,6 +103,18 @@ const scenes = {
   more: [1350, 840, '/app'],
   morePhone: [390, 844, '/app'],
   sync: [1320, 895, '/app?panel=sync'],
+  syncToFolderReady: [1180, 800, '/app?panel=sync'],
+  syncToFolderReadyPhone: [390, 844, '/app?panel=sync'],
+  syncToFolderReadyDark: [1120, 790, '/app?panel=sync'],
+  syncTo: [1190, 810, '/app?panel=sync'],
+  syncToFolder: [1110, 784, '/app?panel=sync'],
+  syncToFolderDark: [1130, 814, '/app?panel=sync'],
+  syncToFolderPhone: [390, 844, '/app?panel=sync'],
+  syncCloud: [1130, 815, '/app?panel=sync'],
+  syncCloudPhone: [390, 844, '/app?panel=sync'],
+  syncDark: [1110, 785, '/app?panel=sync'],
+  syncMerge: [1150, 770, '/app?panel=sync'],
+  syncMini: [320, 600, '/app?panel=sync'],
   syncPhone: [390, 844, '/app?panel=sync'],
   print: [1300, 890, '/app'],
   printPhone: [390, 844, '/app'],
@@ -177,6 +190,7 @@ try {
       await document.fonts.ready
       await Promise.all([...document.images].map((img) => img.decode().catch(() => {})))
     })
+    if (name.startsWith('sync')) await showSync(page, name)
     if (name.startsWith('calendar')) {
       page.setDefaultTimeout(4800)
       await page.locator('.calendar-agenda').waitFor()

@@ -204,6 +204,10 @@ export default function Workspace({ book }: { book: Notebook }) {
   const demo = book.demo
   useEffect(() => book.watchTabs(), [book])
   const sync = useSync(book, vault)
+  const finishSync = useRef(sync.finish)
+  useLayoutEffect(() => {
+    finishSync.current = sync.finish
+  }, [sync.finish])
   const note = notes.find((n) => n.id === active && !n.trashed)
   const [graph, setGraph] = useState(false)
   const [ai, setAI] = useState<{
@@ -571,16 +575,33 @@ export default function Workspace({ book }: { book: Notebook }) {
     window.addEventListener('focus', focusWindow)
     window.addEventListener('pagehide', pagehide)
     let unlisten: (() => void) | undefined
+    let disposed = false,
+      closing = false
     if (desktop)
-      void import('@tauri-apps/api/window').then(async ({ getCurrentWindow }) => {
-        const win = getCurrentWindow()
-        unlisten = await win.onCloseRequested(async (e) => {
-          e.preventDefault()
-          await book.flush()
-          if (!book.state().error) await win.destroy()
+      void import('@tauri-apps/api/window')
+        .then(async ({ getCurrentWindow }) => {
+          if (disposed) return
+          const win = getCurrentWindow()
+          const stop = await win.onCloseRequested(async (e) => {
+            e.preventDefault()
+            if (closing || disposed) return
+            closing = true
+            try {
+              if (!(await book.prepareClose())) return
+              await finishSync.current()
+              if (!disposed && (await book.prepareClose())) await win.destroy()
+            } catch (error) {
+              book.warn(message(error))
+            } finally {
+              closing = false
+            }
+          })
+          if (disposed) stop()
+          else unlisten = stop
         })
-      })
+        .catch((e) => book.warn(message(e)))
     return () => {
+      disposed = true
       document.removeEventListener('visibilitychange', hide)
       window.removeEventListener('focus', focusWindow)
       window.removeEventListener('pagehide', pagehide)

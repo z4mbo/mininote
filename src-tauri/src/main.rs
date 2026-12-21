@@ -136,6 +136,20 @@ async fn export_file(app: AppHandle, request: tauri::ipc::Request<'_>) -> Result
     files::export(&path, bytes)?;
     Ok(true)
 }
+#[test]
+fn desktop_can_finish_closing_after_save() {
+    // The main window intercepts Close to save files. Tauri's default ACL
+    // excludes destroy, so omitting this grant traps the user in the app.
+    let config: serde_json::Value =
+        serde_json::from_str(include_str!("../capabilities/default.json")).unwrap();
+    assert_eq!(config["windows"], serde_json::json!(["main"]));
+    assert!(config["permissions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|value| value == "core:window:allow-destroy"));
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {

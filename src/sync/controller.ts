@@ -17,6 +17,7 @@ class SyncSession {
   private listeners = new Set<() => void>()
   private timer?: ReturnType<typeof setTimeout>
   private running = false
+  private job?: Promise<void>
   private pending = false
   private abort = new AbortController()
   private key?: string
@@ -94,7 +95,37 @@ class SyncSession {
     if (last?.etag !== result.accepted.etag) await storage.set(name(remote.id), result.accepted)
     this.update({ phase: 'complete', when: Date.now() })
   }
-  run = async () => {
+  run = () =>
+    (this.job ??= this.runOnce().finally(() => {
+      this.job = undefined
+    }))
+  // Give an edit made just before closing a chance to reach the next device.
+  // Local writes are awaited separately, even if the network is unavailable.
+  finish = async () => {
+    if (!this.remote || !this.active() || !navigator.onLine || this.view.phase === 'offline') return
+    const settled = () => this.view.phase === 'complete' && !this.pending && !this.job
+    if (settled()) return
+    let expired = false
+    let handle: ReturnType<typeof setTimeout> | undefined
+    const deadline = new Promise<void>((resolve) => {
+      handle = setTimeout(() => {
+        expired = true
+        resolve()
+      }, 4000)
+    })
+    const drain = async () => {
+      for (let i = 0; i < 3 && !expired && this.active() && !settled(); i++) {
+        await this.run()
+        if (this.view.phase === 'error' || this.view.phase === 'offline') break
+      }
+    }
+    try {
+      await Promise.race([drain(), deadline])
+    } finally {
+      clearTimeout(handle)
+    }
+  }
+  private runOnce = async () => {
     const remote = this.remote
     if (this.running || !remote || !this.active()) return
     clearTimeout(this.timer)
@@ -146,6 +177,7 @@ class SyncSession {
     })
     const wake = () => {
       if (!document.hidden) this.queue(350)
+      else if (this.view.phase === 'pending') void this.run()
     }
     const offline = () => this.update({ phase: 'offline' })
     window.addEventListener('focus', wake)
@@ -190,5 +222,5 @@ export function useSync(book: Notebook, vault: Vault) {
               ? 'Cloud · Synced'
               : 'Server · Synced'
             : 'Syncing…'
-  return { state, run: session.run, disconnect: session.disconnect, label }
+  return { state, run: session.run, finish: session.finish, disconnect: session.disconnect, label }
 }

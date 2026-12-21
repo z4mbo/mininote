@@ -1,3 +1,4 @@
+import { showSync } from './sync-demo.mjs'
 import { chromium } from '@playwright/test'
 import { AxeBuilder } from '@axe-core/playwright'
 import { preview } from 'vite'
@@ -30,6 +31,10 @@ const targets = {
   schedule: '/app?panel=study',
   graph: '/app?panel=graph',
   sync: '/app?panel=sync',
+  syncCloud: '/app?panel=sync',
+  syncTo: '/app?panel=sync',
+  syncToFolder: '/app?panel=sync',
+  syncMerge: '/app?panel=sync',
   recall: '/app',
   more: '/app',
   settings: '/app',
@@ -56,6 +61,7 @@ try {
         const study = path.endsWith('panel=study')
         if (!study && !['home', 'guide', 'graph'].includes(name))
           await p.locator('.prose').first().waitFor()
+        if (name.startsWith('sync')) await showSync(p, name)
         if (path.endsWith('panel=calendar')) await p.locator('.calendar-agenda').waitFor()
         if (name === 'daily') await p.getByText('Write an entry').click()
         if (name === 'dailyDefaults') await p.getByLabel('Daily note settings').click()

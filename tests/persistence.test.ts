@@ -24,11 +24,18 @@ describe('save recovery', () => {
     await a.flush()
     expect(a.state().error).toMatch(/Storage is full/)
     expect(a.availableForSync()).toBe(false)
+    expect(await a.prepareClose()).toBe(false)
     expect(at(a, id).text).toBe('Preserve this line')
     commit.mockRestore()
     await a.retrySave()
     expect(a.state().error).toBeUndefined()
     expect(at(await Notebook.open(), id).text).toBe('Preserve this line')
+  })
+  it('persists the last edit before allowing the desktop app to exit', async () => {
+    const { a, id } = await start()
+    a.edit(id, 'Final thought')
+    expect(await a.prepareClose()).toBe(true)
+    expect(at(await Notebook.open(), id).text).toBe('Final thought')
   })
   it('never signals success for an oversize edit', async () => {
     const { a, id } = await start()

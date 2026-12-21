@@ -1,78 +1,206 @@
-.sync-dialog {
+.dialog.sync-dialog {
   width: 472px;
 }
+.sync-dialog .dialog-inside {
+  padding: 24px 30px 28px;
+}
+.sync-dialog .dialog-heading {
+  margin: 0 0 16px;
+}
+.sync-dialog .dialog-heading h2 {
+  font: 465 31px/1.1 var(--display);
+  letter-spacing: -0.047em;
+  margin-top: 3px;
+}
+.sync-dialog .dialog-heading .icon-button {
+  border-radius: 50%;
+  margin-top: -6px;
+}
 .sync-modes {
-  margin: 0 0 14px;
-  padding: 4px;
-  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  border-bottom: 1px solid var(--line);
+  margin: 0;
 }
 .sync-modes button {
+  min-height: 42px;
   display: inline-flex;
-  gap: 7px;
+  gap: 8px;
   align-items: center;
   justify-content: center;
-  padding: 8px 5px;
-  flex: 1;
-  font-size: 13px;
-  font-weight: 490;
-  border-radius: 9px;
+  position: relative;
+  font-size: 13.5px;
+  font-weight: 470;
   color: var(--secondary);
+  transition: color 0.3s var(--ease);
 }
-.sync-modes button[aria-pressed='true'] {
+.sync-modes button:after {
+  position: absolute;
+  content: '';
+  inset: auto 0 -1px;
+  height: 2px;
+  background: var(--ink);
+  transform: scaleX(0);
+  transition: transform 0.4s var(--ease);
+  transform-origin: left;
+}
+.sync-modes button[aria-pressed='true']:after {
+  transform: scaleX(1);
+}
+.sync-modes button[aria-pressed='true'],
+.sync-modes button:hover {
   color: var(--ink);
 }
 .sync-route {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin: 10px auto 16px;
-  width: 210px;
-  height: 53px;
-  opacity: 0.92;
-}
-.sync-route i {
-  flex: none;
   display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 13px;
-  background: var(--canvas);
-  box-shadow:
-    0 2px 6px #120d0b08,
-    0 6px 21px #66533e09;
-  border: 1px solid var(--border);
+  grid-template-columns: 47px minmax(0, 170px) 47px;
+  align-items: center;
+  gap: 10px;
+  width: min(93%, 284px);
+  margin: 20px auto 24px;
+  min-height: 80px;
 }
-.sync-route i:last-child {
-  color: var(--accent-fg);
-  background: var(--tint);
-  border-color: transparent;
+.sync-track {
+  color: var(--secondary);
+  opacity: 0.69;
 }
-.sync-route i svg {
-  width: 20px;
-  stroke-width: 1.55;
+.sync-flyer {
+  color: var(--accent);
+  offset-path: path('M1 54C50 65 34 8 71 16C113 25 69 70 66 44C62 18 115 24 164 38');
+  offset-distance: 78%;
+  offset-anchor: 0 0;
+  animation: fly-stamp 0.94s var(--ease) both;
 }
-.sync-route > svg {
-  color: var(--faint);
+.sync-route.live .sync-flyer {
+  animation: deliver-stamp 2.8s linear infinite;
+}
+.sync-book {
+  display: grid;
+  position: relative;
+  width: 45px;
+  height: 58px;
+  isolation: isolate;
+  transform: rotate(-8deg);
+  animation: open-stamp 0.62s var(--ease) both;
+}
+.sync-book:last-child {
+  transform: rotate(7deg);
+  animation-delay: 0.11s;
+}
+.sync-book img,
+.sync-book:before,
+.sync-book:after {
   width: 100%;
-  height: auto;
-  stroke-width: 1.4;
-  stroke-dasharray: 3 3;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 3px 5px 5px 3px;
+  border: 1px solid #31271521;
+  box-shadow: 0 3px 7px -3px #31271532;
+  position: absolute;
+  inset: 0;
 }
-.sync-route circle {
-  stroke: none;
-  fill: var(--accent);
+.sync-book img {
+  background: var(--paper);
 }
-.sync-route.live path {
-  animation: echo 1.4s linear infinite;
+.sync-book:before,
+.sync-book:after {
+  content: '';
+  background: #f2e8d8;
+  z-index: -1;
+  transform-origin: 20% 75%;
+  transform: rotate(6deg) translate(2px, 0);
 }
-.sync-route.live path:first-child {
-  animation-direction: reverse;
+.sync-book:after {
+  transform: rotate(13deg) translate(3px, -1px);
+  background: #b3beb8;
+  z-index: -2;
 }
-@keyframes echo {
-  to {
-    stroke-dashoffset: -36;
+.sync-book:last-child:before {
+  transform: rotate(-6deg) translate(-2px, 0);
+}
+.sync-book:last-child:after {
+  transform: rotate(-13deg) translate(-4px, 1px);
+}
+.sync-route.live .sync-book:last-child img {
+  animation: deliver-book 2.8s infinite var(--ease);
+}
+@keyframes open-stamp {
+  from {
+    opacity: 0;
+    translate: 0 7px;
+    rotate: -13deg;
   }
+}
+@keyframes fly-stamp {
+  from {
+    opacity: 0;
+    offset-distance: 46%;
+  }
+  to {
+    opacity: 1;
+    offset-distance: 78%;
+  }
+}
+@keyframes deliver-stamp {
+  0% {
+    offset-distance: 1%;
+    opacity: 0;
+  }
+  10%,
+  85% {
+    opacity: 1;
+  }
+  94%,
+  100% {
+    offset-distance: 100%;
+    opacity: 0;
+  }
+}
+@keyframes deliver-book {
+  0%,
+  82%,
+  100% {
+    translate: 0 0;
+    rotate: 0deg;
+  }
+  92% {
+    translate: 0 -4px;
+    rotate: 6deg;
+  }
+}
+.sync-dialog .button.primary {
+  background: var(--ink);
+  border-radius: 99px;
+  box-shadow: none;
+  padding: 11px 18px;
+  font-weight: 510;
+  font-size: 13px;
+  transition:
+    opacity 0.2s,
+    transform 0.28s var(--ease);
+}
+.sync-dialog .button.primary:enabled:active {
+  transform: scale(0.97);
+}
+.sync-dialog .button.primary svg {
+  transition: transform 0.3s var(--ease);
+}
+.sync-dialog .button.primary:enabled:hover svg {
+  transform: translateX(3px);
+}
+.sync-dialog .form-end {
+  padding-top: 5px;
+}
+.sync-dialog .invite-info,
+.sync-dialog .connect-sync,
+.sync-dialog .sync-status {
+  animation: arrive 0.36s var(--ease);
+}
+.sync-dialog .form.invite-info {
+  margin: 4px auto;
+  max-width: 333px;
+  gap: 17px;
 }
 .sync-dialog .form {
   gap: 14px;
@@ -113,27 +241,106 @@
 .sync-help:hover {
   color: var(--ink);
 }
-.sync-destination {
+.sync-local {
   display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 11px;
-}
-.connect-sync .sync-destination label {
-  display: flex;
-  gap: 8px;
   align-items: center;
-  cursor: pointer;
-  min-width: 0;
+  gap: 16px;
+  justify-content: space-between;
   font-size: 13px;
+  margin: 6px 0 -4px;
+}
+.sync-local span {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  text-align: right;
+  color: var(--secondary);
+}
+.sync-local strong {
+  font-weight: 550;
+  white-space: nowrap;
+}
+.sync-address {
+  text-align: center;
+  color: var(--secondary);
+  font-size: 13px;
+  margin: 5px auto 21px;
   overflow-wrap: anywhere;
 }
-.sync-destination label input {
+.sync-dialog.sync-found .sync-route {
+  margin-top: -10px;
+  margin-bottom: 12px;
+}
+.sync-destination {
+  border-block: 1px solid var(--line);
+}
+.sync-option + .sync-option {
+  border-top: 1px solid var(--line);
+}
+.form .sync-option label {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  cursor: pointer;
+  font-size: 14px;
+  min-height: 48px;
+  font-weight: 450;
+}
+.sync-option label span {
+  overflow-wrap: anywhere;
+}
+.sync-option label small {
+  margin-left: auto;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--secondary);
+}
+.sync-option input[type='radio'] {
+  flex: none;
+  width: 15px;
+  height: 15px;
   accent-color: var(--ink);
 }
-.sync-dialog .sync-destination input[type='text'] {
+.sync-option.chosen label {
+  font-weight: 540;
+}
+.form .sync-option input[type='text'],
+.form .sync-option p,
+.sync-folder {
   font-size: 13px;
-  padding: 9px 11px;
+  width: calc(100% - 26px);
+  margin: 0 0 15px 26px;
+  animation: arrive 0.25s var(--ease);
+}
+.form .sync-option input[type='text'] {
+  padding: 10px 12px;
+}
+.sync-folder {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 10px;
+  font-weight: 465;
+  color: var(--ink);
+  min-height: 42px;
+  padding: 8px 11px;
+  text-align: left;
+  background: var(--sidebar);
+  border-radius: 9px;
+}
+.sync-folder svg {
+  flex: none;
+}
+.sync-folder span {
+  overflow-wrap: anywhere;
+}
+.sync-folder span + span {
+  font-size: 12px;
+  color: var(--secondary);
+  margin-left: auto;
+}
+.sync-helper {
+  font-size: 13px;
+  color: var(--secondary);
 }
 .sync-line {
   display: flex;
@@ -154,15 +361,59 @@
   width: 16px;
   height: 16px;
 }
-@media (max-width: 440px) {
+@media (max-height: 680px) {
+  .sync-dialog .sync-route {
+    margin-block: 4px;
+    scale: 0.84;
+    min-height: 60px;
+    height: 66px;
+  }
+  .sync-dialog .dialog-heading {
+    margin-bottom: 6px;
+  }
+  .sync-dialog .form {
+    gap: 10px;
+  }
+  .sync-dialog .dialog-inside {
+    padding-block: 14px;
+  }
+}
+@media (max-width: 500px) {
+  .dialog.sync-dialog {
+    width: 100%;
+    max-width: none;
+    max-height: calc(100dvh - max(14px, env(safe-area-inset-top)));
+    margin: auto 0 0;
+    border-radius: 21px 21px 0 0;
+  }
+  .sync-dialog .dialog-inside {
+    padding: 20px clamp(19px, 6.6vw, 27px) max(20px, env(safe-area-inset-bottom));
+  }
+  .sync-dialog .dialog-heading h2 {
+    font-size: 28px;
+  }
+  .sync-dialog .invite-info h3 {
+    font-size: 26px;
+  }
+  .sync-modes {
+    gap: 18px;
+  }
+  .sync-modes button {
+    gap: 5px;
+    font-size: 13px;
+  }
+  .sync-dialog .form .sync-option input[type='text'] {
+    font-size: 16px;
+  }
+  .sync-dialog .sync-route {
+    width: min(82%, 245px);
+  }
+
   .sync-dialog .form-end {
     flex-wrap: wrap;
     gap: 10px;
   }
-  .sync-modes button {
-    font-size: 12px;
-    gap: 4px;
-  }
+
   .sync-dialog .button {
     font-size: 13px;
     padding: 10px 12px;
