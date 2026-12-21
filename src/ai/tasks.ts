@@ -72,7 +72,7 @@ export function taskPrompt(task: Task, context: string, instruction: string, cou
   const directions: Record<Task, string> = {
     ask: 'Answer the question using the provided material. Label any necessary inference. Return concise Markdown. If information is missing, say so.',
     grammar:
-      'Correct grammar, spelling, and punctuation. Preserve voice, language, meaning, proper names, Markdown formatting, YAML, code, checkboxes and all links. Return only the corrected passage, with no surrounding code block and no commentary.',
+      'Correct grammar, spelling, and punctuation. Preserve voice, language, meaning, proper names, Markdown formatting, YAML, code, checkboxes and all links. Protected sections appear as numbered marks such as ⟦M1⟧. Copy each mark exactly once, in its original position and order. Do not edit them or invent new ones. Return only the corrected passage, with no surrounding code block and no commentary.',
     create:
       'Write one useful, self-contained Markdown note from the request. Do not duplicate its title as a heading. Return one JSON object exactly shaped as {"title":"Short name","body":"Markdown body"}.',
     scan: 'Identify 3–7 distinct concepts worth keeping from this text. Prioritize the requested keywords. Use a short phrase exactly as it appears in the source for each title. For each, provide a useful self-contained Markdown draft of two to five sentences. Ground each draft in the material. Avoid inventing facts. Return only {"terms":[{"title":"Keyword or concept","body":"Draft note"}]}.',

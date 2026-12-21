@@ -1,4 +1,5 @@
 import { showSync } from './sync-demo.mjs'
+import { showProof } from './proof-demo.mjs'
 import { chromium } from '@playwright/test'
 import { AxeBuilder } from '@axe-core/playwright'
 import { preview } from 'vite'
@@ -41,6 +42,8 @@ const targets = {
   covers: '/app',
   scan: '/app?panel=ai',
   scanDone: '/app?panel=ai',
+  proof: '/app',
+  proofPreview: '/app',
 }
 const result = {}
 await mkdir('artifacts', { recursive: true })
@@ -74,6 +77,7 @@ try {
           }
         }
         if (name.startsWith('sync')) await showSync(p, name)
+        if (name.startsWith('proof')) await showProof(p, name)
         if (path.endsWith('panel=calendar')) await p.locator('.calendar-agenda').waitFor()
         if (name === 'daily') await p.getByText('Write an entry').click()
         if (name === 'dailyDefaults') await p.getByLabel('Daily note settings').click()

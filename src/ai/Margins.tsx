@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { thread } from '../core/thread'
 import { wordPattern } from '../core/markdown'
-import type { Term } from './tasks'
+import type { Mark } from './corrections'
 
 // CSS Highlights draw on the text without touching ProseMirror's DOM, history
 // or selection. The thread appears only for the item being reviewed.
@@ -11,7 +11,7 @@ export function Margins({
   selected,
   focus,
 }: {
-  terms: Term[]
+  terms: Mark[]
   selected: boolean[]
   focus: number
 }) {
@@ -19,11 +19,19 @@ export function Margins({
   const svg = useRef<SVGSVGElement>(null)
   const path = useRef<SVGPathElement>(null)
   const point = useRef<SVGCircleElement>(null)
+  const state = useRef({ selected, focus })
+  const repaint = useRef<(() => void) | null>(null)
+  useLayoutEffect(() => {
+    state.current = { selected, focus }
+    repaint.current?.()
+  }, [selected, focus])
+  // Changing the active line only repaints existing ranges. An editor
+  // mutation or a new set of suggestions invalidates their positions.
   useLayoutEffect(() => {
     const root = local.current?.closest('.workspace')
     const editor = root?.querySelector<HTMLElement>('.paper .prose')
     const scroll = root?.querySelector('.document-scroll')
-    const list = local.current?.closest('.ai-scroll')
+    const list = local.current?.closest<HTMLElement>('.ai-scroll')
     const layer = svg.current!,
       line = path.current!,
       dot = point.current!
@@ -31,7 +39,10 @@ export function Margins({
     if (!editor || !scroll || !list) return
     const words = terms
       .map((t) => (t.anchor || t.title).trim())
-      .map((name) => (name && name.length <= 120 ? wordPattern(name) : null))
+      .map((name, i) =>
+        name && name.length <= 120 ? wordPattern(name, !!terms[i].occurrence) : null,
+      )
+    const exact = terms.some((t) => !!t.occurrence)
     const ranges = new Map<number, Range>()
     const highlight = 'highlights' in CSS && typeof Highlight !== 'undefined'
     let frame = 0,
@@ -39,6 +50,7 @@ export function Margins({
     function measure() {
       cancelAnimationFrame(frame)
       frame = requestAnimationFrame(() => {
+        const { focus } = state.current
         const range = ranges.get(focus)
         const target = list!.querySelector<HTMLElement>('[data-term="' + focus + '"] label')
         const textBounds = scroll!.getBoundingClientRect()
@@ -77,9 +89,10 @@ export function Margins({
     }
     function find() {
       ranges.clear()
+      const seen = terms.map(() => 0)
       const walker = document.createTreeWalker(editor!, NodeFilter.SHOW_TEXT)
       let node = walker.nextNode()
-      while (node && ranges.size < terms.length) {
+      while (node && (exact || ranges.size < terms.length)) {
         if (
           node.textContent &&
           !node.parentElement?.closest(
@@ -88,17 +101,32 @@ export function Margins({
         ) {
           const text = node.textContent
           words.forEach((word, index) => {
-            if (ranges.has(index) || !word) return
-            const match = word.exec(text)
-            if (!match) return
-            const mark = document.createRange()
-            mark.setStart(node!, match.index)
-            mark.setEnd(node!, match.index + match[0].length)
-            ranges.set(index, mark)
+            const hit = terms[index].occurrence
+            if (!word || (!hit && ranges.has(index))) return
+            const add = (match: RegExpExecArray) => {
+              const mark = document.createRange()
+              mark.setStart(node!, match.index)
+              mark.setEnd(node!, match.index + match[0].length)
+              ranges.set(index, mark)
+            }
+            if (hit) {
+              for (const m of text.matchAll(word)) if (seen[index]++ === hit.index) add(m)
+            } else {
+              const m = word.exec(text)
+              if (m) add(m)
+            }
           })
         }
         node = walker.nextNode()
       }
+      if (exact)
+        terms.forEach((t, i) => {
+          if (t.occurrence && seen[i] !== t.occurrence.count) ranges.delete(i)
+        })
+      paint()
+    }
+    function paint() {
+      const { selected, focus } = state.current
       if (highlight) {
         CSS.highlights.set(
           'mininote-links',
@@ -111,7 +139,27 @@ export function Margins({
       }
       measure()
     }
+    // Only follow an intentional click or keyboard stop. Moving the
+    // pointer across a long list must leave the document where it was.
+    function reveal(event: FocusEvent) {
+      const index = (event.target as HTMLElement)?.closest<HTMLElement>('[data-term]')?.dataset.term
+      if (index === undefined) return
+      const rect = ranges.get(Number(index))?.getClientRects()[0]
+      if (!rect) return
+      const view = scroll!.getBoundingClientRect()
+      if (
+        list!.getBoundingClientRect().left < view.right - 4 ||
+        (rect.top >= view.top + 55 && rect.bottom < view.bottom - 90)
+      )
+        return
+      scroll!.scrollBy({
+        top: rect.top - view.top - view.height * 0.4,
+        behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+      })
+    }
+    repaint.current = paint
     find()
+    list.addEventListener('focusin', reveal)
     const observer = new ResizeObserver(measure)
     observer.observe(editor)
     observer.observe(list)
@@ -123,6 +171,8 @@ export function Margins({
     return () => {
       cancelAnimationFrame(frame)
       clearTimeout(timer)
+      list.removeEventListener('focusin', reveal)
+      repaint.current = null
       observer.disconnect()
       observer2.disconnect()
       window.removeEventListener('resize', measure)
@@ -132,7 +182,7 @@ export function Margins({
         CSS.highlights.delete('mininote-term')
       }
     }
-  }, [terms, selected, focus])
+  }, [terms])
   return (
     <>
       <span ref={local} hidden />

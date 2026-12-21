@@ -1,4 +1,5 @@
 import { showSync } from './sync-demo.mjs'
+import { showProof } from './proof-demo.mjs'
 import { preview } from 'vite'
 import { chromium, webkit } from '@playwright/test'
 import { mkdir, readFile } from 'node:fs/promises'
@@ -38,6 +39,13 @@ const scenes = {
   ai: [1440, 900, '/app?panel=ai'],
   scan: [1440, 900, '/app?panel=ai'],
   scanDark: [1320, 840, '/app?panel=ai'],
+  proof: [1450, 900, '/app'],
+  proofDark: [1320, 840, '/app'],
+  proofPhone: [390, 844, '/app'],
+  proofRequest: [1320, 840, '/app'],
+  proofPreview: [1390, 830, '/app'],
+  proofPreviewDark: [1320, 840, '/app'],
+  proofPreviewPhone: [390, 844, '/app'],
   scanPhone: [390, 844, '/app?panel=ai'],
   scanOpen: [1290, 864, '/app?panel=ai'],
   scanDone: [1440, 900, '/app?panel=ai'],
@@ -200,6 +208,10 @@ try {
       )
     })
     if (name.startsWith('sync')) await showSync(page, name)
+    if (name.startsWith('proof')) {
+      page.setDefaultTimeout(4600)
+      await showProof(page, name)
+    }
     if (name.startsWith('calendar')) {
       page.setDefaultTimeout(4800)
       await page.locator('.calendar-agenda').waitFor()

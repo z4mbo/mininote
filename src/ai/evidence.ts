@@ -35,15 +35,21 @@ export function searchable(n: Note) {
     !/^\uFEFF?---\r?\nmininote: (?:flashcards|quiz)\r?\n/.test(n.text)
   )
 }
-export function visibleText(note: Note) {
+export function modelText(text: string, tex = false) {
   // Extract only readable text. Never send paths, image data or whole note
   // objects along with a selected passage.
-  let source = note.text.replaceAll('\r\n', '\n').replaceAll('\r', '\n')
-  if (isTex(note.path)) source = source.replace(/(?<!\\)%[^\n]*/g, '')
+  let source = text.replaceAll('\r\n', '\n').replaceAll('\r', '\n')
+  if (tex)
+    source = source
+      .replace(/(?<!\\)%[^\n]*/g, '')
+      .replace(
+        /\\(?:input|include|includegraphics|bibliography|usepackage)(?:\[[^\]\n]*\])?\{[^}\n]*\}/g,
+        '',
+      )
   return source
     .replace(/^\uFEFF?---[ \t]*\n[\s\S]*?\n(?:---|\.\.\.)[ \t]*(?=\n|$)/, '')
     .replace(/<!--[\s\S]*?(?:-->|$)|%%[\s\S]*?(?:%%|$)/g, ' ')
-    .replace(/!\[\[[^\[\]\n]*\]\]|!\[[^\[\]\n]*\]\([^\n)]*\)/g, '')
+    .replace(/!\[\[[^\[\]\n]*\]\]|!\[[^\[\]\n]*\]\((?:[^()\n]|\([^()\n]*\))*\)/g, '')
     .replace(
       /\[\[([^\[\]\n|]+)(?:\|([^\]\n]+))?\]\]/g,
       (_, name: string, alias?: string) => alias ?? name.split('/').at(-1)?.split('#')[0] ?? '',
@@ -51,8 +57,12 @@ export function visibleText(note: Note) {
     .replace(/\[([^\[\]\n]+)\]\((?:[^()\n]|\([^()\n]*\))*\)/g, '$1')
     .replace(/^[ \t]*\[[^\[\]\n]+\]:[^\n]*/gm, '')
     .replace(/<\/?[A-Za-z][^<>\n]*>/g, ' ')
-    .replace(/^(?:[ \t]*#{1,6}[ \t]+|[ \t]*> )/gm, '')
     .replace(/(?:https?:\/\/|data:|file:\/\/|mailto:|www\.)\S+/gi, '')
+}
+
+export function visibleText(note: Note) {
+  return modelText(note.text, isTex(note.path))
+    .replace(/^(?:[ \t]*#{1,6}[ \t]+|[ \t]*> )/gm, '')
     .replace(/^[ \t]*(?:[-*+]|\d+\.)[ \t]+(?:\[[xX ]\][ \t]+)?/gm, '• ')
     .replace(/[*\x60~]+|(?<![\p{L}\d_])_+|(?<!_)_+(?![\p{L}\d_])/gu, '')
     .replace(/^[ \t]*$/gm, '')

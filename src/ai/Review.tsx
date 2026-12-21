@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react'
-import { diffWordsWithSpace } from 'diff'
+import { compare, revised } from './corrections'
+import { Proofread } from './Proofread'
 import { Check, Copy, FilePlus2, GraduationCap, Link2 } from 'lucide-react'
 import type { Note } from '../core/model'
-import { title } from '../core/paths'
+import { isTex, title } from '../core/paths'
+import { Answer } from './DraftPage'
 import { foldersFor } from '../core/templates'
 import { ReviewCards } from '../study/ReviewCards'
 import { Margins } from './Margins'
@@ -34,26 +36,6 @@ type Props = {
   repeat: () => void
   followUp: (answer: string) => void
 }
-export function Changes({ before, after }: { before: string; after: string }) {
-  const parts = useMemo(
-    () => diffWordsWithSpace(before, after, { timeout: 160, maxEditLength: 1600 }),
-    [before, after],
-  )
-  return (
-    <div className="ai-text">
-      {parts?.map((part, i) =>
-        part.added ? (
-          <ins key={i}>{part.value}</ins>
-        ) : part.removed ? (
-          <del key={i}>{part.value}</del>
-        ) : (
-          part.value
-        ),
-      ) ?? after}
-    </div>
-  )
-}
-
 export function Review({
   book,
   review,
@@ -167,9 +149,18 @@ export function Review({
           : review.passage,
     [o.kind, review.passage, source.text, context],
   )
+  const [skipped, skip] = useState(() => new Set<number>())
+  const proof = useMemo(
+    () => (o.kind === 'grammar' && !editing ? compare(context, draft) : null),
+    [o.kind, editing, context, draft],
+  )
+  const accepted = useMemo(() => (proof ? revised(proof, skipped) : draft), [proof, draft, skipped])
   const candidate = useMemo(
-    () => (exact ? asRevision(source.text, exact, draft) : source.text),
-    [exact, draft, source.text],
+    () =>
+      exact && !editing && (!proof || proof.changes.length > skipped.size)
+        ? asRevision(source.text, exact, accepted)
+        : source.text,
+    [exact, accepted, editing, proof, skipped, source.text],
   )
   const syntax = useMemo(
     () => !!exact && candidate !== source.text && changesSyntax(source.text, candidate),
@@ -186,7 +177,7 @@ export function Review({
         (n) => n.id === s.note.id && !n.trashed && n.path === s.note.path && n.text === s.note.text,
       ),
   )
-  const finalDraft = sources ? citedMarkdown(draft, sources) : draft
+  const finalDraft = sources ? citedMarkdown(accepted, sources) : accepted
   function apply() {
     setError('')
     try {
@@ -257,7 +248,11 @@ export function Review({
     outdated ||
     editingCard ||
     (o.kind === 'grammar' &&
-      (candidate === source.text || !exact || changed || (syntax && !approveSyntax))) ||
+      (!accepted.trim() ||
+        candidate === source.text ||
+        !exact ||
+        changed ||
+        (syntax && !approveSyntax))) ||
     (plan && (!plan.links.length || changed || undecided)) ||
     (!deck && !plan && (!draft.trim() || (saveAs && !name.trim())))
   return (
@@ -341,9 +336,11 @@ export function Review({
             {sources
               ? review.instruction
               : o.kind === 'grammar'
-                ? o.text === context
-                  ? 'Looks good'
-                  : 'Suggested edits'
+                ? editing
+                  ? 'Edit draft'
+                  : !proof?.changes.length
+                    ? 'Looks good'
+                    : 'Suggested edits'
                 : o.kind === 'answer'
                   ? 'Answer'
                   : 'Draft note'}
@@ -360,15 +357,34 @@ export function Review({
                 setApproveSyntax(false)
               }}
             />
-          ) : o.kind === 'grammar' ? (
-            <Changes before={context} after={draft} />
+          ) : proof ? (
+            <Proofread
+              proof={proof}
+              tex={isTex(source.path)}
+              source={source.text}
+              passage={changed ? null : exact}
+              skipped={skipped}
+              change={(next) => {
+                skip(next)
+                setApproveSyntax(false)
+              }}
+            />
           ) : sources ? (
             <Citations draft={draft} sources={sources} />
           ) : (
-            <div className="ai-text">{draft}</div>
+            <Answer text={draft} />
           )}
           <div className="ai-tools">
-            <button onClick={() => setEditing(!editing)}>
+            <button
+              onClick={() => {
+                if (proof) {
+                  setDraft(accepted)
+                  skip(new Set())
+                  setApproveSyntax(false)
+                }
+                setEditing(!editing)
+              }}
+            >
               {editing ? 'Review' : 'Edit draft'}
             </button>
             {o.kind === 'answer' && !sources && (

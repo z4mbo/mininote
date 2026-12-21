@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowLeft,
   ArrowUp,
@@ -35,7 +35,15 @@ import { ConnectionDialog } from './ConnectionDialog'
 import { chatApps, complete, currentConnection, providers } from './providers'
 import { actions, localTerms, parseOutput, taskPrompt, type Task } from './tasks'
 import { Recall } from './Recall'
-import { evidenceText, questionPrompt, type Reading, type Evidence, type Purpose } from './evidence'
+import { protect, restore, type Shield } from './shield'
+import {
+  modelText,
+  evidenceText,
+  questionPrompt,
+  type Reading,
+  type Evidence,
+  type Purpose,
+} from './evidence'
 import { Review, type ReviewState } from './Review'
 import { Ink } from './Ink'
 import { Attachments } from './Attachments'
@@ -68,6 +76,7 @@ const icons: Record<Task, LucideIcon> = {
   quiz: Lightbulb,
 }
 type CopyState = {
+  shield?: Shield
   passage?: Passage | null
   prompt: string
   source: Note
@@ -138,18 +147,35 @@ export function Assistant({
     : (task ?? inferred ?? 'ask')
   const practice = chosen === 'flashcards' || chosen === 'quiz'
   const multi = practice || chosen === 'ask' || chosen === 'create'
-  const attached = multi
-    ? extras
-        .map((id) => book.state().notes.find((n) => n.id === id && !n.trashed && n.id !== note.id))
-        .filter((n): n is Note => !!n)
-    : []
+  const notes = book.state().notes
+  const attached = useMemo(
+    () =>
+      multi
+        ? extras
+            .map((id) => notes.find((n) => n.id === id && !n.trashed && n.id !== note.id))
+            .filter((n): n is Note => !!n)
+        : [],
+    [multi, extras, notes, note.id],
+  )
   const primary = scope === 'selection' ? selection : scope === 'note' ? note.text : ''
-  const context = additionalContext(
-    (pair || (trail && chosen === 'create')) && scope === 'note'
-      ? 'Starting note — ' + title(note.path) + '\n' + primary
-      : primary,
-    attached.map((n) => ({ name: title(n.path), text: n.text })),
-    multi ? prior : undefined,
+  const shield = useMemo(
+    () => (chosen === 'grammar' ? protect(primary, isTex(note.path)) : undefined),
+    [chosen, primary, note.path],
+  )
+  const safePrimary = useMemo(
+    () => shield?.text ?? modelText(primary, isTex(note.path)),
+    [primary, shield, note.path],
+  )
+  const context = useMemo(
+    () =>
+      additionalContext(
+        (pair || (trail && chosen === 'create')) && scope === 'note'
+          ? 'Starting note — ' + title(note.path) + '\n' + safePrimary
+          : safePrimary,
+        attached.map((n) => ({ name: title(n.path), text: modelText(n.text, isTex(n.path)) })),
+        multi ? prior : undefined,
+      ),
+    [safePrimary, attached, multi, prior, note.path, pair, trail, chosen, scope],
   )
   const p = config && providers[config.provider]
   const local = !config && (chosen === 'scan' || practice)
@@ -189,6 +215,7 @@ export function Assistant({
   }
   function finish(data: CopyState, text: string) {
     const output = parseOutput(data.task, text)
+    if (data.shield && output.kind === 'grammar') output.text = restore(output.text, data.shield)
     if (output.kind === 'create' && data.sources?.length) {
       // Paths stay local. Keep source links editable in the review step.
       const refs = data.sources.map((n) => '[[/' + wikiPath(n.path) + ']]')
@@ -211,6 +238,10 @@ export function Assistant({
     const instruction = input.trim()
     if ((chosen === 'ask' || chosen === 'create') && !instruction) {
       field.current?.focus()
+      return
+    }
+    if (shield && !shield.prose) {
+      warn('Choose a passage with prose. Code, math and protected text stay on this device.')
       return
     }
     if (chosen !== 'ask' && chosen !== 'create' && !context.trim()) {
@@ -238,7 +269,7 @@ export function Assistant({
         }
         return
       }
-      const terms = localTerms(context, hint, book.state().notes, note)
+      const terms = localTerms(primary, hint, book.state().notes, note)
       if (!terms.length) {
         warn('Add more text or suggest a few keywords to look for.')
         return
@@ -261,7 +292,8 @@ export function Assistant({
       task: chosen,
       passage: range,
       instruction,
-      context,
+      shield,
+      context: shield ? primary : context,
       source: note,
       sources:
         trail && chosen === 'create'
@@ -711,11 +743,17 @@ export function Assistant({
                   })}
               </div>
             )}
-            {(task || inferred || attached.length > 0) && context && (
+            {(task || inferred || attached.length > 0 || config || input) && context && (
               <details className="context-preview">
                 <summary>
                   Review attached text · {context.length.toLocaleString()} characters
                 </summary>
+                {shield?.values.length ? (
+                  <p>
+                    Numbered marks stand for protected parts of the note. Mininote restores them
+                    locally when the reply arrives.
+                  </p>
+                ) : null}
                 <pre>{context}</pre>
               </details>
             )}

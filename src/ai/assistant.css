@@ -255,8 +255,7 @@
 .ai-scroll summary::-webkit-details-marker {
   display: none;
 }
-.context-preview pre,
-.ai-text {
+.context-preview pre {
   margin-top: 9px;
   font: 400 13.5px/1.7 var(--sans);
   white-space: pre-wrap;
@@ -293,21 +292,6 @@
   resize: vertical;
   font-size: 13px;
   line-height: 1.6;
-}
-.ai-text {
-  margin: 18px 0;
-}
-.ai-text ins,
-.ai-text del {
-  padding: 1px 0;
-  border-radius: 3px;
-  color: var(--accent-fg);
-  background: var(--tint);
-}
-.ai-text ins {
-  background: color-mix(in srgb, #7ab864 21%, var(--canvas));
-  color: var(--ink);
-  text-decoration: none;
 }
 .ai-tools {
   justify-content: flex-end;
