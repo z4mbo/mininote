@@ -9,9 +9,11 @@ import { Margins } from './Margins'
 import { linkIndex } from '../core/links'
 import { message, type Notebook } from '../core/store'
 import { linkPlan, saveDeckPlan, safeName, type Output } from './tasks'
+import { asRevision, changesSyntax, locate, type Passage } from './passage'
 import type { Deck } from '../study/decks'
 
 export type ReviewState = {
+  passage?: Passage | null
   source: Note
   output: Output
   context: string
@@ -79,7 +81,8 @@ export function Review({
         ? 'Study'
         : (vault.defaultFolder ?? ''),
   )
-  const [inline, setInline] = useState(true)
+  const [inline, setInline] = useState(review.passage !== null)
+  const [approveSyntax, setApproveSyntax] = useState(false)
   const [focused, focus] = useState(0)
   const folders = Array.from(
     new Set([
@@ -113,14 +116,30 @@ export function Review({
             terms.filter((t, i) => selected[i] && t.title.trim() && t.body.trim()),
             directory,
             inline,
+            review.passage,
           )
         : null,
-    [o, source, notes, terms, selected, directory, inline],
+    [o, source, notes, terms, selected, directory, inline, review.passage],
   )
   const current = notes.find((n) => n.id === source.id && !n.trashed)
   const changed = current?.text !== source.text || current?.path !== source.path
-  const index = source.text.indexOf(context)
-  const exact = index >= 0 && source.text.lastIndexOf(context) === index
+  const exact = useMemo(
+    () =>
+      o.kind !== 'grammar'
+        ? null
+        : review.passage === undefined
+          ? locate(source.text, context)
+          : review.passage,
+    [o.kind, review.passage, source.text, context],
+  )
+  const candidate = useMemo(
+    () => (exact ? asRevision(source.text, exact, draft) : source.text),
+    [exact, draft, source.text],
+  )
+  const syntax = useMemo(
+    () => !!exact && candidate !== source.text && changesSyntax(source.text, candidate),
+    [exact, source.text, candidate],
+  )
   const [deck, updateDeck] = useState<Deck | null>(
     o.kind === 'flashcards' || o.kind === 'quiz' ? o : null,
   )
@@ -133,14 +152,8 @@ export function Review({
           throw new Error(
             'The selected passage can’t be matched uniquely. Copy the revision where it belongs.',
           )
-        const adjusted = source.text.includes('\r\n') ? draft.replace(/\r?\n/g, '\r\n') : draft
-        const originalEnding = context.match(/\r?\n$/)?.[0] ?? ''
-        const next =
-          source.text.slice(0, index) +
-          adjusted +
-          (adjusted.endsWith('\n') ? '' : originalEnding) +
-          source.text.slice(index + context.length)
-        book.applyDraft(source, next)
+        if (syntax && !approveSyntax) throw new Error('Review the changes to protected text first.')
+        book.applyDraft(source, candidate)
         close()
         notify('Revision applied · Saved in version history')
       } else if (plan) {
@@ -204,7 +217,8 @@ export function Review({
   const saveAs = o.kind === 'answer' || o.kind === 'create'
   const disabled =
     editingCard ||
-    (o.kind === 'grammar' && (draft === context || !exact || changed)) ||
+    (o.kind === 'grammar' &&
+      (candidate === source.text || !exact || changed || (syntax && !approveSyntax))) ||
     (plan && (!plan.links.length || changed)) ||
     (!deck && !plan && (!draft.trim() || (saveAs && !name.trim())))
   return (
@@ -217,11 +231,21 @@ export function Review({
             Select an idea to link it. Expand a row to edit the draft.
           </p>
           {folder}
-          <label className="placement">
-            <input type="checkbox" checked={inline} onChange={(e) => setInline(e.target.checked)} />
-            Link words in the text
-          </label>
-          {!changed && inline && <Margins terms={terms} selected={selected} focus={focused} />}
+          {review.passage === null ? (
+            <p>This selection contains formatting. Links will go at the end of the note.</p>
+          ) : (
+            <label className="placement">
+              <input
+                type="checkbox"
+                checked={inline}
+                onChange={(e) => setInline(e.target.checked)}
+              />
+              {review.passage ? 'Link words in the selection' : 'Link words in the text'}
+            </label>
+          )}
+          {!changed && !review.passage && inline && (
+            <Margins terms={terms} selected={selected} focus={focused} />
+          )}
           <div className="term-list">
             {terms.map((term, i) => {
               const target = resolve(safeName(term.title), source.path)
@@ -334,7 +358,10 @@ export function Review({
               aria-label="Edit draft"
               rows={10}
               value={draft}
-              onChange={(e) => setDraft(e.target.value)}
+              onChange={(e) => {
+                setDraft(e.target.value)
+                setApproveSyntax(false)
+              }}
             />
           ) : o.kind === 'grammar' ? (
             <Changes before={context} after={draft} />
@@ -353,6 +380,16 @@ export function Review({
               Copy
             </button>
           </div>
+          {syntax && (
+            <label className="placement">
+              <input
+                type="checkbox"
+                checked={approveSyntax}
+                onChange={(e) => setApproveSyntax(e.target.checked)}
+              />
+              This edit changes links, tags, metadata, math or code. Allow those changes.
+            </label>
+          )}
           {o.kind === 'grammar' && !exact && (
             <p>
               The selection is formatted or occurs more than once. Copy your revision into the right

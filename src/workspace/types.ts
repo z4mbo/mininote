@@ -32,8 +32,8 @@ export type Preferences = {
 export type WorkspaceActions = {
   book: Notebook
   show: (panel: Panel | null) => void
-  open: (id: string) => void
-  create: (folder?: string) => void
+  open: (id: string, terms?: string[]) => void
+  create: (folder?: string, proposal?: string) => void
   notify: (text: string) => void
   safe: (action: () => unknown) => void
 }

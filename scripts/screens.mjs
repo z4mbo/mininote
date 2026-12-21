@@ -47,6 +47,15 @@ const scenes = {
   entry: [1280, 820, '/app?new=1&template=daily-journal'],
   bookPhone: [390, 844, '/app?new=1&template=book-notes'],
   notes: [1360, 852, '/app?panel=notes'],
+  notesPhone: [390, 844, '/app?panel=notes'],
+  tagsDark: [1280, 790, '/app?panel=notes'],
+  recentPhone: [390, 844, '/app?panel=notes'],
+  pinned: [1440, 900, '/app?panel=notes'],
+  find: [1360, 860, '/app'],
+  findDark: [1360, 830, '/app'],
+  findPhone: [390, 844, '/app'],
+  findFilters: [1360, 860, '/app'],
+  findRecent: [1360, 860, '/app'],
   study: [1440, 910, '/app?panel=study'],
   studyCard: [1320, 870, '/app?panel=study'],
   coverStudio: [1360, 911, '/app'],
@@ -102,10 +111,42 @@ try {
       await document.fonts.ready
       await Promise.all([...document.images].map((img) => img.decode().catch(() => {})))
     })
+    if (name === 'pinned') await page.getByLabel('Pin notes').click()
+    if (name === 'tagsDark') {
+      await page.getByRole('button', { name: 'Tags', exact: true }).click()
+      await page.locator('.tag-row').filter({ hasText: 'travel' }).click()
+    }
+    if (name === 'recentPhone')
+      await page.getByRole('button', { name: 'Recent', exact: true }).click()
+    if (name.startsWith('find')) {
+      await page.keyboard.press('Control+k')
+      if (name === 'findFilters')
+        await page.getByRole('button', { name: 'Search filters', exact: true }).click()
+      else if (name !== 'findRecent')
+        await page
+          .getByLabel('Search notes')
+          .fill(name === 'findDark' ? 'in:Travel #japan' : 'camera')
+    }
     if (name.startsWith('shelf') || name === 'library' || name === 'openSource') {
       await page
         .locator(name === 'openSource' ? '.open-source' : '.library')
         .evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+      if (name === 'pinned') await page.getByLabel('Pin notes').click()
+      if (name === 'tagsDark') {
+        await page.getByRole('button', { name: 'Tags', exact: true }).click()
+        await page.locator('.tag-row').filter({ hasText: 'travel' }).click()
+      }
+      if (name === 'recentPhone')
+        await page.getByRole('button', { name: 'Recent', exact: true }).click()
+      if (name.startsWith('find')) {
+        await page.keyboard.press('Control+k')
+        if (name === 'findFilters')
+          await page.getByRole('button', { name: 'Search filters', exact: true }).click()
+        else if (name !== 'findRecent')
+          await page
+            .getByLabel('Search notes')
+            .fill(name === 'findDark' ? 'in:Travel #japan' : 'camera')
+      }
       if (name.startsWith('shelf'))
         await page
           .getByRole('button', { name: name === 'shelf' ? 'Journal' : 'Recipes', exact: true })
@@ -113,14 +154,12 @@ try {
       await page.mouse.move(1, 1)
       await page.waitForTimeout(320)
       if (name !== 'openSource')
-        await page
-          .locator('.library h2')
-          .evaluate((el) =>
-            window.scrollBy({
-              top: el.getBoundingClientRect().top - Math.round(innerHeight * 0.135),
-              behavior: 'instant',
-            }),
-          )
+        await page.locator('.library h2').evaluate((el) =>
+          window.scrollBy({
+            top: el.getBoundingClientRect().top - Math.round(innerHeight * 0.135),
+            behavior: 'instant',
+          }),
+        )
       await page.waitForTimeout(240)
     }
     if (['ai', 'aiPhone', 'scan'].includes(name)) await page.locator('.ai-actions').waitFor()

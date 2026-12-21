@@ -53,7 +53,7 @@ export function reconcile(notes: Note[], files: FileRecord[], skipped = 0) {
   }
   for (const file of incoming.values()) result.push(noteFromFile(file))
   // A move may collide with a file independently created at the destination.
-  for (const n of result) {
+  for (const [i, n] of result.entries()) {
     if (n.trashed || !dirty(n)) continue
     if (
       result.some(
@@ -64,13 +64,14 @@ export function reconcile(notes: Note[], files: FileRecord[], skipped = 0) {
           keyForPath(other.path) === keyForPath(n.path),
       )
     ) {
-      n.path = availablePath(
+      const path = availablePath(
         dirname(n.path),
         title(n.path).slice(0, 125) + ' (local copy)',
         taken,
         extension(n.path),
       )
-      taken.push(n.path)
+      result[i] = { ...n, path }
+      taken.push(path)
       conflicts++
     }
   }

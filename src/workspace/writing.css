@@ -250,56 +250,6 @@
 .workspace .scrim {
   background: #2519090a;
 }
-.workspace .side-head {
-  padding: 0 13px 0 17px;
-  height: 60px;
-}
-.workspace .side-actions {
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--line);
-}
-.workspace .side-footer {
-  border-top: 1px solid var(--line);
-  display: flex;
-  gap: 4px;
-  align-items: center;
-  padding: 11px 12px;
-}
-.workspace .side-footer .side-row {
-  width: auto;
-  padding: 8px;
-  gap: 4px;
-}
-.workspace .side-footer .side-row:not(.sync-link) span {
-  position: absolute;
-  overflow: hidden;
-  clip-path: inset(100%);
-  width: 1px;
-  height: 1px;
-}
-.workspace .side-footer .sync-link {
-  border: 0;
-  margin: 0 0 0 auto;
-  height: 34px;
-  border-radius: 7px;
-  min-width: 0;
-}
-.workspace .side-nav {
-  padding-bottom: 12px;
-}
-.workspace .side-actions + .side-nav .side-label {
-  margin-top: 11px;
-}
-.workspace .sidebar .side-row.selected {
-  background: var(--hover);
-}
-.workspace .sidebar .side-row.selected:after {
-  content: '';
-  width: 5px;
-  height: 5px;
-  background: var(--accent);
-  border-radius: 50%;
-}
 .workspace .outline {
   margin: 24px 12px 24px 0;
   border-radius: 16px;

@@ -1,5 +1,6 @@
 import type { Note } from '../core/model'
 import { title } from '../core/paths'
+import { wikiPath } from '../core/links'
 
 export interface Card {
   question: string
@@ -52,7 +53,7 @@ export function line(value: string) {
     .trim()
 }
 export function noteRef(note: Note) {
-  return '[[' + note.path.replace(/\.md$/i, '') + ']]'
+  return '[[' + wikiPath(note.path) + ']]'
 }
 export function deckText(deck: Deck, source?: Note) {
   const header =

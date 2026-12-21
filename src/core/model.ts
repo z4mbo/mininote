@@ -1,5 +1,3 @@
-import { basename } from './paths'
-
 export interface FileRecord {
   path: string
   text: string
@@ -70,27 +68,4 @@ export function dirty(n: Note) {
 export const linkPattern = /\[\[([^\[\]\n|]+?)(?:\|([^\]\n]+))?\]\]/g
 export function wordsIn(text: string) {
   return text.match(/[\p{L}\p{N}]+(?:['’_-][\p{L}\p{N}]+)*/gu)?.length ?? 0
-}
-export function searchNotes(notes: Note[], query: string) {
-  const terms = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean)
-  const matches: { note: Note; score: number; excerpt: string }[] = []
-  for (const note of notes) {
-    if (note.trashed) continue
-    const name = basename(note.path).toLocaleLowerCase()
-    const path = note.path.toLocaleLowerCase()
-    const body = note.text.toLocaleLowerCase()
-    if (!terms.every((t) => path.includes(t) || body.includes(t))) continue
-    const score = terms.reduce(
-      (s, t) => s + (name.startsWith(t) ? 4 : name.includes(t) ? 3 : path.includes(t) ? 2 : 1),
-      0,
-    )
-    const offset = Math.max(0, body.indexOf(terms[0]) - 30)
-    matches.push({
-      note,
-      score,
-      excerpt:
-        (offset ? '…' : '') + note.text.slice(offset, offset + 120).replace(/[\n#*_>]/g, ' '),
-    })
-  }
-  return matches.sort((a, b) => b.score - a.score || b.note.modified - a.note.modified)
 }

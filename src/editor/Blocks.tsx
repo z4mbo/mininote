@@ -43,7 +43,7 @@ type Props = {
   text: string
   notes: Note[]
   onEdit: (text: string) => void
-  follow: (name: string) => void
+  follow: (name: string, kind?: 'wiki' | 'md') => void
   error: (e: unknown) => void
   onReady?: (editor: Editor | null) => void
   askAI?: () => void
@@ -161,7 +161,7 @@ export function Blocks({
           event.preventDefault()
           const href = anchor.getAttribute('href') ?? ''
           if (/^(?![a-z][a-z0-9+.-]*:|\/\/)[^?#]+\.(?:md|tex)(?:#.*)?$/i.test(href))
-            latest.current.follow(href)
+            latest.current.follow(href, 'md')
           else void external(anchor.href).catch(latest.current.error)
           return true
         }

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Check, FileText, Search } from 'lucide-react'
-import { searchNotes, type Note } from '../core/model'
+import type { Note } from '../core/model'
+import { searchNotes } from '../core/search'
 import { title, dirname } from '../core/paths'
 import { Dialog } from '../ui'
 export function Attachments({

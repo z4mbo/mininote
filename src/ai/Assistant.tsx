@@ -40,7 +40,11 @@ import { practiceFromText } from './practice'
 import './assistant.css'
 import './margins.css'
 
+import type { Passage } from './passage'
+
 type Props = WorkspaceActions & {
+  passage?: Passage | null
+  selectedSource?: string
   note: Note
   selection: string
   initial?: Task
@@ -56,11 +60,20 @@ const icons: Record<Task, LucideIcon> = {
   flashcards: Layers3,
   quiz: Lightbulb,
 }
-type CopyState = { prompt: string; source: Note; instruction: string; context: string; task: Task }
+type CopyState = {
+  passage?: Passage | null
+  prompt: string
+  source: Note
+  instruction: string
+  context: string
+  task: Task
+}
 export function Assistant({
   book,
   note,
   selection,
+  passage,
+  selectedSource,
   initial,
   notify,
   open,
@@ -107,7 +120,7 @@ export function Assistant({
   const context = additionalContext(
     primary,
     attached.map((n) => ({ name: title(n.path), text: n.text })),
-    prior,
+    multi ? prior : undefined,
   )
   const p = config && providers[config.provider]
   const local = !config && (chosen === 'scan' || practice)
@@ -144,7 +157,13 @@ export function Assistant({
   }
   function finish(data: CopyState, text: string) {
     const output = parseOutput(data.task, text)
-    review({ source: data.source, context: data.context, instruction: data.instruction, output })
+    review({
+      passage: data.passage,
+      source: data.source,
+      context: data.context,
+      instruction: data.instruction,
+      output,
+    })
     paste(undefined)
     reply('')
   }
@@ -158,6 +177,15 @@ export function Assistant({
     }
     if (chosen !== 'ask' && chosen !== 'create' && !context.trim()) {
       warn('Choose a note or selection with some text first.')
+      return
+    }
+    const range = scope === 'selection' ? passage : undefined
+    if (
+      scope === 'selection' &&
+      selectedSource !== note.text &&
+      (chosen === 'grammar' || chosen === 'scan')
+    ) {
+      warn('The note changed. Select the passage again before editing it.')
       return
     }
     if (offline || local) {
@@ -177,7 +205,14 @@ export function Assistant({
         warn('Add more text or suggest a few keywords to look for.')
         return
       }
-      review({ source: note, output: { kind: 'scan', terms }, context, instruction, local: true })
+      review({
+        source: note,
+        passage: range,
+        output: { kind: 'scan', terms },
+        context,
+        instruction,
+        local: true,
+      })
       return
     }
     if (!config) {
@@ -186,6 +221,7 @@ export function Assistant({
     }
     const data = {
       task: chosen,
+      passage: range,
       instruction,
       context,
       source: note,

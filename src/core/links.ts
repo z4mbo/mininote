@@ -11,7 +11,7 @@ export function linkIndex(notes: Note[]) {
     full.set(keyForPath(n.path.replace(/\.md$/i, '')), n)
     short.set(base, short.has(base) ? null : n)
   }
-  return (value: string, source = '') => {
+  return (value: string, source = '', kind: 'wiki' | 'md' = 'wiki') => {
     let name = value.split('|')[0].split('#')[0].trim()
     try {
       name = decodeURIComponent(name)
@@ -26,10 +26,14 @@ export function linkIndex(notes: Note[]) {
     const path = (key.startsWith('/') ? key : join(dirname(source), key)).split('/')
     const resolved: string[] = []
     for (const part of path) {
-      if (part === '..') resolved.pop()
-      else if (part !== '.' && part) resolved.push(part)
+      if (part === '..') {
+        if (!resolved.length) return
+        resolved.pop()
+      } else if (part !== '.' && part) resolved.push(part)
     }
-    return full.get(keyForPath(resolved.join('/'))) ?? full.get(key) ?? short.get(key) ?? undefined
+    const exact = full.get(keyForPath(resolved.join('/')))
+    if (kind === 'md' || key.startsWith('/') || key.startsWith('.')) return exact
+    return exact ?? full.get(key) ?? short.get(key) ?? undefined
   }
 }
 
@@ -87,9 +91,9 @@ export function renamedReferences(notes: Note[], moved: Note, nextPath: string) 
     const sourcePath = source.id === moved.id ? nextPath : source.path
     let text = source.text
     for (const ref of references(text).sort((a, b) => b.from - a.from)) {
-      const target = before(ref.value, source.path)
+      const target = before(ref.value, source.path, ref.kind)
       if (!target || (target.id !== moved.id && source.id !== moved.id)) continue
-      if (after(ref.value, sourcePath)?.id === target.id) continue
+      if (after(ref.value, sourcePath, ref.kind)?.id === target.id) continue
       const path = target.id === moved.id ? nextPath : target.path
       let value: string
       if (ref.kind === 'md') {
@@ -106,7 +110,7 @@ export function renamedReferences(notes: Note[], moved: Note, nextPath: string) 
         if (after(value, sourcePath)?.id !== target.id) value = '/' + wikiPath(path)
         if (/\.md$/i.test(ref.value) && !isTex(path)) value += '.md'
       }
-      if (after(value, sourcePath)?.id === target.id)
+      if (after(value, sourcePath, ref.kind)?.id === target.id)
         text = text.slice(0, ref.from) + value + text.slice(ref.to)
     }
     if (source.text !== text) changes.set(source.id, text)
@@ -121,14 +125,19 @@ export function graphData(notes: Note[]) {
   const edges: { source: string; target: string }[] = []
   const tags = new Map<string, string[]>()
   for (const n of live) {
-    for (const value of linkTargets(n.text)) {
-      const to = resolve(value, n.path)
+    if (isTex(n.path)) continue
+    for (const { value, kind } of references(n.text)) {
+      const to = resolve(value, n.path, kind)
       if (!to || n.id === to.id || neighbors.get(n.id)!.has(to.id)) continue
       neighbors.get(n.id)!.add(to.id)
       neighbors.get(to.id)!.add(n.id)
       edges.push({ source: n.id, target: to.id })
     }
-    for (const tag of localTags(n.text)) tags.set(tag, [...(tags.get(tag) ?? []), n.id])
+    for (const tag of localTags(n.text)) {
+      const members = tags.get(tag)
+      if (members) members.push(n.id)
+      else tags.set(tag, [n.id])
+    }
   }
   return { live, neighbors, edges, tags }
 }

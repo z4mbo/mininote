@@ -1,48 +1,45 @@
-import { useEffect, useState, type DragEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from 'react'
 import {
-  BookOpen,
   CalendarDays,
   ChevronDown,
   ChevronRight,
   Cloud,
   FileText,
-  Flower2,
-  Folder,
+  FolderClosed,
   FolderOpen,
   FolderPlus,
-  Lightbulb,
+  Hash,
   Pin,
   PinOff,
   Plus,
   Search,
   Settings2,
   SquarePen,
+  Star,
   Trash2,
   Users,
   X,
-  type LucideIcon,
 } from 'lucide-react'
 import { desktop } from '../core/disk'
 import { IconButton, mod, external } from '../ui'
-import { basename, dirname, foldersOf, join, title } from '../core/paths'
+import { basename, dirname, isTex, title } from '../core/paths'
+import { organize, tagsOf } from '../core/search'
 import type { Note, Snapshot } from '../core/model'
 import type { WorkspaceActions } from './types'
+import { Artwork } from './Covers'
+import { NoteRows } from './NoteRows'
 
-export function NoteIcon({ n, size = 16 }: { n: Note; size?: number }) {
-  const name = title(n.path)
-  const Icon: LucideIcon =
-    n.cover === 'kyoto'
-      ? Flower2
-      : name === 'Ideas'
-        ? Lightbulb
-        : name === 'Reading list'
-          ? BookOpen
-          : FileText
+export function NoteIcon({ n }: { n: Note }) {
   return (
-    <Icon
-      size={size}
-      className={n.cover === 'kyoto' ? 'flower' : name === 'Ideas' ? 'lightbulb' : ''}
-    />
+    <i className={'note-stamp' + (n.cover ? ' illustrated' : '')} aria-hidden="true">
+      {n.cover ? (
+        <Artwork id={n.cover} y={n.coverY} thumb />
+      ) : isTex(n.path) ? (
+        <span>∑</span>
+      ) : (
+        <FileText size={16} />
+      )}
+    </i>
   )
 }
 
@@ -53,7 +50,59 @@ type Props = WorkspaceActions & {
   syncLabel: string
   graph: boolean
   pinned: boolean
+  drawer: boolean
   pin: () => void
+}
+const views = ['Folders', 'Recent', 'Tags', 'Favorites'] as const
+const byDate = new Intl.DateTimeFormat(undefined, {
+  weekday: 'short',
+  month: 'short',
+  day: 'numeric',
+})
+const byTime = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' })
+function dateGroup(timestamp: number, now: number) {
+  const d = new Date(now)
+  if (timestamp >= d.setHours(0, 0, 0, 0)) return 'Today'
+  if (timestamp >= d.setDate(d.getDate() - 1)) return 'Yesterday'
+  return (
+    byDate.format(timestamp) +
+    (new Date(timestamp).getFullYear() === new Date(now).getFullYear()
+      ? ''
+      : ' ' + new Date(timestamp).getFullYear())
+  )
+}
+
+function moveCursor(e: KeyboardEvent<HTMLElement>) {
+  if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return
+  const key = e.key
+  if (!['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(key)) return
+  const buttons = Array.from(
+    e.currentTarget.querySelectorAll<HTMLButtonElement>('button[data-nav]'),
+  )
+  const current = buttons.indexOf(e.target as HTMLButtonElement)
+  if (current < 0) return
+  e.preventDefault()
+  const b = buttons[current]
+  const expanded = b.getAttribute('aria-expanded')
+  if (
+    (key === 'ArrowLeft' && expanded === 'true') ||
+    (key === 'ArrowRight' && expanded === 'false')
+  ) {
+    b.click()
+    return
+  }
+  if (key === 'ArrowLeft') {
+    const parent = b
+      .closest('[data-branch]')
+      ?.parentElement?.closest('[data-branch]')
+      ?.querySelector<HTMLButtonElement>('button[data-nav]')
+    parent?.focus()
+    return
+  }
+  if (key === 'ArrowRight' && expanded == null) return
+  const next =
+    key === 'Home' ? 0 : key === 'End' ? buttons.length - 1 : current + (key === 'ArrowUp' ? -1 : 1)
+  buttons[next]?.focus()
 }
 export function Sidebar({
   state,
@@ -67,36 +116,105 @@ export function Sidebar({
   syncLabel,
   graph,
   pinned,
+  drawer,
   pin,
 }: Props) {
-  const [closed, setClosed] = useState<Set<string>>(
-    new Set(['Journal', 'Study', 'Templates', 'Connections']),
-  )
+  const side = useRef<HTMLElement>(null)
+  const [present, setPresent] = useState(false)
+  const [view, setView] = useState<(typeof views)[number]>('Folders')
+  const [closed, setClosed] = useState<Set<string>>(() => {
+    const initial = new Set(['Journal', 'Study', 'Templates', 'Connections'])
+    if (state.notes.length > 180)
+      for (const n of state.notes) {
+        let path = dirname(n.path)
+        while (path && !initial.has(path)) {
+          initial.add(path)
+          path = dirname(path)
+        }
+      }
+    return initial
+  })
+  const [seeTags, setSeeTags] = useState<Set<string>>(() => new Set())
   const [drop, setDrop] = useState<string | null>(null)
-  const [all, setAll] = useState(true)
-  const [favorites, setFavorites] = useState(true)
-  const notes = state.notes.filter((n) => !n.trashed)
-  const active = notes.find((n) => n.id === state.active)
-  const paths = foldersOf(
-    notes.map((n) => n.path).concat(state.vault.folders.map((p) => join(p, '_'))),
+  const shown = drawer || pinned
+  const { active, vault } = state
+  const activePath = state.notes.find((n) => n.id === active)?.path
+  const notes = useMemo(
+    () => (shown || present ? state.notes.filter((n) => !n.trashed) : []),
+    [shown, present, state.notes],
   )
+  const folders = useMemo(
+    () => organize(view === 'Folders' ? notes : [], vault.folders),
+    [view, notes, vault.folders],
+  )
+  const favoritesList = useMemo(
+    () => notes.filter((n) => n.favorite).sort((a, b) => a.path.localeCompare(b.path)),
+    [notes],
+  )
+  const tagList = useMemo(() => {
+    const map = new Map<string, Note[]>()
+    if (view === 'Tags')
+      for (const note of notes)
+        for (const tag of tagsOf(note)) {
+          const group = map.get(tag) ?? []
+          group.push(note)
+          map.set(tag, group)
+        }
+    return [...map.entries()].sort(([a], [b]) => a.localeCompare(b))
+  }, [notes, view])
+  const recents = useMemo(() => {
+    const groups = new Map<string, Note[]>()
+    if (view === 'Recent') {
+      const now = Date.now()
+      const ordered = [...notes].sort((a, b) => b.modified - a.modified)
+      for (const note of ordered.slice(0, 80)) {
+        const name = dateGroup(note.modified, now)
+        const group = groups.get(name) ?? []
+        group.push(note)
+        groups.set(name, group)
+      }
+    }
+    return [...groups.entries()]
+  }, [notes, view])
+
+  // Release the potentially large tree once the closing transition finishes.
   useEffect(() => {
-    if (!active?.path) return
+    if (shown) {
+      setPresent(true)
+      return
+    }
+    const timer = setTimeout(() => setPresent(false), 300)
+    return () => clearTimeout(timer)
+  }, [shown])
+  useEffect(() => {
+    if (!activePath) return
     setClosed((previous) => {
       const next = new Set(previous)
-      let path = dirname(active.path)
+      let path = dirname(activePath)
       while (path) {
         next.delete(path)
         path = dirname(path)
       }
       return next
     })
-  }, [active?.path])
-  function chooseFolder(path: string) {
-    const next = new Set(closed)
+  }, [activePath])
+  useEffect(() => {
+    if (!drawer) return
+    const panel = side.current
+    const button =
+      panel?.querySelector<HTMLButtonElement>('[aria-current=page]') ??
+      panel?.querySelector<HTMLButtonElement>('.vault-switch')
+    // Keep the keyboard in the drawer without moving the editor underneath it.
+    if (document.activeElement?.matches(':focus-visible')) button?.focus({ preventScroll: true })
+    const cursor = panel?.querySelector<HTMLButtonElement>('.folder-tree [aria-current=page]')
+    if (cursor) cursor.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+  }, [drawer])
+  function toggle(path: string, tags = false) {
+    const next = new Set(tags ? seeTags : closed)
     if (next.has(path)) next.delete(path)
     else next.add(path)
-    setClosed(next)
+    if (tags) setSeeTags(next)
+    else setClosed(next)
   }
   function dropTarget(path: string) {
     return {
@@ -118,13 +236,17 @@ export function Sidebar({
       },
     }
   }
-  function noteRow(n: Note, depth = 0) {
+  function row(n: Note, detail?: 'recent') {
+    const selected = !graph && n.id === active
     return (
       <button
-        className={'side-row note-row ' + (!graph && n.id === state.active ? 'selected' : '')}
+        data-nav
+        data-branch
+        className={
+          'side-row note-row' + (selected ? ' selected' : '') + (detail ? ' row-' + detail : '')
+        }
         key={n.id}
-        style={{ paddingLeft: 10 + depth * 18 }}
-        aria-current={!graph && n.id === state.active ? 'page' : undefined}
+        aria-current={selected ? 'page' : undefined}
         title={n.path}
         onClick={() => open(n.id)}
         draggable
@@ -134,63 +256,84 @@ export function Sidebar({
         }}
       >
         <NoteIcon n={n} />
-        <span>{title(n.path)}</span>
+        <span>
+          {title(n.path)}
+          {detail === 'recent' && <small>{dirname(n.path) || vault.name}</small>}
+        </span>
+        {detail !== 'recent' && n.favorite && (
+          <Star className="page-star" size={12} aria-label="Favorite" />
+        )}
+        {detail === 'recent' && (
+          <time dateTime={new Date(n.modified).toISOString()}>{byTime.format(n.modified)}</time>
+        )}
       </button>
     )
   }
-  function tree(parent: string, depth = 0): React.ReactNode {
+  function branch(path: string, depth = 0): React.ReactNode {
+    const group = folders.get(path)
+    if (!group) return null
     return (
       <>
-        {paths
-          .filter((p) => dirname(p) === parent)
-          .map((path) => {
-            const isClosed = closed.has(path)
-            const FolderIcon = isClosed ? Folder : FolderOpen
-            return (
-              <div key={path}>
-                <div
-                  className={'folder-line ' + (drop === path ? 'over' : '')}
-                  {...dropTarget(path)}
+        {group.folders.map((folder) => {
+          const isClosed = closed.has(folder)
+          const Icon = isClosed ? FolderClosed : FolderOpen
+          return (
+            <div key={folder} className="folder-branch" data-branch>
+              <div
+                className={'folder-line' + (drop === folder ? ' over' : '')}
+                {...dropTarget(folder)}
+              >
+                <button
+                  type="button"
+                  className="side-row folder-row"
+                  data-nav
+                  aria-label={basename(folder)}
+                  aria-expanded={!isClosed}
+                  onClick={() => toggle(folder)}
+                  title={folder}
                 >
-                  <button
-                    type="button"
-                    className="side-row folder-row"
-                    style={{ paddingLeft: 8 + depth * 18 }}
-                    aria-expanded={!isClosed}
-                    onClick={() => chooseFolder(path)}
-                  >
-                    <ChevronRight className={isClosed ? '' : 'turn'} size={13} />
-                    <FolderIcon size={16} />
-                    <span>{basename(path)}</span>
-                  </button>
-                  <IconButton
-                    icon={Plus}
-                    size={15}
-                    label={'Add note to ' + path}
-                    onClick={() => create(path)}
-                  />
-                </div>
-                {!isClosed && tree(path, depth + 1)}
+                  <ChevronRight className="fold-mark" size={13} />
+                  <Icon size={16} />
+                  <span>{basename(folder)}</span>
+                  <small aria-hidden="true">{folders.get(folder)?.count}</small>
+                </button>
+                <IconButton
+                  icon={Plus}
+                  size={15}
+                  label={'Add note to ' + folder}
+                  onClick={() => create(folder)}
+                />
               </div>
-            )
-          })}
-        {notes
-          .filter((n) => dirname(n.path) === parent)
-          .sort((a, b) => a.path.localeCompare(b.path))
-          .map((n) => noteRow(n, depth))}
+              {!isClosed && (
+                <div className={depth < 5 ? 'folder-children' : 'deep-children'}>
+                  {branch(folder, depth + 1)}
+                </div>
+              )}
+            </div>
+          )
+        })}
+        <NoteRows files={group.files} selected={active ?? undefined} render={(n) => row(n)} />
       </>
     )
   }
-
+  function shared() {
+    if (desktop) safe(() => external('https://mininote.imbored.fun/app/shared'))
+    else
+      safe(() =>
+        book.flush().then(() => {
+          if (!book.state().error) location.assign('/app/shared')
+        }),
+      )
+  }
   return (
-    <aside className="sidebar" aria-label="Notebook sidebar">
+    <aside ref={side} className="sidebar" aria-label="Notebook sidebar" inert={!shown}>
       <div className="side-head">
         <button
           className="vault-switch"
-          aria-label={'Vault menu, ' + state.vault.name}
+          aria-label={'Vault menu, ' + vault.name}
           onClick={() => show(book.demo ? 'demo' : 'vaults')}
         >
-          <span>{state.vault.name}</span>
+          <span>{vault.name}</span>
           <ChevronDown size={14} />
         </button>
         <IconButton
@@ -203,85 +346,125 @@ export function Sidebar({
         <IconButton icon={X} label="Close notes" onClick={collapse} size={16} />
       </div>
       <div className="side-actions">
-        <button className="side-row" onClick={() => show('search')}>
+        <button className="library-find" onClick={() => show('search')} aria-label="Search">
           <Search size={16} />
-          <span>Search</span>
+          <span>Find a note</span>
           <kbd>{mod}K</kbd>
         </button>
-        <button className="side-row" onClick={() => create()}>
-          <SquarePen size={16} />
-          <span>New note</span>
-        </button>
-        <button className="side-row" onClick={today}>
-          <CalendarDays size={16} />
-          <span>Today</span>
-        </button>
-        {!book.demo && (
-          <button
-            className="side-row"
-            onClick={() => {
-              if (desktop) void external('https://mininote.imbored.fun/app/shared')
-              else
-                void book.flush().then(() => {
-                  if (!book.state().error) location.assign('/app/shared')
-                })
-            }}
-          >
-            <Users size={16} />
-            <span>Shared workspaces</span>
+        <div className="quick-create">
+          <button onClick={() => create()}>
+            <SquarePen size={15} />
+            New note
           </button>
-        )}
+          <button onClick={today}>
+            <CalendarDays size={15} />
+            Today
+          </button>
+        </div>
       </div>
-      <nav className="side-nav" aria-label="Notes">
-        {notes.some((n) => n.favorite) && (
-          <section>
-            <div className="side-label">
-              <button onClick={() => setFavorites(!favorites)} aria-expanded={favorites}>
-                Favorites
-                <ChevronRight size={12} className={favorites ? 'turn' : ''} />
-              </button>
-            </div>
-            {favorites &&
-              notes
-                .filter((n) => n.favorite)
-                .sort(
-                  (a, b) => Number(!!b.cover) - Number(!!a.cover) || a.path.localeCompare(b.path),
-                )
-                .map((n) => noteRow(n))}
-          </section>
-        )}
-        <section>
-          <div className={'side-label ' + (drop === '' ? 'over' : '')} {...dropTarget('')}>
-            <button onClick={() => setAll(!all)} aria-expanded={all}>
-              All notes
-              <ChevronRight size={12} className={all ? 'turn' : ''} />
+      <nav className="side-nav" aria-label="Notes" onKeyDown={moveCursor}>
+        <div className={'index-tabs' + (drop === '' ? ' over' : '')} {...dropTarget('')}>
+          {views.map((name) => (
+            <button
+              key={name}
+              type="button"
+              aria-pressed={view === name}
+              aria-label={name}
+              title={name}
+              onClick={() => setView(name)}
+            >
+              {name === 'Favorites' ? <Star size={15} /> : name}
             </button>
-            <IconButton
-              icon={FolderPlus}
-              label="New folder"
-              size={14}
-              onClick={() => show('newFolder')}
-            />
-            <IconButton icon={Plus} label="New note at root" size={15} onClick={() => create('')} />
-          </div>
-          {all && tree('')}
-          {!notes.length && (
-            <button className="empty-sidebar" onClick={() => create('')}>
+          ))}
+          {view === 'Folders' && (
+            <div>
+              <IconButton
+                icon={FolderPlus}
+                label="New folder"
+                size={15}
+                onClick={() => show('newFolder')}
+              />
+              <IconButton
+                icon={Plus}
+                label="New note at root"
+                size={16}
+                onClick={() => create('')}
+              />
+            </div>
+          )}
+        </div>
+        <div key={view} className="index-content">
+          {view === 'Favorites' &&
+            (favoritesList.length ? (
+              <NoteRows
+                files={favoritesList}
+                selected={active ?? undefined}
+                render={(n) => row(n, 'recent')}
+              />
+            ) : (
+              <p className="empty-sidebar">
+                Choose “Add favorite” in a note’s menu to keep it here.
+              </p>
+            ))}
+          {view === 'Folders' && <div className="folder-tree">{branch('')}</div>}
+          {view === 'Recent' &&
+            recents.map(([date, items]) => (
+              <section key={date}>
+                <h3>{date}</h3>
+                {items.map((n) => row(n, 'recent'))}
+              </section>
+            ))}
+          {view === 'Tags' &&
+            (tagList.length ? (
+              tagList.map(([tag, items]) => (
+                <section key={tag} data-branch>
+                  <button
+                    className="side-row tag-row"
+                    data-nav
+                    aria-expanded={seeTags.has(tag)}
+                    onClick={() => toggle(tag, true)}
+                  >
+                    <Hash size={14} />
+                    <span>{tag}</span>
+                    <small>{items.length}</small>
+                    <ChevronRight size={13} className="fold-mark" />
+                  </button>
+                  {seeTags.has(tag) && (
+                    <div className="folder-children">
+                      <NoteRows files={items} render={(n) => row(n)} />
+                    </div>
+                  )}
+                </section>
+              ))
+            ) : (
+              <p className="empty-sidebar">Write #tags in a note to collect related pages here.</p>
+            ))}
+          {!notes.length && (view === 'Folders' || view === 'Recent') && (
+            <button className="empty-sidebar" onClick={() => create()}>
               Create your first note
             </button>
           )}
-        </section>
+        </div>
       </nav>
       <div className="side-footer">
-        <button className="side-row" onClick={() => show('trash')}>
-          <Trash2 size={16} />
-          <span>Trash</span>
-        </button>
-        <button className="side-row" onClick={() => show('settings')}>
-          <Settings2 size={16} />
-          <span>Settings</span>
-        </button>
-        <button className="side-row sync-link" onClick={() => show(book.demo ? 'demo' : 'sync')}>
+        {!book.demo && (
+          <button
+            className="shared-link"
+            title="Shared workspaces"
+            aria-label="Shared workspaces"
+            onClick={shared}
+          >
+            <Users size={16} />
+            <span>Shared</span>
+          </button>
+        )}
+        <IconButton label="Trash" icon={Trash2} size={16} onClick={() => show('trash')} />
+        <IconButton label="Settings" icon={Settings2} size={16} onClick={() => show('settings')} />
+        <button
+          title={syncLabel}
+          className="sync-link"
+          onClick={() => show(book.demo ? 'demo' : 'sync')}
+        >
           <Cloud size={16} />
           <span>{syncLabel}</span>
           <ChevronRight size={13} />

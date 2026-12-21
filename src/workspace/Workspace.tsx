@@ -45,22 +45,25 @@ import {
 import { ToolDock } from './ToolDock'
 import { starterFor } from '../core/starters'
 import { parseDeck } from '../study/decks'
+import { locate, type Passage } from '../ai/passage'
 import type { Task } from '../ai/tasks'
 import { Blocks } from '../editor/Blocks'
 import { sourceRecommended } from '../editor/extensions'
 import { desktop } from '../core/disk'
-import { linkIndex, linkTargets } from '../core/links'
+import { linkIndex, references } from '../core/links'
 import { wordsIn, type Note } from '../core/model'
 import { message, Notebook } from '../core/store'
 import { title, isTex, dirname, basename, cleanTitle } from '../core/paths'
 import { exportNote, exportVault } from '../core/transfer'
 import { Action, IconButton, Mark, Popover, external, mod, usePreference } from '../ui'
+import { seek, clearMatch } from './seek'
 import { Sidebar } from './Sidebar'
 import { NewNote } from './NewNote'
 import { Panels } from './Panels'
 import { defaults, type Preferences, type Panel } from './types'
 import './workspace.css'
 import './writing.css'
+import './library.css'
 const ShareDialog = lazy(() => import('../share/ShareDialog'))
 const Study = lazy(() => import('../study/Study').then((m) => ({ default: m.Study })))
 const Assistant = lazy(() => import('../ai/Assistant').then((m) => ({ default: m.Assistant })))
@@ -121,12 +124,13 @@ function Outline({
     (n) =>
       !n.trashed &&
       n.id !== note.id &&
-      linkTargets(n.text).some((value) => resolve(value, n.path)?.id === note.id),
+      !isTex(n.path) &&
+      references(n.text).some(({ value, kind }) => resolve(value, n.path, kind)?.id === note.id),
   )
   function jump(i: number) {
     const container = wrapper.current!
     const section = container.querySelectorAll('.prose :is(h1,h2,h3,h4,h5,h6)')[i]
-    const source = container.querySelector('textarea')
+    const source = container.querySelector<HTMLTextAreaElement>('textarea.source')
     if (section) section.scrollIntoView({ block: 'start', behavior: 'smooth' })
     else if (source) {
       source.focus()
@@ -171,7 +175,12 @@ export default function Workspace({ book }: { book: Notebook }) {
   const sync = useSync(book, vault)
   const note = notes.find((n) => n.id === active && !n.trashed)
   const [graph, setGraph] = useState(false)
-  const [ai, setAI] = useState<{ selection: string; initial?: Task } | null>(null)
+  const [ai, setAI] = useState<{
+    selection: string
+    initial?: Task
+    passage?: Passage | null
+    selectedSource?: string
+  } | null>(null)
   const [sidebar, setSidebar] = usePreference(demo ? 'demoLibraryPinned' : 'libraryPinned', false)
   const [study, setStudy] = useState<string | null>(null)
   const [writing, setWriting] = useState(false)
@@ -216,7 +225,7 @@ export default function Workspace({ book }: { book: Notebook }) {
     const selection = raw
       ? raw.value.slice(raw.selectionStart, raw.selectionEnd)
       : ed && !ed.isDestroyed
-        ? ed.state.doc.textBetween(ed.state.selection.from, ed.state.selection.to, '\n')
+        ? ed.state.doc.textBetween(ed.state.selection.from, ed.state.selection.to, '\n\n')
         : ''
     setWriting(false)
     setStudy(null)
@@ -225,7 +234,21 @@ export default function Workspace({ book }: { book: Notebook }) {
     setGraph(false)
     setMenu(false)
     setOutline(false)
-    setAI({ selection, initial })
+    const position = raw
+      ? { before: raw.value.slice(0, raw.selectionStart), all: raw.value }
+      : ed && !ed.isDestroyed && selection
+        ? {
+            before: ed.state.doc.textBetween(0, ed.state.selection.from, '\n\n'),
+            all: ed.state.doc.textBetween(0, ed.state.doc.content.size, '\n\n'),
+          }
+        : undefined
+    const passage = note && selection ? locate(note.text, selection, position) : undefined
+    setAI({
+      selection,
+      passage,
+      selectedSource: selection ? note?.text : undefined,
+      initial: tex && initial === 'scan' ? undefined : initial,
+    })
   }
   function toggleAI() {
     if (ai) setAI(null)
@@ -282,12 +305,19 @@ export default function Workspace({ book }: { book: Notebook }) {
     show(null)
     setDrawer(false)
   }
-  function open(id: string) {
+  function open(id: string, terms?: string[]) {
     book.select(id)
     navigate()
+    if (terms?.length)
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          if (paper.current && book.state().active === id) seek(paper.current, terms)
+        }),
+      )
   }
-  function follow(value: string) {
-    const target = linkIndex(notes)(value, note?.path)
+  useEffect(() => clearMatch, [active, rev])
+  function follow(value: string, kind: 'wiki' | 'md' = 'wiki') {
+    const target = linkIndex(notes)(value, note?.path, kind)
     const [, heading] = value.split('#')
     if (target) {
       open(target.id)
@@ -605,6 +635,7 @@ export default function Workspace({ book }: { book: Notebook }) {
         state={state}
         collapse={toggleSidebar}
         pinned={sidebar}
+        drawer={drawer}
         pin={() => {
           setSidebar(!sidebar)
           setDrawer(false)

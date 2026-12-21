@@ -1,3 +1,4 @@
+import type { Passage } from './passage'
 import { z } from 'zod'
 import { makeNote, type Note } from '../core/model'
 import { availablePath, cleanTitle, keyForPath, title, validatePath } from '../core/paths'
@@ -149,6 +150,7 @@ export function linkPlan(
   terms: Term[],
   directory = 'Connections',
   inline = true,
+  range?: Passage | null,
 ) {
   const resolve = linkIndex(notes)
   const existing = linkTargets(source.text)
@@ -159,7 +161,10 @@ export function linkPlan(
   const seen = new Set<string>()
   const placements: { from: number; to: number; replacement: string }[] = []
   const lines: string[] = []
-  const candidates = inline ? phraseMask(source.text) : ''
+  const candidates =
+    inline && range !== null
+      ? phraseMask(source.text).replace(/^.*\|.*$/gm, (row) => '\0'.repeat(row.length))
+      : ''
   for (const term of terms) {
     const name = safeName(term.title)
     const key = keyForPath(name)
@@ -184,9 +189,7 @@ export function linkPlan(
     let occurrence: RegExpExecArray | undefined
     for (const m of candidates.matchAll(wordPattern(name, true))) {
       if (placements.some((p) => m.index < p.to && m.index + m[0].length > p.from)) continue
-      const start = source.text.lastIndexOf('\n', m.index - 1) + 1
-      const next = source.text.indexOf('\n', m.index)
-      if (source.text.slice(start, next === -1 ? undefined : next).includes('|')) continue
+      if (range && (m.index < range.from || m.index + m[0].length > range.to)) continue
       occurrence = m
       break
     }
