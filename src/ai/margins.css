@@ -27,6 +27,10 @@
   width: 31px;
   height: 31px;
 }
+::highlight(mininote-selection) {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  text-decoration: underline color-mix(in srgb, var(--accent) 76%, transparent);
+}
 .assistant .ai-scroll {
   padding: 0 var(--gutter);
   scroll-padding: 28px 0 90px;

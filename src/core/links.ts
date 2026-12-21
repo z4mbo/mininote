@@ -12,7 +12,7 @@ export function linkIndex(notes: Note[]) {
     short.set(base, short.has(base) ? null : n)
   }
   return (value: string, source = '', kind: 'wiki' | 'md' = 'wiki') => {
-    let name = value.split('|')[0].split('#')[0].trim()
+    let name = value.replace(/\\\|/g, '|').split('|')[0].split('#')[0].trim()
     try {
       name = decodeURIComponent(name)
     } catch {
@@ -45,7 +45,9 @@ type Ref = {
   start: number
   end: number
 }
-const wiki = /(?<![!\\])\[\[([^\[\]\n|\0]+?)(?:\|[^\]\n\0]+)?\]\]/g
+// A table cell escapes the alias separator as \|. Keep this escape outside
+// the target span so renames preserve both the alias and the column count.
+const wiki = /(?<![!\\])\[\[([^\[\]\n|\0]+?)(?:\\?\|[^\]\n\0]+)?\]\]/g
 const md =
   /(?<![!\\])\[[^\[\]\n\0]*\]\(<?([^):\n\0]+?\.(?:md|tex))(?:#[^)\s>]*)?>?(?:\s+"[^"]*")?\)/gi
 export function references(text: string): Ref[] {

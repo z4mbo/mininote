@@ -1,38 +1,36 @@
+import { TableTools } from './TableTools'
 import { usePeek } from './Peek'
 import { internalLink, withinWiki } from './wiki'
 import { Pictures, type Photo } from './Pictures'
 import { imageInput, insertImages, type InsertImage } from './insertImage'
 import {
   useEffect,
+  useCallback,
+  useMemo,
   useLayoutEffect,
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
-import { createPortal } from 'react-dom'
+import { InsertMenu, isGrid, type Suggestion } from './InsertMenu'
+import { blockChoices, localChoices, navigateOptions } from './choices'
 import type { AnyExtension, Content } from '@tiptap/core'
 import { EditorContent, useEditor, type Editor } from '@tiptap/react'
-import { BubbleMenu } from '@tiptap/react/menus'
+import { Formatting } from './Formatting'
+import type { Task } from '../ai/tasks'
 import {
   ArrowDown,
   ArrowUp,
-  Bold,
   Check,
-  Code,
   Copy,
   FileText,
   ImagePlus,
   GripVertical,
-  Italic,
-  Link2,
   Plus,
-  Strikethrough,
   Sigma,
-  Waypoints,
   Sparkles,
   Trash2,
   Unlink,
-  CornerDownLeft,
 } from 'lucide-react'
 import { Action, Dialog, IconButton, Popover, external } from '../ui'
 import { EquationDialog, type Equation } from './Equation'
@@ -40,7 +38,7 @@ import { commands, relocate, type Command } from './commands'
 import { sourceWriter } from './preserve'
 import { editorExtensions, unpack } from './extensions'
 import type { Note } from '../core/model'
-import { title } from '../core/paths'
+import { title, dirname, isTex } from '../core/paths'
 import { LinkSelection, linkChoice, type MarkedText } from './LinkSelection'
 import './editor.css'
 
@@ -53,20 +51,11 @@ type Props = {
   follow: (name: string, kind?: 'wiki' | 'md') => void
   error: (e: unknown) => void
   onReady?: (editor: Editor | null) => void
-  askAI?: () => void
+  askAI?: (task?: Task) => void
   storeImage?: InsertImage
   readImage?: (path: string) => Promise<Blob | undefined>
   shared?: { content: Content; extensions: AnyExtension[] }
   hint?: boolean
-}
-type Suggestion = {
-  from: number
-  to: number
-  kind: 'block' | 'note'
-  query: string
-  x: number
-  y: number
-  top: number
 }
 type Position = { index: number; top: number }
 
@@ -80,15 +69,11 @@ function suggestion(editor: Editor): Suggestion | null {
   if (link && withinWiki(editor.state)) return null
   const match = block ?? link
   if (!match) return null
-  const pos = editor.view.coordsAtPos(from)
   return {
     from: from - match[0].length,
     to: from,
     kind: block ? 'block' : 'note',
     query: match[1],
-    x: pos.left,
-    y: pos.bottom + 8,
-    top: pos.top - 8,
   }
 }
 
@@ -131,7 +116,6 @@ export function Blocks({
   const [drop, setDrop] = useState<number | null>(null)
   const [linkError, setLinkError] = useState('')
   const wrapper = useRef<HTMLDivElement>(null)
-  const suggestionRef = useRef<HTMLDivElement>(null)
   const keyHandler = useRef<(e: KeyboardEvent) => boolean>(() => false)
   const pressed = useRef<ReturnType<typeof internalLink>>(undefined)
   const drag = useRef<{ index: number; before: number; origin: number; active: boolean } | null>(
@@ -209,7 +193,7 @@ export function Blocks({
       updateMenu(editor)
       setActions(false)
     },
-    onBlur: () => setPopup(null),
+    onBlur: () => setPopup((old) => (old?.after ? old : null)),
     shouldRerenderOnTransaction: false,
   })
   useLayoutEffect(() => {
@@ -219,98 +203,120 @@ export function Blocks({
     onReady?.(editor)
     return () => onReady?.(null)
   }, [editor, onReady])
-  useEffect(() => {
-    if (!popup) return
-    const hide = (e: Event) => {
-      if (!suggestionRef.current?.contains(e.target as Node)) setPopup(null)
-    }
-    window.addEventListener('scroll', hide, true)
-    window.addEventListener('resize', hide)
-    return () => {
-      window.removeEventListener('scroll', hide, true)
-      window.removeEventListener('resize', hide)
-    }
-  }, [popup])
-  useEffect(() => {
-    const list = suggestionRef.current
-    const current = list?.querySelector<HTMLElement>('.chosen')
-    if (!list || !current) return
-    if (current.offsetTop < list.scrollTop) list.scrollTop = current.offsetTop
-    if (current.offsetTop + current.offsetHeight > list.scrollTop + list.clientHeight)
-      list.scrollTop = current.offsetTop + current.offsetHeight - list.clientHeight
-  }, [index])
-
   const peek = usePeek({ editor, source, notes, open: follow, ask: askPair })
+  const closeMenu = useCallback(() => setPopup(null), [])
+  const query = popup?.query ?? ''
+  const noteOptions = useMemo(
+    () => (popup?.kind === 'note' ? localChoices(notes, query, source) : []),
+    [notes, query, popup?.kind, source],
+  )
   if (!editor) return null
-  const query = popup?.query.toLowerCase() ?? ''
-  const matches: Command[] =
-    popup?.kind === 'note'
-      ? notes
-          .filter((n) => !n.trashed && n.path.toLowerCase().includes(query))
-          .slice(0, 20)
-          .map((n) => ({
-            icon: FileText,
-            label: title(n.path),
-            aliases: '',
-            hint: n.path,
-            action: (ed) =>
-              ed
-                .chain()
-                .focus()
-                .insertContent({ type: 'text', text: linkChoice(notes, n, source) })
-                .run(),
-          }))
-      : [
-          ...commands,
-          ...(storeImage
-            ? [
-                {
-                  icon: ImagePlus,
-                  label: 'Image',
-                  aliases: 'photo picture upload attachment paste',
-                  hint: 'Save a picture in the vault',
-                  action: () => picker.current?.click(),
-                },
-              ]
-            : []),
-          {
-            icon: Sigma,
-            label: 'Equation',
-            aliases: 'math latex tex formula',
-            hint: 'Typeset a LaTeX expression',
-            action: () => setEquation({ latex: '', display: true }),
-          },
-          ...(askAI
-            ? [
-                {
-                  icon: Sparkles,
-                  label: 'Ask AI',
-                  aliases: 'assistant generate grammar',
-                  hint: 'Write, connect or study',
-                  action: askAI,
-                },
-              ]
-            : []),
-        ].filter((c) => (c.label + ' ' + c.aliases).toLowerCase().includes(query))
-  if (popup?.kind === 'note' && query.trim() && !matches.length) {
-    const value = popup.query.trim()
-    matches.push({
-      icon: Plus,
-      label: value,
-      hint: 'Create when opened',
-      aliases: '',
-      action: (ed) =>
-        ed
-          .chain()
-          .focus()
-          .insertContent({ type: 'text', text: '[[' + value + ']]' })
-          .run(),
-    })
+  const matches: Command[] = []
+  if (popup?.kind === 'note') {
+    for (const n of noteOptions) {
+      const directory = dirname(n.path)
+      matches.push({
+        icon: FileText,
+        label: title(n.path),
+        aliases: '',
+        target: n,
+        hint: [directory.replaceAll('/', ' / '), isTex(n.path) ? 'LaTeX' : '']
+          .filter(Boolean)
+          .join(' · '),
+        action: (ed) =>
+          ed
+            .chain()
+            .focus()
+            .insertContent({ type: 'text', text: linkChoice(notes, n, source) })
+            .run(),
+      })
+    }
+    const value = query.trim()
+    if (value && !matches.length) {
+      matches.push({
+        icon: Plus,
+        label: value,
+        hint: 'Create when opened',
+        aliases: '',
+        action: (ed) =>
+          ed
+            .chain()
+            .focus()
+            .insertContent({ type: 'text', text: '[[' + value + ']]' })
+            .run(),
+      })
+    }
+  } else if (popup) {
+    const extras: Command[] = [
+      ...(storeImage
+        ? [
+            {
+              icon: ImagePlus,
+              label: 'Image',
+              aliases: 'photo picture upload attachment paste immagine foto',
+              hint: 'Save a picture in the vault',
+              action: () => picker.current?.click(),
+            },
+          ]
+        : []),
+      {
+        icon: Sigma,
+        label: 'Equation',
+        aliases: 'math latex tex formula equazione',
+        hint: 'Typeset a LaTeX expression',
+        action: () => setEquation({ latex: '', display: true }),
+      },
+      ...(askAI
+        ? [
+            {
+              icon: Sparkles,
+              label: 'Ask AI',
+              aliases: 'assistant generate grammar chiedi scrivi',
+              hint: 'Write, connect or study',
+              action: () => askAI(),
+            },
+          ]
+        : []),
+    ]
+    matches.push(...blockChoices([...commands, ...extras], query))
   }
+  const current = Math.min(index, Math.max(0, matches.length - 1))
   function apply(command: Command) {
-    if (!editor || !popup) return
+    if (!editor || !popup || editor.isDestroyed) return
     setPopup(null)
-    editor.chain().focus().deleteRange({ from: popup.from, to: popup.to }).run()
+    if (popup.after) {
+      if (
+        popup.from >= editor.state.doc.content.size ||
+        editor.state.doc.nodeAt(popup.from) !== popup.after
+      )
+        return
+      // TipTap's focus command runs on the next animation frame. A fast
+      // typist can already be in the first word by then.
+      editor.view.focus()
+      if (command.label === 'Ask AI') {
+        command.action(editor)
+        return
+      }
+      if (
+        !editor
+          .chain()
+          .insertContentAt(popup.to, { type: 'paragraph' })
+          .setTextSelection(popup.to + 1)
+          .run()
+      )
+        return
+    } else {
+      const check = suggestion(editor)
+      if (
+        !check ||
+        check.from !== popup.from ||
+        check.to !== popup.to ||
+        check.kind !== popup.kind ||
+        check.query !== popup.query
+      )
+        return
+      editor.chain().focus().deleteRange({ from: popup.from, to: popup.to }).run()
+    }
     command.action(editor)
   }
 
@@ -376,21 +382,31 @@ export function Blocks({
     if (!popup || e.isComposing) return false
     if (e.key === 'Escape') {
       setPopup(null)
+      if (popup.after) editor.view.focus()
       return true
     }
-    if (!matches.length) return false
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      setIndex((index + (e.key === 'ArrowDown' ? 1 : -1) + matches.length) % matches.length)
+    if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return false
+    const next = navigateOptions(e.key, current, matches.length, isGrid(popup))
+    if (next !== undefined) {
+      setIndex(next)
       return true
     }
-    if (e.key === 'Enter' || e.key === 'Tab') {
-      apply(matches[index] ?? matches[0])
+    if (matches.length && (e.key === 'Enter' || e.key === 'Tab')) {
+      apply(matches[current])
       return true
     }
     return false
   }
   function hover(e: ReactPointerEvent<HTMLDivElement>) {
     if (actions || drag.current || !editor || e.pointerType === 'touch') return
+    if (
+      popup ||
+      !e.currentTarget.contains(e.target as Node) ||
+      (e.target as Element).closest('.table-rail,.format-menu')
+    ) {
+      if (position) setPosition(null)
+      return
+    }
     const root = editor.view.dom
     const container = wrapper.current!.getBoundingClientRect()
     const children = Array.from(root.children)
@@ -420,18 +436,10 @@ export function Blocks({
     setDrop(top - wrapper.current!.getBoundingClientRect().top)
   }
   const range = position && blockRange(editor, position.index)
-  const above =
-    popup && popup.y + 300 > window.innerHeight && popup.top > window.innerHeight - popup.y
   function plus() {
     if (!range || !editor) return
-    const point = range.to
-    editor
-      .chain()
-      .focus()
-      .insertContentAt(point, { type: 'paragraph', content: [{ type: 'text', text: '/' }] })
-      .setTextSelection(point + 2)
-      .run()
-    updateMenu(editor)
+    setPopup({ kind: 'block', query: '', after: range.node, from: range.from, to: range.to })
+    setIndex(0)
     setPosition(null)
   }
 
@@ -482,7 +490,7 @@ export function Blocks({
         />
       )}
 
-      {position && range && (
+      {position && range && !popup && (
         <div className="block-tools" style={{ top: position.top }}>
           <IconButton
             icon={Plus}
@@ -574,101 +582,32 @@ export function Blocks({
         </div>
       )}
       {drop !== null && <div className="drop-line" style={{ top: drop }} />}
-      {popup &&
-        createPortal(
-          <div
-            ref={suggestionRef}
-            role="listbox"
-            aria-label="Insert"
-            className="popover suggestions"
-            style={{
-              left: Math.max(8, Math.min(popup.x - 8, window.innerWidth - 282)),
-              ...(above ? { bottom: window.innerHeight - popup.top } : { top: popup.y }),
-              maxHeight: Math.max(
-                120,
-                Math.min(324, (above ? popup.top : window.innerHeight - popup.y) - 12),
-              ),
-            }}
-            onMouseDown={(e) => e.preventDefault()}
-          >
-            <div className="menu-heading">
-              {popup.kind === 'block' ? 'Insert block' : 'Link to a note'}
-            </div>
-            {!matches.length && (
-              <p className="muted small">No matches. Keep typing or press Esc.</p>
-            )}
-            {matches.map(({ label, icon: Icon, hint }, i) => (
-              <button
-                key={i}
-                role="option"
-                aria-selected={i === index}
-                className={index === i ? 'chosen' : ''}
-                onMouseMove={() => setIndex(i)}
-                onClick={() => apply(matches[i])}
-              >
-                <span>
-                  <Icon size={18} />
-                </span>
-                <div>
-                  <strong>{label}</strong>
-                  <small>{hint}</small>
-                </div>
-                {index === i && <CornerDownLeft size={13} />}
-              </button>
-            ))}
-          </div>,
-          document.body,
-        )}
-      <BubbleMenu
-        editor={editor}
-        appendTo={() => document.body}
-        options={{ placement: 'top', offset: 8, shift: { padding: 8 }, flip: true }}
-        className="format-menu"
-        updateDelay={40}
-      >
-        <div onMouseDown={(e) => e.preventDefault()}>
-          <IconButton
-            icon={Bold}
-            label="Bold"
-            onClick={() => editor.chain().focus().toggleBold().run()}
-          />
-          <IconButton
-            icon={Italic}
-            label="Italic"
-            onClick={() => editor.chain().focus().toggleItalic().run()}
-          />
-          <IconButton
-            icon={Strikethrough}
-            label="Strikethrough"
-            onClick={() => editor.chain().focus().toggleStrike().run()}
-          />
-          <IconButton
-            icon={Code}
-            label="Inline code"
-            onClick={() => editor.chain().focus().toggleCode().run()}
-          />
-          <span />
-          <IconButton icon={Waypoints} label="Link selection to note" onClick={connect} />
-          {askAI && <IconButton icon={Sparkles} label="Ask AI about selection" onClick={askAI} />}
-          <IconButton
-            icon={Link2}
-            label="Edit link"
-            onClick={() => {
-              setUrl(editor.getAttributes('link').href ?? '')
-              setLinkError('')
-            }}
-          />
-        </div>
-      </BubbleMenu>
-      {inTable && (
-        <div className="table-actions">
-          <button onClick={() => editor.chain().focus().addRowAfter().run()}>+ Row</button>
-          <button onClick={() => editor.chain().focus().addColumnAfter().run()}>+ Column</button>
-          <button onClick={() => editor.chain().focus().deleteRow().run()}>− Row</button>
-          <button onClick={() => editor.chain().focus().deleteColumn().run()}>− Column</button>
-          <button onClick={() => editor.chain().focus().deleteTable().run()}>Remove table</button>
-        </div>
+      {popup && (
+        <InsertMenu
+          editor={editor}
+          popup={popup}
+          options={matches}
+          index={current}
+          move={setIndex}
+          apply={apply}
+          filter={(value) => {
+            setPopup({ ...popup, query: value })
+            setIndex(0)
+          }}
+          keys={keyHandler.current}
+          close={closeMenu}
+        />
       )}
+      <Formatting
+        editor={editor}
+        connect={connect}
+        ask={askAI}
+        editLink={() => {
+          setUrl(editor.getAttributes('link').href ?? '')
+          setLinkError('')
+        }}
+      />
+      {inTable && !popup && <TableTools editor={editor} />}
       {image && readImage && (
         <Pictures start={image} editor={editor} read={readImage} close={() => view(undefined)} />
       )}

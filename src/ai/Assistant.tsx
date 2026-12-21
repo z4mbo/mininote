@@ -60,6 +60,7 @@ type Props = WorkspaceActions & {
   selectedSource?: string
   note: Note
   selection: string
+  highlight?: Range
   initial?: Task
   trail?: string[]
   pair?: string
@@ -93,6 +94,7 @@ export function Assistant({
   book,
   note,
   selection,
+  highlight,
   passage,
   selectedSource,
   initial,
@@ -133,6 +135,25 @@ export function Assistant({
   const abort = useRef<AbortController | null>(null)
   const scroll = useRef<HTMLDivElement>(null)
   const field = useRef<HTMLTextAreaElement>(null)
+
+  useEffect(() => {
+    if (
+      !highlight?.startContainer.isConnected ||
+      scope !== 'selection' ||
+      selectedSource !== note.text ||
+      result ||
+      recall ||
+      manual ||
+      !('highlights' in CSS) ||
+      typeof Highlight === 'undefined'
+    )
+      return
+    const name = 'mininote-selection'
+    CSS.highlights.set(name, new Highlight(highlight))
+    return () => {
+      CSS.highlights.delete(name)
+    }
+  }, [highlight, scope, selectedSource, note.text, result, recall, manual])
 
   const [extras, attach] = useState<string[]>(trail ?? (pair ? [pair] : []))
   const [picking, setPicking] = useState(false)
@@ -258,11 +279,15 @@ export function Assistant({
     paste(undefined)
     reply('')
   }
+  const fromSelection = chosen === 'create' && scope === 'selection' && !!context.trim()
+  const needsInstruction =
+    !input.trim() &&
+    (chosen === 'ask' || (chosen === 'create' && !fromSelection && !(form && context.trim())))
   async function run(offline = false) {
     if (busy || staleForm) return
     warn('')
     const instruction = input.trim()
-    if ((chosen === 'ask' || chosen === 'create') && !instruction && !(form && context.trim())) {
+    if (needsInstruction) {
       field.current?.focus()
       return
     }
@@ -404,10 +429,7 @@ export function Assistant({
     working(false)
   }
   const action = actions[chosen]
-  const disabled =
-    busy ||
-    staleForm ||
-    ((chosen === 'ask' || chosen === 'create') && !input.trim() && !(form && context.trim()))
+  const disabled = busy || staleForm || needsInstruction
   return (
     <aside
       className={'assistant' + (recall ? ' recall-mode' : '')}
@@ -656,11 +678,13 @@ export function Assistant({
                   placeholder={
                     form && context.trim()
                       ? 'Optional instructions for these fields…'
-                      : prior
-                        ? 'Ask a follow-up…'
-                        : task
-                          ? action.placeholder
-                          : 'Ask a question or describe a task…'
+                      : fromSelection
+                        ? 'Make a note from this selection, or add instructions…'
+                        : prior
+                          ? 'Ask a follow-up…'
+                          : task
+                            ? action.placeholder
+                            : 'Ask a question or describe a task…'
                   }
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {

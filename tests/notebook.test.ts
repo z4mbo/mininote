@@ -155,6 +155,16 @@ describe('Markdown and links', () => {
     expect(resolve(wikiPath(c.path))).toEqual(c)
     expect(resolve('#heading', a.path)).toEqual(a)
   })
+  it('keeps escaped wiki aliases in table cells connected through a rename', () => {
+    const row = '| [[Kitchen\\|Book]] | a \\| b |'
+    const a = note('Index.md', '| Name | Info |\n| --- | --- |\n' + row)
+    const b = note('Kitchen.md')
+    expect(linkTargets(a.text)).toEqual(['Kitchen'])
+    expect(linkIndex([a, b])('Kitchen\\|Book')).toBe(b)
+    expect(renamedReferences([a, b], b, 'Shelf/Recipe.md').get(a.id)).toContain(
+      '| [[Recipe\\|Book]] | a \\| b |',
+    )
+  })
   it('updates relative and aliased links, leaving code, labels and headings intact', () => {
     const a = note(
       'Log/Entry.md',

@@ -1,4 +1,5 @@
 import { showSync } from './sync-demo.mjs'
+import { showBlocks } from './block-demo.mjs'
 import { showForm } from './template-demo.mjs'
 import { showCook } from './cook-demo.mjs'
 import { showProof } from './proof-demo.mjs'
@@ -16,6 +17,16 @@ const targets = {
   home: '/',
   guide: '/uses/second-brain',
   editor: '/app',
+  slash: '/app',
+  slashQuery: '/app',
+  slashPlus: '/app',
+  slashLink: '/app',
+  slashFormat: '/app',
+  slashFormatAI: '/app',
+  slashFormatCreate: '/app',
+  slashTable: '/app',
+  slashTableMore: '/app',
+  slashTableDelete: '/app',
   compose: '/app?new=1',
   recipe: '/app?new=1&template=recipe-book',
   ai: '/app?panel=ai',
@@ -71,6 +82,7 @@ try {
       serviceWorkers: 'block',
     }
     for (const [name, path] of Object.entries(targets)) {
+      if (phone && name === 'slashPlus') continue
       if (checks.length && !checks.includes(name)) continue
       const ctx = await browser.newContext(options)
       const p = await ctx.newPage()
@@ -99,6 +111,7 @@ try {
             await p.locator('.connected-list').waitFor()
           }
         }
+        if (name.startsWith('slash')) await showBlocks(p, name)
         if (name.startsWith('sync')) await showSync(p, name)
         if (name.startsWith('aiForm')) await showForm(p, name, phone ? 390 : 1290)
         if (name.startsWith('cook')) await showCook(p, name, phone ? 390 : 1290)

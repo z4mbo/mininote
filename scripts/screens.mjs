@@ -1,3 +1,4 @@
+import { showBlocks } from './block-demo.mjs'
 import { showForm } from './template-demo.mjs'
 import { showCook } from './cook-demo.mjs'
 import { showSync } from './sync-demo.mjs'
@@ -17,6 +18,33 @@ const base = external ?? host.resolvedUrls.local[0]
 const browser = await (process.env.WEBKIT ? webkit : chromium).launch()
 await mkdir('artifacts/screens', { recursive: true })
 const scenes = {
+  slashPlus: [1200, 820, '/app'],
+  slashPicture: [1340, 855, '/app'],
+  slash: [1320, 840, '/app'],
+  slashPhone: [390, 844, '/app'],
+  slashTop: [1240, 805, '/app'],
+  slashDark: [1200, 763, '/app'],
+  slashSmall: [320, 512, '/app'],
+  slashTable: [1240, 805, '/app'],
+  slashTableMini: [320, 610, '/app'],
+  slashTableMore: [1220, 811, '/app'],
+  slashTableMoreDark: [1270, 860, '/app'],
+  slashTableMorePhone: [390, 844, '/app'],
+  slashTableDeletePhone: [390, 844, '/app'],
+  slashTableMoreMini: [320, 590, '/app'],
+  slashTablePhone: [390, 844, '/app'],
+  slashQuery: [1250, 830, '/app'],
+  slashLink: [1320, 840, '/app'],
+  slashLinkPhone: [390, 844, '/app'],
+  slashFormat: [1240, 805, '/app'],
+  slashFormatPhone: [390, 844, '/app'],
+  slashFormatSmall: [320, 610, '/app'],
+  slashFormatAI: [1240, 850, '/app'],
+  slashFormatAIPhone: [390, 844, '/app'],
+  slashFormatAIDark: [1380, 900, '/app'],
+  slashFormatCreate: [1380, 900, '/app'],
+  slashFormatBoldPhone: [390, 844, '/app'],
+  slashActions: [1240, 805, '/app'],
   spring: [1440, 940, '/'],
   evening: [1440, 760, '/'],
   smallEvening: [390, 705, '/'],
@@ -268,6 +296,7 @@ try {
           .map((img) => img.decode().catch(() => {})),
       )
     })
+    if (name.startsWith('slash')) await showBlocks(page, name)
     if (name.startsWith('sync')) await showSync(page, name)
     if (name.startsWith('proof')) {
       page.setDefaultTimeout(4600)
@@ -511,7 +540,7 @@ try {
     }
     if (['ai', 'aiPhone', 'scan'].includes(name)) await page.locator('.ai-actions').waitFor()
     if (['coverStudio', 'museum', 'museumPhone', 'wave', 'wash'].includes(name)) {
-      await page.getByLabel('Choose a cover').first().click()
+      await page.locator('.note-cover').click()
       if (name.startsWith('museum') || name === 'wave')
         await page.getByRole('button', { name: 'Museum', exact: true }).click()
       if (['wave', 'wash'].includes(name)) {

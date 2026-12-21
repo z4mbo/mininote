@@ -1,0 +1,266 @@
+.suggestions {
+  position: fixed;
+  visibility: hidden;
+  left: 0;
+  top: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  width: 336px;
+  padding: 6px;
+  color: var(--ink);
+  font: 13px/1.35 var(--sans);
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  overscroll-behavior: contain;
+  animation: insert-in 0.18s var(--ease);
+}
+@keyframes insert-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px) scale(0.989);
+  }
+}
+.suggestions .insert-options {
+  overflow: auto;
+  overscroll-behavior: contain;
+  position: relative;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+  min-height: 0;
+}
+.suggestions button {
+  font: inherit;
+  font-weight: 480;
+  color: var(--body);
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  width: 100%;
+  min-width: 0;
+  position: relative;
+  transition:
+    background 0.1s,
+    color 0.1s;
+}
+.insert-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: var(--secondary);
+  transition:
+    color 0.12s,
+    transform 0.12s var(--ease);
+}
+.suggestions button.chosen {
+  color: var(--ink);
+  background: var(--hover);
+}
+.suggestions button.chosen .insert-mark:not(.with-art) {
+  color: var(--accent-fg);
+}
+.suggestions button.chosen .insert-mark:not(.with-art) svg {
+  transform: translateY(-0.5px);
+}
+.insert-mark .ink-symbol {
+  width: 24px;
+  height: 24px;
+}
+.suggestions .insert-proof {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 64px;
+  flex-shrink: 0;
+  padding: 3px 11px 6px;
+  border-bottom: 1px solid var(--line);
+  margin: 0 2px 6px;
+}
+.insert-proof > span:nth-child(2) {
+  min-width: 0;
+  flex: 1;
+}
+.insert-proof > svg,
+.suggestions button > svg {
+  color: var(--secondary);
+  flex: none;
+}
+.insert-sample {
+  display: grid;
+  place-items: center;
+  width: 61px;
+  height: 38px;
+  flex: none;
+  color: var(--body);
+  animation: print-sample 0.2s var(--ease);
+}
+.insert-sample svg {
+  width: 100%;
+  height: auto;
+  max-height: 38px;
+  border-radius: 4px;
+}
+.insert-sample svg text {
+  stroke: none;
+  fill: currentColor;
+}
+.insert-sample svg text.proof-tick {
+  fill: var(--accent-fg);
+}
+.insert-sample svg path.proof-tick {
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-dasharray: 63;
+  animation: mark-sample 0.43s var(--ease) both;
+}
+.insert-sample .ink-symbol {
+  width: 38px;
+  height: 38px;
+  color: var(--accent-fg);
+}
+@keyframes print-sample {
+  from {
+    opacity: 0;
+    transform: translateY(4px) rotate(2deg);
+  }
+}
+@keyframes mark-sample {
+  from {
+    stroke-dashoffset: 63;
+  }
+}
+.block-grid [role='row'] {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: stretch;
+}
+.block-grid button {
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  height: 58px;
+  font-size: 12px;
+  letter-spacing: -0.02em;
+  text-align: center;
+}
+.block-grid .insert-mark {
+  height: 23px;
+}
+.block-grid button.chosen {
+  color: var(--accent-fg);
+  background: var(--tint);
+}
+.suggestions strong,
+.suggestions small,
+.insert-caption {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.suggestions strong {
+  font-weight: 550;
+  letter-spacing: -0.015em;
+  font-size: 13px;
+}
+.suggestions small {
+  margin-top: 2px;
+  color: var(--secondary);
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+.insert-filter,
+.insert-caption {
+  margin: 0 5px 5px;
+  padding: 6px 6px 8px;
+  color: var(--secondary);
+  font-size: 12px;
+}
+.insert-filter {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+  min-height: 35px;
+}
+.insert-filter input {
+  background: none;
+  border: none;
+  padding: 0;
+  outline: none !important;
+  min-width: 0;
+  flex: 1;
+  font: 14px/1.4 var(--sans);
+  color: var(--ink);
+}
+.insert-filter:focus-within svg {
+  color: var(--accent-fg);
+}
+.insert-caption {
+  flex-shrink: 0;
+  padding-bottom: 4px;
+  font-weight: 510;
+}
+.suggestions:not(.block-grid) button {
+  padding: 7px 11px;
+  gap: 11px;
+  min-height: 45px;
+}
+.suggestions:not(.block-grid) .insert-mark {
+  width: 32px;
+  height: 32px;
+  overflow: hidden;
+  position: relative;
+  border-radius: 6px;
+}
+.insert-title {
+  min-width: 0;
+  flex: 1;
+}
+.note-list .insert-mark:not(.with-art) {
+  background: var(--sidebar);
+  color: var(--muted);
+}
+.insert-mark .artwork,
+.insert-mark img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.suggestions > p {
+  margin: 0;
+  padding: 14px 12px;
+  color: var(--secondary);
+  font-size: 13px;
+}
+@media (max-width: 365px) {
+  .block-grid button {
+    font-size: 11px;
+  }
+  .suggestions .insert-proof {
+    gap: 9px;
+    padding-inline: 5px;
+  }
+}
+@media (max-height: 520px) {
+  .block-grid button {
+    height: 51px;
+    gap: 3px;
+  }
+}
+.suggestions[data-compact='true'] .insert-proof,
+.suggestions[data-compact='true'] .insert-caption {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .suggestions,
+  .insert-sample,
+  .insert-sample svg path.proof-tick {
+    animation: none;
+  }
+}

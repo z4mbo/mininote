@@ -401,28 +401,6 @@
 .prose .selectedCell {
   background: var(--tint);
 }
-.table-actions {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  flex-wrap: wrap;
-  position: sticky;
-  bottom: 8px;
-  background: var(--canvas);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 4px;
-  width: fit-content;
-  box-shadow: var(--shadow);
-}
-.table-actions button {
-  font: 12px var(--sans);
-  padding: 6px;
-  color: var(--secondary);
-}
-.table-actions button:hover {
-  background: var(--hover);
-}
 .prose .is-empty:before {
   content: attr(data-placeholder);
   float: left;
@@ -454,8 +432,8 @@
   cursor: default;
 }
 .block-tools .icon-button {
-  width: 22px;
-  height: 26px;
+  width: 26px;
+  height: 28px;
   color: var(--faint);
 }
 .block-tools .grip {
@@ -478,79 +456,6 @@
   left: -4px;
   right: -4px;
   border-radius: 4px;
-}
-.suggestions {
-  position: fixed;
-  z-index: 100;
-  width: min(274px, calc(100vw - 16px));
-  overscroll-behavior: contain;
-  overflow: auto;
-  box-shadow: var(--shadow);
-}
-.suggestions button {
-  font: 13px/1.45 var(--sans);
-  display: flex;
-  gap: 11px;
-  align-items: center;
-  border-radius: 8px;
-  width: 100%;
-  padding: 7px 8px;
-  text-align: left;
-}
-.suggestions button.chosen {
-  background: var(--hover);
-}
-.suggestions button > span {
-  border: 1px solid var(--border);
-  background: var(--canvas);
-  border-radius: 7px;
-  width: 34px;
-  height: 34px;
-  display: grid;
-  place-items: center;
-  flex: none;
-}
-.suggestions button > div {
-  flex: 1;
-  min-width: 0;
-}
-.suggestions strong,
-.suggestions small {
-  display: block;
-  text-overflow: ellipsis;
-  overflow: hidden;
-  white-space: nowrap;
-}
-.suggestions strong {
-  font-weight: 540;
-}
-.suggestions small {
-  color: var(--muted);
-  font-size: 11px;
-}
-.suggestions p {
-  padding: 10px;
-}
-.format-menu {
-  z-index: 50;
-}
-.format-menu > div {
-  display: flex;
-  gap: 1px;
-  padding: 4px;
-  border: 1px solid var(--line);
-  background: var(--canvas);
-  border-radius: 11px;
-  box-shadow: var(--shadow);
-}
-.format-menu > div > span {
-  height: 17px;
-  border-right: 1px solid var(--line);
-  align-self: center;
-  margin: 0 3px;
-}
-.format-menu .icon-button {
-  color: var(--body);
 }
 .source {
   width: 100%;

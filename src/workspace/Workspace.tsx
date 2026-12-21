@@ -15,6 +15,7 @@ import {
   type ChangeEvent,
 } from 'react'
 import type { Editor } from '@tiptap/core'
+import { Selection as EditorSelection } from '@tiptap/pm/state'
 import {
   ArrowLeft,
   ArrowRight,
@@ -156,6 +157,7 @@ export default function Workspace({ book }: { book: Notebook }) {
   const [graph, setGraph] = useState(false)
   const [ai, setAI] = useState<{
     selection: string
+    highlight?: Range
     initial?: Task
     trail?: string[]
     pair?: string
@@ -264,8 +266,18 @@ export default function Workspace({ book }: { book: Notebook }) {
           }
         : undefined
     const passage = note && selection ? locate(note.text, selection, position) : undefined
+    let highlight: Range | undefined
+    if (!raw && selection && ed && !ed.isDestroyed) {
+      const start = ed.view.domAtPos(ed.state.selection.from)
+      const end = ed.view.domAtPos(ed.state.selection.to)
+      highlight = document.createRange()
+      highlight.setStart(start.node, start.offset)
+      highlight.setEnd(end.node, end.offset)
+      ed.view.dispatch(ed.state.tr.setMeta('selectionTools', 'hide'))
+    }
     setAI({
       selection,
+      highlight,
       passage,
       selectedSource: selection ? note?.text : undefined,
       initial: tex && initial === 'scan' ? undefined : initial,
@@ -396,9 +408,21 @@ export default function Workspace({ book }: { book: Notebook }) {
     navigate()
     if (!untitled)
       requestAnimationFrame(() => {
+        // A click or first keystroke can arrive before this frame. Never
+        // move an existing caret to the last cell of a new table.
+        if (
+          book.state().active !== id ||
+          paper.current?.contains(document.activeElement) ||
+          document.querySelector('dialog[open]')
+        )
+          return
         const body = paper.current?.querySelector<HTMLTextAreaElement>('textarea.source')
         if (body) body.focus()
-        else editor.current?.commands.focus('end')
+        else if (editor.current && !editor.current.isDestroyed && !editor.current.view.hasFocus()) {
+          const { state, view } = editor.current
+          view.dispatch(state.tr.setSelection(EditorSelection.atEnd(state.doc)).scrollIntoView())
+          view.focus()
+        }
       })
   }
   function composeDay(date: Date) {
@@ -1137,7 +1161,7 @@ export default function Workspace({ book }: { book: Notebook }) {
               <button
                 className={'note-cover wash-cover ' + note.cover}
                 onClick={() => show('cover')}
-                aria-label="Choose a cover"
+                aria-label="Change cover"
               >
                 <Artwork
                   id={note.cover}
@@ -1248,7 +1272,7 @@ export default function Workspace({ book }: { book: Notebook }) {
                     onReady={ready}
                     readImage={(path) => book.picture(path, note.path)}
                     storeImage={demo ? undefined : (file) => book.embedImage(note, file)}
-                    askAI={() => askAI()}
+                    askAI={askAI}
                     error={(e) => notify(message(e))}
                     follow={follow}
                   />

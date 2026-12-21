@@ -1,0 +1,106 @@
+import { test, expect, type Page } from '@playwright/test'
+import { start, body, button, source, saved, newNote } from './helpers'
+
+const menu = (page: Page) => page.locator('.suggestions')
+async function draft(page: Page) {
+  await start(page)
+  await newNote(page, 'Paper')
+  await body(page).focus()
+}
+test('a keyboard grid previews blocks, filters aliases and saves ordinary Markdown', async ({
+  page,
+}) => {
+  await draft(page)
+  await page.keyboard.type('/')
+  const grid = page.getByRole('grid', { name: 'Insert block' })
+  await expect(grid.getByRole('gridcell')).toHaveCount(16)
+  await expect(body(page)).toBeFocused()
+  const current = grid.getByRole('gridcell', { selected: true })
+  await expect(current).toHaveText('Text')
+  await page.keyboard.press('ArrowDown')
+  await expect(current).toContainText('Checklist')
+  await expect(body(page)).toHaveAttribute(
+    'aria-activedescendant',
+    (await current.getAttribute('id')) as string,
+  )
+  await page.keyboard.press('ArrowRight')
+  await expect(current).toContainText('Bullets')
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('Pack the film')
+  await expect(body(page).getByRole('checkbox')).toHaveCount(1)
+  await expect(menu(page)).toHaveCount(0)
+  await expect(body(page)).not.toHaveAttribute('aria-activedescendant', /.+/)
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('/h2')
+  await expect(page.getByRole('option', { selected: true })).toContainText('Heading 2')
+  await page.keyboard.press('Tab')
+  await page.keyboard.type('Tomorrow')
+  await saved(page)
+  await page.reload()
+  await expect(body(page).locator('h2')).toHaveText('Tomorrow')
+  await page.keyboard.press('Control+Shift+e')
+  await expect(source(page)).toHaveValue(/- \[ \] Pack the film[\s\S]+## Tomorrow/)
+})
+test('using the plus is only a preview until a block is selected', async ({ page }) => {
+  await start(page)
+  const p = body(page).locator(':scope > p').first()
+  const before = await body(page).innerText()
+  await p.hover()
+  await button(page, 'Add a block below').click()
+  const filter = page.getByRole('textbox', { name: 'Find a block' })
+  await expect(filter).toBeFocused()
+  expect(await body(page).innerText()).toBe(before)
+  await filter.fill('quote')
+  await expect(page.getByRole('option', { name: /Quote/ })).toBeVisible()
+  await filter.press('Escape')
+  await expect(menu(page)).toHaveCount(0)
+  await expect(body(page)).toBeFocused()
+  expect(await body(page).innerText()).toBe(before)
+  await p.hover()
+  await button(page, 'Add a block below').click()
+  await filter.fill('citazione')
+  await filter.press('Enter')
+  await page.keyboard.type('Keep this thought')
+  await expect(body(page).locator(':scope > blockquote').first()).toHaveText('Keep this thought')
+  await page.keyboard.press('Control+Shift+e')
+  await expect(source(page)).toHaveValue(/bridges\.\s+> Keep this thought\s+##/)
+})
+test('the menu follows a moving caret and stays within a narrow window', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 520 })
+  await draft(page)
+  for (let i = 0; i < 9; i++) {
+    await page.keyboard.type('Line ' + i)
+    await page.keyboard.press('Enter')
+  }
+  await page.keyboard.type('/')
+  await expect(menu(page)).toBeVisible()
+  await page.setViewportSize({ width: 320, height: 360 })
+  await page.waitForTimeout(120)
+  await expect(menu(page)).toBeInViewport({ ratio: 0.98 })
+  await page.keyboard.press('ArrowLeft')
+  await expect(menu(page).getByRole('gridcell', { selected: true })).toBeInViewport()
+  await page.keyboard.type('equ')
+  await expect(page.getByRole('option', { selected: true })).toContainText('Equation')
+  await page.keyboard.press('Escape')
+  await expect(menu(page)).toHaveCount(0)
+  await expect(body(page)).toContainText('/equ')
+})
+test('linking sorts nearby notes, shows the folder only once and keeps cursor editing', async ({
+  page,
+}) => {
+  await draft(page)
+  await page.keyboard.type('Read [[')
+  await expect(menu(page).getByRole('option').filter({ hasText: 'Paper' })).toHaveCount(0)
+  await page.keyboard.type('travel p')
+  await expect(page.getByRole('option').first()).toContainText('Travel photography')
+  await expect(page.getByRole('option').first()).toContainText('Travel')
+  await expect(page.getByRole('option').first()).not.toContainText('.md')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type(' later')
+  await page.keyboard.press('Control+Shift+e')
+  await expect(source(page)).toHaveValue(
+    /Read \[\[Travel\/Travel photography\|Travel photography\]\] later/,
+  )
+})

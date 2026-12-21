@@ -83,6 +83,9 @@ export function sourceRecommended(text: string) {
   // Preserve constructs with no faithful rich-text equivalent instead of silently flattening them.
   if (text.length > 350000) return true
   const prose = text
+    // The table serializer uses a plain <br> to keep the cell on a single
+    // Markdown line. The parser supports this exact round trip.
+    .replace(/^ {0,3}\|[^\n]*\|[ \t]*\r?$/gm, (row) => row.replaceAll('<br>', ' '))
     .replace(/!\[\[[^\n\]|]+\.(?:png|jpe?g|gif|webp|avif)(?:\|[^\]\n]+)?\]\]/gi, '')
     .replace(/^(?:\x60{3}|~{3})[^\n]*\n[\s\S]*?^(?:\x60{3}|~{3})[ \t]*\r?$/gm, '')
     .replace(/\x60[^\x60\n]*\x60/g, '')
