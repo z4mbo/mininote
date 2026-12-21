@@ -39,7 +39,7 @@ const questions = [
   ],
   [
     'Can I share just one note?',
-    'Yes. In the web app, use Share to publish a read-only snapshot. Anyone with the link can read it until you revoke it. Updates are manual. For live editing, invite people into a separate shared workspace using a passkey. Your personal vault stays separate.',
+    'Yes. In the web app, choose Share to review a copy. Give it a different title, take out personal details, then publish. Anyone with the link can read it until you revoke it. You decide which edits go public. For live editing, invite people to a separate shared workspace.',
   ],
   [
     'Do I need AI to use Mininote?',

@@ -274,7 +274,11 @@ function Workspace({
         </span>
         <div className="peer-list">
           {target && (
-            <button className="following" onClick={stop} aria-label="Stop following">
+            <button
+              className="following"
+              onClick={stop}
+              aria-label={'Following ' + target.name + ' · Stop following'}
+            >
               <span>Following {target.name}</span>
               <X size={12} />
             </button>
@@ -367,6 +371,7 @@ function Workspace({
         >
           {page.cover && <PageArt id={page.cover} />}
           <article className={'paper ' + (page.cover ? 'has-cover' : '')}>
+            <h1 className="sr-only">{page.title}</h1>
             <SharedTitle page={page} editor={editor} report={setError} />
             <ShareBoundary>
               <LiveEditor

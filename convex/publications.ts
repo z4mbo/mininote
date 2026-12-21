@@ -43,9 +43,16 @@ export const read = query({
 })
 
 export const publish = mutation({
-  args: { source: v.string(), title: v.string(), ...content },
+  args: {
+    source: v.string(),
+    title: v.string(),
+    ...content,
+    // Older clients omit this field. New clients name the exact public
+    // version they reviewed, or null when creating the first copy.
+    previous: v.optional(v.union(v.null(), v.object({ slug: v.string(), updated: v.number() }))),
+  },
   returns: v.string(),
-  handler: async (ctx, { source, title: raw, markdown, format, cover, coverY }) => {
+  handler: async (ctx, { source, title: raw, markdown, format, cover, coverY, previous }) => {
     const owner = await identity(ctx)
     await limit(ctx, owner)
     const title = label(raw, 240)
@@ -66,7 +73,12 @@ export const publish = mutation({
       .query('publications')
       .withIndex('by_owner_source', (q) => q.eq('owner', owner).eq('source', source))
       .unique()
-    const updated = Date.now()
+    if (
+      previous !== undefined &&
+      (previous?.slug !== existing?.slug || previous?.updated !== existing?.updated)
+    )
+      fail('The published page changed while you were reviewing. Open a fresh copy and try again.')
+    const updated = Math.max(Date.now(), (existing?.updated ?? 0) + 1)
     if (existing) {
       await ctx.db.replace('publishedBodies', existing.body, snapshot)
       await ctx.db.patch('publications', existing._id, { title, updated })

@@ -249,7 +249,7 @@ export const guides: Record<Starter['slug'], Guide> = {
     ],
     extra: [
       'Can I share a plan without sharing my daily notes?',
-      'You can publish a snapshot of a single note from the web app. Everything written in that snapshot is visible to anyone with its link. For a mixed personal and work page, first make a separate note containing just the plan.',
+      'You can publish a snapshot of a single note from the web app. Everything written in that snapshot is visible to anyone with its link. Choose Edit copy to remove personal details without changing your day’s private notes. Later, select only the updates you want people to see.',
     ],
   },
 }

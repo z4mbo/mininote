@@ -107,7 +107,7 @@ function Body({ text }: { text: string }) {
     contentType: 'markdown',
     extensions: editorExtensions().filter((e) => e.name !== 'placeholder'),
     editorProps: {
-      attributes: { class: 'prose' },
+      attributes: { class: 'prose', role: 'document', 'aria-label': 'Published note' },
       handleClick: (_, __, event) => {
         const anchor = (event.target as HTMLElement).closest('a')
         if (!anchor) return false

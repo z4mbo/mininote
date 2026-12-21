@@ -66,6 +66,8 @@ export default defineConfig({
       '@convex-dev/prosemirror-sync/tiptap',
       'prosemirror-collab',
       'pdfjs-dist',
+      'marked',
+      'diff',
     ],
   },
   server: {

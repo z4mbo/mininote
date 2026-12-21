@@ -38,9 +38,17 @@ The desktop app starts in **Documents → Mininote**. To use another folder, ope
 | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Back up or restore                          | Notes → vault name → Import & backup. Restore creates a separate local vault.                                                                                                                                                                 |
 | Use an existing folder on multiple machines | Connect the first copy to [your server](server/README.md) or an invited Cloud vault. On other devices use the same address and key. Pick **Keep files in a folder** to download into an empty folder, or keep the separate vault in Mininote. |
-| Publish one note                            | In the web editor choose Share → Publish. A read-only snapshot stays the same until you update or revoke it. Anyone with its link can read it.                                                                                                |
+| Publish one note                            | In the web editor choose Share → Review public copy. Edit the title, text or cover before you publish. Anyone with the link can read it. Select individual updates or revoke the link.                                                        |
 | Edit with other people                      | Open [Shared workspaces](https://mininote.imbored.fun/app/shared). Sign in with a passkey, add a page and invite collaborators. A copied page is independent of the original in your private vault.                                           |
 | Use hosted sync                             | Mininote Cloud is an invitation-only preview. Early access collects requests. Payments are off.                                                                                                                                               |
+
+### Sharing a single page
+
+A shared copy is independent of the private file. Review the text and use **Edit copy** to see its Markdown or LaTeX. Mininote filters common metadata, comments, attachments and local link targets when preparing the copy. Link labels, web addresses, tags and details in the writing can still identify people or places. Remove anything sensitive before sharing.
+
+Choose **Review update** to compare your note with the published page. Changes start unchecked, so you can share a new paragraph while keeping the public title and earlier edits. The same link shows the new version. **Unpublish** turns the link off. Readers may already have saved copies.
+
+### Sync and privacy
 
 Automatic sync runs while the vault is open and resumes on startup, focus and reconnection. Compare any conflict copies before removing one. A server operator can read synced content. **Sync is not end-to-end encrypted.** Local files, browser data and ZIP backups also need protection. Read the [privacy and security notes](SECURITY.md) before sharing.
 
@@ -64,9 +72,9 @@ Use Command in place of Ctrl on macOS.
 | Show notes · Focus mode                        | `Ctrl \` · `Ctrl Shift F`                   |
 | Switch Markdown source · Insert equation       | `Ctrl Shift E` · `Ctrl /`                   |
 | Link selected words · Preview a link · Open it | `Ctrl Shift K` · `Alt Enter` · `Ctrl Enter` |
-| Graph · Find connections                       | `Ctrl G` · `Ctrl Shift G`                     |
-| Outline and backlinks                         | `Ctrl Alt O`                                  |
-| Study · Calendar                               | `Ctrl Shift L` · `Ctrl Alt D`                 |
+| Graph · Find connections                       | `Ctrl G` · `Ctrl Shift G`                   |
+| Outline and backlinks                          | `Ctrl Alt O`                                |
+| Study · Calendar                               | `Ctrl Shift L` · `Ctrl Alt D`               |
 | Ask AI · Ask your vault                        | `Ctrl J` · `Ctrl Shift J`                   |
 | Share on the web · Settings                    | `Ctrl Alt S` · `Ctrl ,`                     |
 

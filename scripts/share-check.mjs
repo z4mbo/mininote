@@ -1,5 +1,6 @@
 // Optional integration test. Uses synthetic accounts and a configured passkey origin.
 import { chromium, expect } from '@playwright/test'
+import { AxeBuilder } from '@axe-core/playwright'
 import { mkdir } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 const origin = process.env.MININOTE_PREVIEW ?? 'http://localhost:1420'
@@ -61,6 +62,28 @@ async function shot(p, n) {
   await p.evaluate(() => document.fonts.ready)
   await p.waitForTimeout(330)
   await p.screenshot({ path: folder + '/' + n + '.png' })
+  if (process.argv.includes('--access') && !n.startsWith('shareFail')) {
+    const narrow = await p.evaluate(
+      () =>
+        document.documentElement.scrollWidth > innerWidth ||
+        [...document.querySelectorAll('.copy-view,.share-dialog,.copy-commit,.copy-scroll')].some(
+          (el) => el.scrollWidth > el.clientWidth + 1,
+        ),
+    )
+    if (narrow) errors.push(n + ' overflow')
+    const report = await new AxeBuilder({ page: p })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
+      .analyze()
+    for (const finding of report.violations) {
+      const where = finding.nodes[0].target
+        .join(',')
+        .replace(/[0-9a-f]{24,}/g, '…')
+        .slice(-90)
+      const msg = n + ' ' + finding.id + ' ' + where
+      console.log(msg)
+      errors.push(msg)
+    }
+  }
 }
 const btn = (p, name) => p.getByRole('button', { name, exact: true })
 async function sign(p, name) {
@@ -74,13 +97,22 @@ const [a, b, c] = await Promise.all([
   devicePage('anonymous', false),
 ])
 let room, publication
+const sentPrivate = []
+a.on('websocket', (socket) =>
+  socket.on('framesent', ({ payload }) => {
+    if (/PRIVATE_MARKER|HIDDEN_FOLDER|hidden-file-name/.test(String(payload)))
+      sentPrivate.push('private material left the editor')
+  }),
+)
 try {
   await a.goto(origin + '/app')
   await a.locator('.paper .prose').waitFor()
   await a.keyboard.press('Control+Shift+e')
   const md = a.locator('.paper textarea.source')
   await md.fill(
-    (await md.inputValue()) + '\n\nSee [`read()`](https://example.com) and *`write()`*.',
+    (await md.inputValue()) +
+      '\n\nSee [`read()`](https://example.com) and *`write()`*.' +
+      '\n\nA detour %%PRIVATE_MARKER%% to [[HIDDEN_FOLDER/Trail|the hillside]].\n\n![Hike](HIDDEN_FOLDER/hidden-file-name.png)',
   )
   await a.keyboard.press('Control+Shift+e')
   await expect(a.locator('.paper .prose a code')).toContainText('read()')
@@ -92,8 +124,27 @@ try {
   await a.locator('.share-login').waitFor()
   await shot(a, 'share')
   await sign(a, ownerName)
-  await btn(a, 'Publish note').waitFor()
+  await btn(a, 'Review public copy').waitFor()
   await shot(a, 'shareAfter')
+  await btn(a, 'Review public copy').click()
+  await expect(a.locator('.copy-view .draft-page')).toContainText('the hillside')
+  await shot(a, 'copyReview')
+  await a.setViewportSize({ width: 390, height: 844 })
+  await shot(a, 'copyPhone')
+  await btn(a, 'Edit copy').click()
+  const payload = a.getByLabel('Copy source')
+  await expect(payload).not.toHaveValue(/PRIVATE_MARKER|HIDDEN_FOLDER|hidden-file-name/)
+  const publicName = a.getByLabel('Title', { exact: true })
+  await publicName.fill('A morning in Kyoto')
+  await payload.fill(
+    (await payload.inputValue())
+      .replace('the hillside', 'the footpath')
+      .replace('#travel #japan', ''),
+  )
+  await shot(a, 'copyEditPhone')
+  await a.setViewportSize(device)
+  await shot(a, 'copyEdit')
+  await btn(a, 'Review copy').click()
   await btn(a, 'Publish note').click()
   const link = a.getByRole('link', { name: 'Read page' })
   await link.waitFor()
@@ -101,6 +152,11 @@ try {
   assert.match(publication, /\/s\/[a-f0-9]{64}$/)
   await c.goto(publication)
   await expect(c.locator('.public-page .prose')).toContainText('Philosopher', { timeout: 9500 })
+  await expect(c.locator('h1')).toHaveText('A morning in Kyoto')
+  await expect(c.locator('.public-page .prose')).toContainText('the footpath')
+  await expect(c.locator('.public-page')).not.toContainText(
+    /PRIVATE_MARKER|HIDDEN_FOLDER|hidden-file-name/,
+  )
   assert.equal(await c.locator('[contenteditable=true]').count(), 0)
   assert.equal(await c.locator('.sidebar').count(), 0)
   await shot(a, 'published')
@@ -111,12 +167,41 @@ try {
   await btn(a, 'Close').click()
   await a.locator('.prose').first().click()
   await a.keyboard.press('Control+End')
-  await a.keyboard.insertText(' New private addition')
+  await a.keyboard.press('Enter')
+  await a.keyboard.insertText('The ferry leaves at noon.')
   await openShare()
-  await btn(a, 'Update copy').waitFor()
-  await expect(c.locator('.prose')).not.toContainText('New private addition')
+  await btn(a, 'Review update').click()
+  const ferry = (p) =>
+    p.locator('.update-row').filter({ hasText: 'The ferry leaves at noon.' }).getByRole('checkbox')
+  await expect(ferry(a)).not.toBeChecked()
+  await expect(a.locator('.update-row :checked')).toHaveCount(0)
+  await ferry(a).check()
+  await shot(a, 'copyChanges')
+  await a.setViewportSize({ width: 390, height: 844 })
+  await a.emulateMedia({ colorScheme: 'dark' })
+  await shot(a, 'copyChangesDark')
+  await a.emulateMedia({ colorScheme: 'light' })
+  await a.setViewportSize(device)
+  await btn(a, 'Review copy').click()
+  await expect(a.locator('.copy-view .draft-page')).toContainText('the footpath')
+  await expect(a.locator('.copy-view .draft-page')).not.toContainText('#travel')
+  await expect(c.locator('.prose')).not.toContainText('The ferry leaves at noon.')
+  const parallel = await a.context().newPage()
+  parallel.setDefaultTimeout(7500)
+  await parallel.goto(origin + '/app?panel=share')
+  await btn(parallel, 'Review update').click()
+  await ferry(parallel).check()
+  await btn(parallel, 'Review copy').click()
+  await expect(btn(parallel, 'Update copy')).toBeEnabled()
   await btn(a, 'Update copy').click()
-  await expect(c.locator('.prose')).toContainText('New private addition')
+  await expect(c.locator('.prose')).toContainText('The ferry leaves at noon.')
+  await expect(c.locator('h1')).toHaveText('A morning in Kyoto')
+  await expect(c.locator('.prose')).not.toContainText(/the hillside|#travel/)
+  await expect(btn(parallel, 'Update copy')).toBeDisabled()
+  await parallel.close()
+  console.log(
+    'Selective publishing kept the public title and previous edits and blocked a stale second window',
+  )
   await btn(a, 'Unpublish').click()
   await btn(a, 'Turn off link').click()
   await expect(c.locator('h1')).toContainText('available')
@@ -130,10 +215,21 @@ try {
   await openShare()
   await btn(a, 'Collaborate').click()
   await a.getByLabel('New workspace', { exact: true }).fill('Japan field notes')
+  await btn(a, 'Review workspace copy').click()
+  await expect(a.locator('.copy-view')).not.toContainText(
+    /PRIVATE_MARKER|HIDDEN_FOLDER|hidden-file-name/,
+  )
+  await shot(a, 'copyTeam')
   await btn(a, 'Create and copy note').click()
   await a.locator('.shared-room .prose').waitFor({ timeout: 14500 })
   room = a.url()
   await expect(a.locator('.shared-room .prose')).toContainText('Philosopher')
+  await expect(a.locator('.shared-room .prose')).toContainText('the hillside')
+  await expect(a.locator('.shared-room .prose')).not.toContainText(
+    /PRIVATE_MARKER|HIDDEN_FOLDER|hidden-file-name/,
+  )
+  assert.deepEqual(sentPrivate, [])
+  console.log('Reviewed public and live copies contain no original hidden paths or comments')
   await btn(a, 'Invite').click()
   await btn(a, 'Create invite link').click()
   await btn(a, 'Copy invitation').click()
@@ -178,7 +274,7 @@ try {
   await expect(body(b)).toContainText('April in Japan.')
   console.log('Concurrent insertion, selection and refresh verified')
   await b.getByRole('button', { name: new RegExp('^Follow ' + ownerName) }).click()
-  await btn(b, 'Stop following').waitFor()
+  await btn(b, 'Following ' + ownerName + ' · Stop following').waitFor()
   await shot(b, 'following')
   await btn(a, 'Workspace options').click()
   await btn(a, 'New page').click()
@@ -189,7 +285,7 @@ try {
   await a.keyboard.type('Fountain pens')
   await expect(body(a)).toContainText('Fountain pens')
   await expect(body(b)).toContainText('Fountain pens', { timeout: 8000 })
-  await btn(b, 'Stop following').click()
+  await btn(b, 'Following ' + ownerName + ' · Stop following').click()
   await btn(b, 'Japan field notes').click()
   await btn(b, 'Kyoto in spring').click()
   await expect(body(b)).toContainText('April in Japan.')
@@ -218,6 +314,11 @@ try {
   if (await a.locator('.share-login').isVisible()) await sign(a, ownerName)
   await a.locator('.shared-index').waitFor()
   assert.equal(await a.locator('.hub-group .share-option').count(), 0)
+  if (errors.length)
+    console.log(
+      'Verification issues',
+      errors.map((e) => e.replace(/[0-9a-f]{24,}/g, '…').slice(0, 125)),
+    )
   assert.equal(errors.length, 0)
   console.log('Clean workspace removal and returning passkey verified')
 } catch (error) {

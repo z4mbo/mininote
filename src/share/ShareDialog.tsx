@@ -4,7 +4,7 @@ import type { Editor } from '@tiptap/core'
 import {
   ArrowUpRight,
   ChevronRight,
-  FileText,
+  ArrowRight,
   Globe2,
   LockKeyhole,
   Plus,
@@ -14,7 +14,10 @@ import { api } from '../../convex/_generated/api'
 import type { Note } from '../core/model'
 import { title, isTex } from '../core/paths'
 import { collection } from '../core/covers'
-import { unpack } from '../editor/extensions'
+import { ReviewCopy, type Destination } from './ReviewCopy'
+import type { Edition } from './changes'
+import { Artwork } from '../workspace/Covers'
+import { Bookplate } from '../workspace/Bookplate'
 import { Dialog } from '../ui'
 import {
   Account,
@@ -55,9 +58,15 @@ function Share({ note, editor, flush }: Props) {
   const current = list?.find((row) => row.source === note.id)
   const headline = title(note.path)
   const format = isTex(note.path) ? 'tex' : 'md'
-  const markdown = format === 'tex' ? note.text : unpack(note.text).content
+  const [destination, setDestination] = useState<Destination>()
+  const original = useQuery(
+    api.publications.read,
+    me && destination?.type === 'publish' && destination.previous
+      ? { slug: destination.previous.slug }
+      : 'skip',
+  )
   const cover = collection.find((c) => c.id === note.cover)?.id
-  const canCopy = !!editor && !editor.isDestroyed && format === 'md'
+  const canCopy = !!editor && !editor.isDestroyed && !!editor.markdown && format === 'md'
   const url = current ? location.origin + '/s/' + current.slug : ''
   async function run(action: () => Promise<unknown>) {
     if (busy) return
@@ -76,6 +85,59 @@ function Share({ note, editor, flush }: Props) {
     await flush()
     location.assign('/app/shared' + (id ? '/' + id : '') + (page ? '/' + page : ''))
   }
+  function review(target?: Destination) {
+    setError('')
+    setDestination(target)
+  }
+  function send(copy: Edition) {
+    if (!destination) return
+    void run(async () => {
+      if (destination.type === 'publish') {
+        await publish({ source: note.id, format, ...copy, previous: destination.previous })
+        setUpdated(true)
+        setDestination(undefined)
+        return
+      }
+      if (!canCopy || !editor?.markdown)
+        throw Error('Open the note in the block editor and try again.')
+      // Parse only the reviewed text. Editor JSON can still contain private
+      // link targets and attachment filenames that the user never approved.
+      const initial = JSON.stringify(editor.markdown.parse(copy.markdown))
+      if (destination.id) {
+        const page = await add({
+          space: destination.id,
+          title: copy.title,
+          initial,
+          cover: copy.cover,
+        })
+        await visit(destination.id, page)
+      } else {
+        const id = await create({
+          name: destination.name,
+          firstTitle: copy.title,
+          initial,
+          cover: copy.cover,
+        })
+        await visit(id)
+      }
+    })
+  }
+  if (me && destination?.type === 'publish' && destination.previous && original === undefined)
+    return <Loader label="Opening the public copy…" />
+  if (me && destination)
+    return (
+      <ReviewCopy
+        note={note}
+        cover={cover}
+        current={current}
+        previous={original}
+        destination={destination}
+        busy={busy}
+        error={error}
+        back={() => review()}
+        submit={send}
+      />
+    )
   return (
     <>
       <div className="share-tabs" aria-label="Sharing options">
@@ -101,10 +163,17 @@ function Share({ note, editor, flush }: Props) {
         ) : (
           <>
             <div className="share-line share-title">
-              {tab === 'collaborate' ? <Users /> : current ? <Globe2 /> : <LockKeyhole />}
+              <span className="share-book" aria-hidden="true">
+                {cover ? (
+                  <Artwork id={cover} y={note.coverY} thumb />
+                ) : (
+                  <Bookplate name={headline} />
+                )}
+              </span>
               <div>
-                <h3>{headline}</h3>
+                <h3>{tab === 'publish' && current ? current.title : headline}</h3>
                 <span role="status">
+                  {tab === 'collaborate' ? <Users /> : current ? <Globe2 /> : <LockKeyhole />}
                   {tab === 'collaborate'
                     ? 'Personal note'
                     : current
@@ -129,7 +198,7 @@ function Share({ note, editor, flush }: Props) {
             ) : (
               <p>
                 {current
-                  ? 'Anyone with this link can read the published copy. Publish again to include your latest edits.'
+                  ? 'Anyone with this link can read the public copy. Choose which changes to publish next.'
                   : 'Publish a read-only copy anyone with the link can open. Future edits stay private until you publish again.'}
               </p>
             )}
@@ -155,17 +224,11 @@ function Share({ note, editor, flush }: Props) {
                       </a>
                     </div>
                   )}
-                  <details className="share-source">
-                    <summary>
-                      <FileText size={15} />
-                      Review what’s included <ChevronRight size={14} />
-                    </summary>
-                    <p>
-                      Title, {cover ? 'built-in cover and ' : ''}the text below, including link
-                      names. No attached files, uploaded covers or other notes.
-                    </p>
-                    <pre>{markdown || 'Empty page'}</pre>
-                  </details>
+                  {!current && (
+                    <small className="private-assets">
+                      Your files, uploaded covers and linked notes stay in your vault.
+                    </small>
+                  )}
                   <div className="form-end">
                     {current &&
                       (confirm ? (
@@ -196,20 +259,15 @@ function Share({ note, editor, flush }: Props) {
                         className={'button ' + (current ? '' : 'primary')}
                         disabled={busy}
                         onClick={() =>
-                          void run(async () => {
-                            await publish({
-                              source: note.id,
-                              title: headline,
-                              markdown,
-                              format,
-                              cover,
-                              coverY: cover ? note.coverY : undefined,
-                            })
-                            setUpdated(true)
+                          review({
+                            type: 'publish',
+                            previous: current
+                              ? { slug: current.slug, updated: current.updated }
+                              : null,
                           })
                         }
                       >
-                        {current ? 'Update copy' : 'Publish note'}
+                        {current ? 'Review update' : 'Review public copy'} <ArrowRight />
                       </button>
                     )}
                   </div>
@@ -227,35 +285,17 @@ function Share({ note, editor, flush }: Props) {
                         key={space.id}
                         className="share-option"
                         disabled={busy}
-                        onClick={() =>
-                          void run(async () => {
-                            const page = await add({
-                              space: space.id,
-                              title: headline,
-                              cover,
-                              initial: JSON.stringify(editor.getJSON()),
-                            })
-                            await visit(space.id, page)
-                          })
-                        }
+                        onClick={() => review({ type: 'team', name: space.name, id: space.id })}
                       >
                         <Users size={16} />
-                        <span>{space.name}</span>Copy <ArrowUpRight size={15} />
+                        <span>{space.name}</span>Review <ArrowUpRight size={15} />
                       </button>
                     ))}
                     <form
                       className="form"
                       onSubmit={(e) => {
                         e.preventDefault()
-                        void run(async () => {
-                          const id = await create({
-                            name: name.trim(),
-                            firstTitle: headline,
-                            cover,
-                            initial: JSON.stringify(editor.getJSON()),
-                          })
-                          await visit(id)
-                        })
+                        if (name.trim()) review({ type: 'team', name: name.trim() })
                       }}
                     >
                       <label>
@@ -274,7 +314,7 @@ function Share({ note, editor, flush }: Props) {
                       </p>
                       <button className="button primary" disabled={!name.trim() || busy}>
                         <Plus />
-                        Create and copy note
+                        Review workspace copy
                       </button>
                     </form>
                   </>

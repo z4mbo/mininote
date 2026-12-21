@@ -99,7 +99,6 @@
 .share-links,
 .share-option,
 .share-label,
-.share-source summary,
 .share-success,
 .share-manage {
   display: flex;
@@ -136,27 +135,78 @@
   overflow-wrap: anywhere;
 }
 .share-title {
-  align-items: flex-start;
-  gap: 12px;
+  align-items: center;
+  gap: 17px;
 }
-.share-title svg {
-  width: 18px;
-  height: 18px;
-  color: var(--secondary);
-  margin-top: 3px;
+.share-title .share-book {
+  flex: 0 0 52px !important;
+  display: block;
+  width: 52px;
+  height: 66px;
+  position: relative;
+  border-radius: 3px 6px 6px 3px;
+  overflow: hidden;
+  background: var(--sidebar);
+  box-shadow: 0 1px 2px var(--line);
+  rotate: -4deg;
+  margin: 4px 1px 5px 3px;
+  isolation: isolate;
+  animation: share-open 0.48s var(--ease);
+}
+.share-book::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 1px solid var(--line);
+}
+.share-book::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 5px;
+  width: 1px;
+  background: var(--line);
+  z-index: 1;
+}
+.share-book img,
+.share-book .bookplate {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.share-title [role='status'] svg {
+  width: 13px;
+  height: 13px;
 }
 .share-title h3 {
-  font: 500 27px/1.1 var(--display);
-  letter-spacing: -0.035em;
+  font: 500 29px/1.1 var(--display);
+  letter-spacing: -0.04em;
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.share-title span {
+.share-title [role='status'] {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--secondary);
+  font-size: 12px;
+  font-weight: 450;
+  margin-top: 8px;
+}
+.private-assets {
   display: block;
   color: var(--secondary);
   font-size: 12px;
-  font-weight: 440;
-  margin-top: 3px;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+@keyframes share-open {
+  from {
+    scale: 0.93;
+    rotate: 4deg;
+    translate: 0 3px;
+    opacity: 0.5;
+  }
 }
 .share-login {
   gap: 12px;
@@ -171,37 +221,11 @@
   gap: 10px;
   flex-wrap: wrap;
 }
-.share-source {
-  font-size: 13px;
-  color: var(--secondary);
-  margin: 0;
-}
-.share-source summary {
-  cursor: pointer;
-  list-style: none;
-  padding-block: 5px;
-  width: fit-content;
-}
-.share-source summary::-webkit-details-marker {
-  display: none;
-}
-.share-source[open] summary svg:last-child {
-  transform: rotate(90deg);
-}
-.share-source pre,
 .shared-source {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font: 13px/1.7 var(--mono);
   color: var(--body);
-}
-.share-source pre {
-  max-height: 180px;
-  padding: 12px;
-  background: var(--sidebar);
-  border-radius: 8px;
-  overflow: auto;
-  margin: 9px 0 0;
 }
 .share-option {
   width: 100%;
