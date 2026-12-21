@@ -28,7 +28,26 @@ const notes = Array.from({ length: 3999 }, (_, i) => ({
 }))
 const terms = Array.from({ length: 8 }, (_, i) => ({ title: 'Entry ' + i, body: 'Description.' }))
 const punctuation = '[('.repeat(count * 3) + '<'.repeat(count * 3)
+const { discover } = await load('core/discover')
+const anchor = {
+  id: 'a',
+  path: 'Spring journal.md',
+  text: 'Carry the brass telescope past the rocks.',
+  modified: 0,
+}
+const pages = [
+  anchor,
+  ...notes.map((n, i) => ({
+    ...n,
+    text:
+      i === 188
+        ? 'Look through the brass telescope.'
+        : 'Here are a few paragraphs in the notebook. We should talk about the history of the city. History is all around us. In this example we explore daily changes in the market. ' +
+          i,
+  })),
+]
 const work = {
+  discover: [() => discover(anchor, pages).at(0)?.id, '188'],
   scan: [() => localTerms(lines, '', [], note).length, 7],
   quiz: [() => practiceFromText('quiz', lines, '', 12).cards.length, 12],
   links: [() => linkPlan(note, [note, ...notes], terms).links.length, 8],

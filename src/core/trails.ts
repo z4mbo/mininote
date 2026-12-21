@@ -102,16 +102,20 @@ export function mention(graph: NoteGraph, a: Note, b: Note) {
   const from = graph.byId.get(edge.source)!,
     to = graph.byId.get(edge.target)!
   const { start, end } = edge
-  const line =
-    from.text
-      .slice(Math.max(start - 240, 0), start)
-      .split(/\r?\n/)
-      .at(-1) ?? ''
-  const rest = from.text.slice(end, end + 240).split(/\r?\n/)[0]
   const actual = from.text.slice(start, end)
   const alias = actual.startsWith('[[')
     ? actual.slice(2, -2).split('|')[1]
     : actual.slice(1, actual.indexOf(']('))
+  return { from, to, ...fragment(from.text, start, end), word: alias?.trim() || title(to.path) }
+}
+
+export function fragment(text: string, start: number, end: number) {
+  const line =
+    text
+      .slice(Math.max(start - 240, 0), start)
+      .split(/\r?\n/)
+      .at(-1) ?? ''
+  const rest = text.slice(end, end + 240).split(/\r?\n/)[0]
   let before = plain(line).trimStart(),
     after = plain(rest).trimEnd()
   // Prefer one complete sentence over the trailing half of the previous
@@ -129,7 +133,7 @@ export function mention(graph: NoteGraph, a: Note, b: Note) {
   }
   if (before.length > 76) before = '…' + before.slice(-76).replace(/^\S{1,20}\s/, '')
   if (after.length > 88) after = after.slice(0, 88).replace(/\s\S{1,20}$/, '') + '…'
-  return { from, to, before, after, word: alias?.trim() || title(to.path) }
+  return { before, after }
 }
 
 export function linkAppendix(source: Note, target: Note, notes: Note[]) {

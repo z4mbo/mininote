@@ -42,6 +42,8 @@ const targets = {
   covers: '/app',
   scan: '/app?panel=ai',
   scanDone: '/app?panel=ai',
+  discover: '/app?panel=discover',
+  discoverConfirm: '/app?panel=discover',
   proof: '/app',
   proofPreview: '/app',
 }
@@ -66,6 +68,11 @@ try {
         const study = path.endsWith('panel=study')
         if (!study && !['home', 'guide', 'graph'].includes(name))
           await p.locator('.prose').first().waitFor()
+        if (name.startsWith('discover')) {
+          await p.locator('.related-spread').waitFor()
+          if (name === 'discoverConfirm')
+            await p.getByRole('button', { name: 'Link notes', exact: true }).click()
+        }
         if (name.startsWith('scan')) {
           await p.getByText('Find connections', { exact: true }).click()
           await p.getByText('Find keywords', { exact: true }).click()

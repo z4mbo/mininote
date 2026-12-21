@@ -17,7 +17,7 @@ Mininote opens on the page. Type `/` for blocks, `[[` for a connection, or switc
 
 ## Start with one page
 
-- **[Build a second brain](https://mininote.imbored.fun/uses/second-brain)** · Select a phrase and link it to a new note. Graph → Paths shows the sentences connecting two pages.
+- **[Build a second brain](https://mininote.imbored.fun/uses/second-brain)** · Select a phrase and link it to a new note. Graph → Paths shows the sentences connecting two pages. Graph → Find connections compares titles and shared phrases locally. Review an unlinked mention in context, choose the exact Markdown or ask AI about both notes.
 - **[Learn something](https://mininote.imbored.fun/uses/study-notes)** · Make a quiz, review due cards and turn mistakes into flashcards. Save sets as Markdown. Open the source passage if an answer surprises you.
 - **[Keep a journal](https://mininote.imbored.fun/uses/daily-journal)** · Choose a date in Calendar and give entries their own template. Link a day from anywhere with `[[2026-04-04]]`.
 - **[Plan a day](https://mininote.imbored.fun/uses/daily-notes)** · Pick Today in Notes to open that date’s page. Search for `has:todo` to find unfinished lists.
@@ -64,7 +64,8 @@ Use Command in place of Ctrl on macOS.
 | Show notes · Focus mode                        | `Ctrl \` · `Ctrl Shift F`                   |
 | Switch Markdown source · Insert equation       | `Ctrl Shift E` · `Ctrl /`                   |
 | Link selected words · Preview a link · Open it | `Ctrl Shift K` · `Alt Enter` · `Ctrl Enter` |
-| Graph · Study · Calendar                       | `Ctrl G` · `Ctrl Shift L` · `Ctrl Alt D`    |
+| Graph · Find connections                       | `Ctrl G` · `Ctrl Shift G`                     |
+| Study · Calendar                               | `Ctrl Shift L` · `Ctrl Alt D`                 |
 | Ask AI · Ask your vault                        | `Ctrl J` · `Ctrl Shift J`                   |
 | Share on the web · Settings                    | `Ctrl Alt S` · `Ctrl ,`                     |
 

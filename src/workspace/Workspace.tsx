@@ -66,6 +66,7 @@ import { defaults, type Preferences, type Panel } from './types'
 import './workspace.css'
 import './writing.css'
 import './library.css'
+const Discover = lazy(() => import('./Discover'))
 const Calendar = lazy(() => import('./Calendar'))
 const Typeset = lazy(() => import('../latex/Typeset'))
 const ShareDialog = lazy(() => import('../share/ShareDialog'))
@@ -658,6 +659,7 @@ export default function Workspace({ book }: { book: Notebook }) {
             )
         })
       else if (k === '\\') toggleSidebar()
+      else if (k === 'g' && e.shiftKey && note && !tex) show('discover')
       else if (k === 'g') toggleGraph()
       else if (k === 'l' && e.shiftKey) showStudy()
       else if (k === '[') moveHistory(true)
@@ -735,6 +737,7 @@ export default function Workspace({ book }: { book: Notebook }) {
     if (params.get('panel') === 'sync') show('sync')
     if (params.get('panel') === 'calendar') show('calendar')
     if (params.get('panel') === 'graph') setGraph(true)
+    if (params.get('panel') === 'discover' && note) show('discover')
     if (params.get('panel') === 'study') showStudy()
     if (params.get('panel') === 'notes') setDrawer(true)
     if (params.get('panel') === 'ai' && note) askAI()
@@ -815,7 +818,7 @@ export default function Workspace({ book }: { book: Notebook }) {
             current={note}
             open={open}
             close={() => setGraph(false)}
-            suggest={() => askAI('scan')}
+            suggest={tex ? undefined : () => show('discover')}
             link={(source, text) => book.applyDraft(source, text)}
             write={([first, ...rest]) => {
               open(first.id)
@@ -1276,7 +1279,20 @@ export default function Workspace({ book }: { book: Notebook }) {
           {toast}
         </div>
       )}
-      {panel === 'calendar' ? (
+      {panel === 'discover' && note ? (
+        <Suspense fallback={null}>
+          <Discover
+            key={note.id}
+            {...actions}
+            note={note}
+            ask={(pair) => {
+              show(null)
+              askAI()
+              setAI({ initial: pair ? 'ask' : 'scan', selection: '', pair })
+            }}
+          />
+        </Suspense>
+      ) : panel === 'calendar' ? (
         <Suspense fallback={null}>
           <Calendar {...actions} compose={composeDay} />
         </Suspense>

@@ -113,6 +113,11 @@ const scenes = {
   dock: [1440, 900, '/app'],
   dockPhone: [390, 844, '/app'],
   dockDark: [1280, 830, '/app'],
+  outline: [1350, 860, '/app'],
+  outlineDark: [1250, 830, '/app'],
+  outlinePhone: [390, 844, '/app'],
+  outlineMini: [320, 610, '/app'],
+  outlineSource: [1350, 860, '/app'],
   more: [1350, 840, '/app'],
   morePhone: [390, 844, '/app'],
   sync: [1320, 895, '/app?panel=sync'],
@@ -138,6 +143,14 @@ const scenes = {
   app: [1440, 900, '/app'],
   mobile: [390, 844, '/app'],
   dark: [1260, 820, '/app'],
+  discover: [1350, 880, '/app?panel=discover'],
+  discoverPhone: [390, 844, '/app?panel=discover'],
+  discoverSmall: [320, 610, '/app?panel=discover'],
+  discoverDark: [1260, 820, '/app?panel=discover'],
+  discoverConfirm: [1320, 840, '/app?panel=discover'],
+  discoverConfirmPhone: [390, 844, '/app?panel=discover'],
+  discoverDone: [1230, 860, '/app?panel=discover'],
+  discoverAsk: [1380, 860, '/app?panel=discover'],
   graphTrace: [1320, 840, '/app?panel=graph'],
   graphTrail: [1350, 840, '/app?panel=graph'],
   graphSearch: [1170, 800, '/app?panel=graph'],
@@ -457,6 +470,20 @@ try {
       }
       await page.waitForTimeout(360)
     }
+    if (name.startsWith('discover')) {
+      page.setDefaultTimeout(4500)
+      await page.locator('.related-spread').waitFor()
+      if (name.includes('Confirm') || name === 'discoverDone') {
+        await page.getByRole('button', { name: 'Link notes', exact: true }).click()
+        await page.getByLabel('Link placement').selectOption('inline')
+      }
+      if (name === 'discoverDone')
+        await page.getByRole('button', { name: 'Apply link', exact: true }).click()
+      if (name === 'discoverAsk') {
+        await page.getByRole('button', { name: 'Ask about both', exact: true }).click()
+        await page.getByRole('button', { name: 'Remove Evening walk' }).waitFor()
+      }
+    }
     if (name.startsWith('graphTr')) {
       page.setDefaultTimeout(4000)
       await page.getByRole('button', { name: 'Paths', exact: true }).click()
@@ -485,7 +512,14 @@ try {
     if (name === 'graphHover') await page.getByLabel('Open Travel photography').hover()
     if (name === 'graphTags') await page.getByRole('button', { name: 'Tags', exact: true }).click()
     if (name === 'graphNearby') await page.getByRole('button', { name: 'This note' }).click()
-    if (name.startsWith('more')) await page.getByLabel('Note options').click()
+    if (name.startsWith('more') || name.startsWith('outline')) {
+      if (name === 'outlineSource') await page.keyboard.press('Control+Shift+e')
+      await page.getByLabel('Note options').click()
+      if (name.startsWith('outline')) {
+        await page.getByLabel('Outline and backlinks').click()
+        await page.locator('.outline').waitFor({ timeout: 3800 })
+      }
+    }
     if (name === 'attach') {
       await page.getByLabel('Attach notes').click()
       await page.locator('.attach-notes button').nth(1).click()

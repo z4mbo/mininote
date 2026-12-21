@@ -100,6 +100,7 @@ export function Assistant({
   open,
   study,
   graph,
+  show,
   close,
 }: Props) {
   const [config, connect] = useState(currentConnection)
@@ -694,6 +695,11 @@ export function Assistant({
                           ? 'Prepare prompt'
                           : action.name}
                   </button>
+                  {chosen === 'scan' && !busy && (
+                    <button className="ai-link" type="button" onClick={() => show('discover')}>
+                      Find related notes in this vault
+                    </button>
+                  )}
                   {(chosen === 'scan' || practice) && config && (
                     <button type="button" className="ai-link" onClick={() => void run(true)}>
                       {practice

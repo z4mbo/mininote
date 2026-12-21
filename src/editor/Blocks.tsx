@@ -77,6 +77,7 @@ function suggestion(editor: Editor): Suggestion | null {
   const start = $from.parent.textBetween(0, $from.parentOffset, '', '\ufffc')
   const block = /^\/([\p{L}\d -]{0,28})$/u.exec(start)
   const link = /\[\[([^\[\]\n]{0,90})$/.exec(start)
+  if (link && withinWiki(editor.state)) return null
   const match = block ?? link
   if (!match) return null
   const pos = editor.view.coordsAtPos(from)
@@ -132,6 +133,7 @@ export function Blocks({
   const wrapper = useRef<HTMLDivElement>(null)
   const suggestionRef = useRef<HTMLDivElement>(null)
   const keyHandler = useRef<(e: KeyboardEvent) => boolean>(() => false)
+  const pressed = useRef<ReturnType<typeof internalLink>>(undefined)
   const drag = useRef<{ index: number; before: number; origin: number; active: boolean } | null>(
     null,
   )
@@ -172,9 +174,19 @@ export function Blocks({
         class: 'prose',
       },
       handleKeyDown: (_, event) => keyHandler.current(event),
+      handleDOMEvents: {
+        mousedown: (_, event) => {
+          // Focusing a wiki alias reveals its path and can move the label
+          // away from the mouse before mouseup. Keep the original target.
+          // ProseMirror still distinguishes a click from a selection drag.
+          pressed.current = event.button === 0 ? internalLink(event.target as Element) : undefined
+          return false
+        },
+      },
       handleClick: (_, __, event) => {
         const element = event.target as HTMLElement
-        const internal = internalLink(element)
+        const internal = pressed.current ?? internalLink(element)
+        pressed.current = undefined
         if (internal) {
           event.preventDefault()
           latest.current.follow(internal.value, internal.kind)
