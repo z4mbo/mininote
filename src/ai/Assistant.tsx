@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   ArrowUp,
   ArrowUpRight,
+  BookOpenText,
   Check,
   ChevronDown,
   ChevronRight,
@@ -33,6 +34,8 @@ import type { WorkspaceActions } from '../workspace/types'
 import { ConnectionDialog } from './ConnectionDialog'
 import { chatApps, complete, currentConnection, providers } from './providers'
 import { actions, localTerms, parseOutput, taskPrompt, type Task } from './tasks'
+import { Recall } from './Recall'
+import { evidenceText, questionPrompt, type Reading, type Evidence, type Purpose } from './evidence'
 import { Review, type ReviewState } from './Review'
 import { Ink } from './Ink'
 import { Attachments } from './Attachments'
@@ -51,6 +54,7 @@ type Props = WorkspaceActions & {
   initial?: Task
   trail?: string[]
   pair?: string
+  vaultSearch?: boolean
   close: () => void
   study: (id: string) => void
   graph: () => void
@@ -68,6 +72,7 @@ type CopyState = {
   prompt: string
   source: Note
   sources?: Note[]
+  evidence?: Evidence[]
   instruction: string
   context: string
   task: Task
@@ -81,6 +86,7 @@ export function Assistant({
   initial,
   trail,
   pair,
+  vaultSearch,
   notify,
   open,
   study,
@@ -89,6 +95,9 @@ export function Assistant({
 }: Props) {
   const [config, connect] = useState(currentConnection)
   const [settings, configure] = useState(false)
+  const [recall, explore] = useState(!!vaultSearch)
+  const [reading, showReading] = useState<Reading>()
+  const [purpose, setPurpose] = useState<Purpose>('ask')
   const [access, join] = useState(false)
   const [task, pick] = useState<Task | undefined>(initial)
   const [scope, setScope] = useState<'selection' | 'note' | 'none'>(
@@ -115,14 +124,18 @@ export function Assistant({
   const [picking, setPicking] = useState(false)
   const [prior, setPrior] = useState<{ question: string; answer: string }>()
   const [dismissed, dismiss] = useState(false)
-  const requested = !task && !dismissed && input ? intent(input) : undefined
+  const requested = !recall && !task && !dismissed && input ? intent(input) : undefined
   const inferred =
     (requested === 'scan' && isTex(note.path)) ||
     (scope === 'none' && requested !== 'create') ||
     (extras.length > 0 && (requested === 'grammar' || requested === 'scan'))
       ? undefined
       : requested
-  const chosen = task ?? inferred ?? 'ask'
+  const chosen: Task = recall
+    ? purpose === 'collect'
+      ? 'create'
+      : purpose
+    : (task ?? inferred ?? 'ask')
   const practice = chosen === 'flashcards' || chosen === 'quiz'
   const multi = practice || chosen === 'ask' || chosen === 'create'
   const attached = multi
@@ -152,6 +165,9 @@ export function Assistant({
       field.current?.focus({ preventScroll: true })
   }, [task, result, manual])
   function choose(action?: Task) {
+    explore(false)
+    showReading(undefined)
+    setPurpose('ask')
     pick(action)
     dismiss(false)
     setPrior(undefined)
@@ -183,6 +199,7 @@ export function Assistant({
       source: data.source,
       context: data.context,
       instruction: data.instruction,
+      evidence: data.evidence,
       output,
     })
     paste(undefined)
@@ -252,6 +269,50 @@ export function Assistant({
           : undefined,
       prompt: taskPrompt(chosen, context, instruction, amount),
     }
+    await send(data)
+  }
+  async function collect(action: Purpose, items: Evidence[], offline: boolean) {
+    if (!reading || !items.length || busy) return
+    warn('')
+    const instruction = reading.question
+    const context = evidenceText(items)
+    const source = items[0].note
+    const base = { instruction, context, source, evidence: items }
+    if (action === 'collect') {
+      review({
+        ...base,
+        local: true,
+        output: {
+          kind: 'create',
+          title: instruction,
+          body: items.map((e, i) => '> ' + e.excerpt + ' [' + (i + 1) + ']').join('\n\n'),
+        },
+      })
+      return
+    }
+    if (offline && action !== 'ask') {
+      try {
+        const cards = practiceFromText(action, items.map((e) => e.excerpt).join('\n\n'), '', amount)
+        review({ ...base, local: true, output: cards })
+      } catch (e) {
+        warn(message(e))
+      }
+      return
+    }
+    await send({
+      ...base,
+      task: action,
+      prompt:
+        action === 'ask'
+          ? questionPrompt(instruction, items)
+          : taskPrompt(action, context, instruction, amount),
+    })
+  }
+  async function send(data: CopyState) {
+    if (!config) {
+      configure(true)
+      return
+    }
     if (data.prompt.length > 55000) {
       warn('Select a shorter passage, up to 50,000 characters.')
       return
@@ -288,14 +349,32 @@ export function Assistant({
   const action = actions[chosen]
   const disabled = busy || ((chosen === 'ask' || chosen === 'create') && !input.trim())
   return (
-    <aside className="assistant" aria-label="Mininote AI">
+    <aside
+      className={'assistant' + (recall ? ' recall-mode' : '')}
+      aria-label="Mininote AI"
+      onKeyDown={(e) => {
+        if (recall && e.key === 'Escape' && !busy && !document.querySelector('dialog[open]')) {
+          e.preventDefault()
+          e.stopPropagation()
+          if (result || manual) {
+            review(undefined)
+            paste(undefined)
+            reply('')
+            warn('')
+          } else if (reading) {
+            showReading(undefined)
+            warn('')
+          } else choose()
+        }
+      }}
+    >
       <div className="ai-head">
-        {(task || result || manual) && !busy ? (
+        {(recall || task || result || manual) && !busy ? (
           <IconButton icon={ArrowLeft} label="All AI actions" onClick={() => choose()} />
         ) : (
           <Ink />
         )}
-        <strong>Mininote AI</strong>
+        <strong>{recall ? book.state().vault.name + ' · Mininote AI' : 'Mininote AI'}</strong>
         <IconButton
           icon={Settings2}
           label="AI connection"
@@ -397,6 +476,23 @@ export function Assistant({
               Review reply
             </button>
           </div>
+        ) : recall ? (
+          <Recall
+            notes={book.state().notes}
+            vault={book.state().vault.name}
+            provider={p?.name}
+            handoff={p?.protocol === 'handoff'}
+            question={input}
+            type={write}
+            results={reading}
+            show={showReading}
+            purpose={purpose}
+            setPurpose={setPurpose}
+            submit={(a, items, local) => void collect(a, items, local)}
+            configure={() => configure(true)}
+            open={open}
+            warn={warn}
+          />
         ) : (
           <>
             <div className="ai-welcome" key={task}>
@@ -578,6 +674,21 @@ export function Assistant({
             </form>
             {!task && !inferred && (
               <div className="ai-actions">
+                <button
+                  type="button"
+                  onClick={() => {
+                    explore(true)
+                    warn('')
+                    scroll.current?.scrollTo(0, 0)
+                  }}
+                >
+                  <BookOpenText size={17} />
+                  <span>
+                    <b>Ask your vault</b>
+                    <small>Choose passages from across your notes</small>
+                  </span>
+                  <ChevronRight size={14} />
+                </button>
                 {(Object.keys(actions) as Task[])
                   .filter((key) => key !== 'ask' && !(isTex(note.path) && key === 'scan'))
                   .map((key) => {
@@ -633,7 +744,7 @@ export function Assistant({
           </div>
         )}
       </div>
-      {!result && !busy && !manual && (
+      {!recall && !result && !busy && !manual && (
         <div className="ai-footer">
           <span>Toggle assistant</span>
           <kbd>{mod}J</kbd>

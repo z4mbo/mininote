@@ -182,6 +182,7 @@ export default function Workspace({ book }: { book: Notebook }) {
     initial?: Task
     trail?: string[]
     pair?: string
+    vaultSearch?: boolean
     passage?: Passage | null
     selectedSource?: string
   } | null>(null)
@@ -521,7 +522,10 @@ export default function Workspace({ book }: { book: Notebook }) {
       }
       if (panel || !(e.ctrlKey || e.metaKey)) return
       const k = e.key.toLowerCase()
-      if (k === 'j' && note) toggleAI()
+      if (k === 'j' && e.shiftKey && note) {
+        askAI()
+        setAI({ selection: '', vaultSearch: true })
+      } else if (k === 'j' && note) toggleAI()
       else if (e.code === 'KeyS' && e.altKey && note && !desktop && !demo) show('share')
       else if (k === 'k' || k === 'p') show('search')
       else if (k === 's')
@@ -1088,7 +1092,7 @@ export default function Workspace({ book }: { book: Notebook }) {
           {ai && note && !focus && (
             <Suspense fallback={<div className="assistant" />}>
               <Assistant
-                key={note.id + (ai.pair ?? '')}
+                key={note.id + (ai.pair ?? '') + (ai.vaultSearch ? 'vault' : '')}
                 {...actions}
                 note={note}
                 {...ai}

@@ -93,6 +93,16 @@ const scenes = {
   graphTrailFar: [1130, 770, '/app?panel=graph'],
   graphTrailNext: [1100, 790, '/app?panel=graph'],
   graphTrailAI: [1230, 830, '/app?panel=graph'],
+  recall: [1350, 840, '/app'],
+  recallResults: [1350, 840, '/app'],
+  recallPhone: [390, 844, '/app'],
+  recallIntroPhone: [390, 844, '/app'],
+  recallMini: [320, 600, '/app'],
+  recallDark: [1150, 770, '/app'],
+  recallOriginal: [1150, 770, '/app'],
+  recallAnswerPhone: [390, 810, '/app'],
+  recallAnswer: [1150, 770, '/app'],
+  recallCollect: [1150, 770, '/app'],
   alias: [1300, 830, '/app'],
   aliasDark: [1150, 770, '/app'],
   aliasPhone: [390, 820, '/app'],
@@ -139,6 +149,36 @@ try {
       await document.fonts.ready
       await Promise.all([...document.images].map((img) => img.decode().catch(() => {})))
     })
+    if (name.startsWith('recall')) {
+      page.setDefaultTimeout(4400)
+      await page.keyboard.press('Control+Shift+j')
+      const box = page.getByLabel('Ask your vault', { exact: true })
+      await box.waitFor()
+      if (!['recall', 'recallIntroPhone'].includes(name)) {
+        await box.fill('What did I plan for Kyoto and my camera?')
+        await box.press('Enter')
+        await page.locator('.recall-excerpt').first().waitFor()
+        if (name.startsWith('recallAnswer') || name === 'recallOriginal') {
+          await page.getByRole('button', { name: 'Connect AI', exact: true }).click()
+          await page.locator('.ai-settings select').first().selectOption('chat')
+          await page.getByRole('button', { name: 'Use connection' }).click()
+          await page.getByRole('button', { name: 'Prepare prompt' }).click()
+          await page
+            .getByLabel('Chat reply')
+            .fill(
+              'Take a slow photo walk through Kyoto. [2] Pack the small camera, a roll of Portra 400 and a pocket notebook. [1]\n\nDon’t forget comfortable shoes and a rain jacket. [3]',
+            )
+          await page.getByRole('button', { name: 'Review reply' }).click()
+          await page.locator('.source-marker').nth(1).click()
+          if (name === 'recallOriginal')
+            await page.getByRole('button', { name: 'Read in context' }).click()
+        }
+        if (name === 'recallCollect') {
+          await page.getByLabel('Use passages for').selectOption('collect')
+          await page.getByRole('button', { name: 'Review note' }).click()
+        }
+      }
+    }
     if (name.startsWith('alias')) {
       page.setDefaultTimeout(4100)
       const input = await (async (p, phrase = 'the only sound is water') => {

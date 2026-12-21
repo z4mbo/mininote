@@ -55,6 +55,7 @@ const shortcutRows = [
   ['Preview a link at the cursor', 'Alt+Enter'],
   ['Follow a link at the cursor', mod + 'Enter'],
   ['Ask AI', mod + 'J'],
+  ['Ask your vault', mod + 'Shift+J'],
   ['Insert equation', mod + '/'],
   ['Close menu', 'Esc'],
 ]

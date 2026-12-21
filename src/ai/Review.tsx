@@ -7,6 +7,8 @@ import { foldersFor } from '../core/templates'
 import { ReviewCards } from '../study/ReviewCards'
 import { Margins } from './Margins'
 import { linkIndex } from '../core/links'
+import { citedMarkdown, type Evidence } from './evidence'
+import { Citations } from './Citations'
 import { message, type Notebook } from '../core/store'
 import { linkPlan, saveDeckPlan, safeName, type Output } from './tasks'
 import { asRevision, changesSyntax, locate, type Passage } from './passage'
@@ -15,6 +17,7 @@ import type { Deck } from '../study/decks'
 export type ReviewState = {
   passage?: Passage | null
   source: Note
+  evidence?: Evidence[]
   output: Output
   context: string
   local?: boolean
@@ -25,7 +28,7 @@ type Props = {
   review: ReviewState
   notify: (msg: string) => void
   close: () => void
-  open: (id: string) => void
+  open: (id: string, terms?: string[]) => void
   study: (id: string) => void
   graph: () => void
   repeat: () => void
@@ -71,7 +74,7 @@ export function Review({
   const [editing, setEditing] = useState(false)
   const [name, setName] = useState(
     o.kind === 'create'
-      ? o.title
+      ? safeName(o.title)
       : safeName(review.instruction.slice(0, 70) || title(source.path) + ' · Notes'),
   )
   const [directory, setDirectory] = useState(
@@ -144,6 +147,14 @@ export function Review({
     o.kind === 'flashcards' || o.kind === 'quiz' ? o : null,
   )
   const [editingCard, editCard] = useState(false)
+  const sources = review.evidence
+  const outdated = sources?.some(
+    (s) =>
+      !notes.some(
+        (n) => n.id === s.note.id && !n.trashed && n.path === s.note.path && n.text === s.note.text,
+      ),
+  )
+  const finalDraft = sources ? citedMarkdown(draft, sources) : draft
   function apply() {
     setError('')
     try {
@@ -165,13 +176,19 @@ export function Review({
             ' saved',
         )
       } else if (deck) {
-        const n = saveDeckPlan(source, notes, deck, directory)
+        const n = saveDeckPlan(
+          source,
+          notes,
+          deck,
+          directory,
+          sources?.map((s) => s.note),
+        )
         book.addNotes([n])
         close()
         study(n.id)
         notify('Saved in ' + (directory || vault.name))
       } else {
-        const id = book.create(directory, safeName(name) + '.md', draft)
+        const id = book.create(directory, safeName(name) + '.md', finalDraft)
         open(id)
         notify('Saved as a new note')
       }
@@ -181,7 +198,7 @@ export function Review({
   }
   async function copy() {
     try {
-      await navigator.clipboard.writeText(draft)
+      await navigator.clipboard.writeText(finalDraft)
       notify('Copied')
     } catch {
       setEditing(true)
@@ -214,8 +231,18 @@ export function Review({
         </button>
       </section>
     )
+  const saveFields = (
+    <div className="form">
+      <label>
+        Title
+        <input value={name} onChange={(e) => setName(e.target.value)} />
+      </label>
+      {folder}
+    </div>
+  )
   const saveAs = o.kind === 'answer' || o.kind === 'create'
   const disabled =
+    outdated ||
     editingCard ||
     (o.kind === 'grammar' &&
       (candidate === source.text || !exact || changed || (syntax && !approveSyntax))) ||
@@ -335,23 +362,17 @@ export function Review({
       ) : (
         <>
           <h3>
-            {o.kind === 'grammar'
-              ? o.text === context
-                ? 'Looks good'
-                : 'Suggested edits'
-              : o.kind === 'answer'
-                ? 'Answer'
-                : 'Draft note'}
+            {sources
+              ? review.instruction
+              : o.kind === 'grammar'
+                ? o.text === context
+                  ? 'Looks good'
+                  : 'Suggested edits'
+                : o.kind === 'answer'
+                  ? 'Answer'
+                  : 'Draft note'}
           </h3>
-          {saveAs && (
-            <div className="form">
-              <label>
-                Title
-                <input value={name} onChange={(e) => setName(e.target.value)} />
-              </label>
-              {folder}
-            </div>
-          )}
+          {saveAs && !sources && saveFields}
           {editing ? (
             <textarea
               className="field draft"
@@ -365,6 +386,8 @@ export function Review({
             />
           ) : o.kind === 'grammar' ? (
             <Changes before={context} after={draft} />
+          ) : sources ? (
+            <Citations draft={draft} sources={sources} />
           ) : (
             <div className="ai-text">{draft}</div>
           )}
@@ -372,7 +395,7 @@ export function Review({
             <button onClick={() => setEditing(!editing)}>
               {editing ? 'Review' : 'Edit draft'}
             </button>
-            {o.kind === 'answer' && (
+            {o.kind === 'answer' && !sources && (
               <button onClick={() => followUp(draft)}>Ask a follow-up</button>
             )}
             <button onClick={copy}>
@@ -380,6 +403,7 @@ export function Review({
               Copy
             </button>
           </div>
+          {saveAs && sources && saveFields}
           {syntax && (
             <label className="placement">
               <input
@@ -397,6 +421,9 @@ export function Review({
             </p>
           )}
         </>
+      )}
+      {outdated && (
+        <p role="status">A source changed. Search again to review the latest passages.</p>
       )}
       {changed && (plan || o.kind === 'grammar') && (
         <p role="status">The source changed. Start again with the latest version.</p>

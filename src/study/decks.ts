@@ -57,9 +57,13 @@ export function line(value: string) {
 export function noteRef(note: Note) {
   return '[[' + wikiPath(note.path) + ']]'
 }
-export function deckText(deck: Deck, source?: Note) {
-  const header =
-    '---\nmininote: ' + deck.kind + '\n---' + (source ? '\n\nFrom ' + noteRef(source) : '')
+export function deckText(deck: Deck, source?: Note, sources?: Note[]) {
+  const refs = sources?.length
+    ? sources.map((n) => '[[/' + wikiPath(n.path) + ']]').join(' · ')
+    : source
+      ? noteRef(source)
+      : ''
+  const header = '---\nmininote: ' + deck.kind + '\n---' + (refs ? '\n\nFrom ' + refs : '')
   const sections = deck.cards.map((c) => {
     const question = '## ' + line(c.question)
     if ('answer' in c) return question + '\n\n' + line(c.answer)

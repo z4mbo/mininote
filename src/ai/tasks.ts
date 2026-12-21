@@ -212,14 +212,20 @@ export function linkPlan(
   }
   return { added, links, updated, inline: placements.length, appended: lines.length }
 }
-export function saveDeckPlan(source: Note, notes: Note[], deck: Deck, directory = 'Study') {
+export function saveDeckPlan(
+  source: Note,
+  notes: Note[],
+  deck: Deck,
+  directory = 'Study',
+  sources?: Note[],
+) {
   const suffix = deck.kind === 'quiz' ? 'Quiz' : 'Flashcards'
   const path = availablePath(
     directory,
     title(source.path).slice(0, 120) + ' · ' + suffix,
     notes.filter((n) => !n.trashed).map((n) => n.path),
   )
-  return makeNote(path, deckText(deck, source))
+  return makeNote(path, deckText(deck, source, sources))
 }
 
 const ignored = new Set(
