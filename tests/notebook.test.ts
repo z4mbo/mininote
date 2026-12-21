@@ -8,7 +8,7 @@ import {
   renamedReferences,
   wikiPath,
 } from '../src/core/links'
-import { phraseMask, proseMask, wordPattern } from '../src/core/markdown'
+import { indentedCode, phraseMask, proseMask, wordPattern } from '../src/core/markdown'
 import {
   availablePath,
   validatePath,
@@ -118,6 +118,25 @@ describe('Markdown and links', () => {
     expect(linkTargets(input)).toEqual(['Flower', 'a.md'])
     expect(localTags(input)).toEqual(['biology/花'])
     expect(phraseMask(input)).not.toContain('Flower')
+  })
+  it('differentiates Obsidian numbered sublists from code and retains the original offsets', () => {
+    const input =
+      '- First\r\n    1. [[Water]]\r\n    2. #garden\r\n- Second\r\n    1. [[Sun]]\r\n\r\nParagraph\r\n\r\n    1. [[code]]'
+    expect([...indentedCode(input)]).toEqual([
+      { at: input.indexOf('    1. [[code]]'), value: '    1. [[code]]' },
+    ])
+    expect(linkTargets(input)).toEqual(['Water', 'Sun'])
+    expect(localTags(input)).toEqual(['garden'])
+    expect(proseMask(input).length).toBe(input.length)
+  })
+  it('omits unfinished private sections and the entire target of a link with parentheses', () => {
+    for (const start of ['%%', '<!--', '$$\r\n']) {
+      const value = 'text\r\n' + start + 'hidden [[X]] #test'
+      expect(linkTargets(value)).toEqual([])
+      expect(phraseMask(value)).not.toContain('hidden')
+    }
+    const input = 'Go to [article](https://example.test/entry_(film)_extra) next.'
+    expect(phraseMask(input).replaceAll('\0', '')).toBe('Go to  next.')
   })
   it('does not follow images, escaped brackets or external links', () => {
     expect(

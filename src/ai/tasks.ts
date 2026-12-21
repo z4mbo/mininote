@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { makeNote, type Note } from '../core/model'
 import { availablePath, cleanTitle, keyForPath, title, validatePath } from '../core/paths'
 import { phraseMask, wordPattern } from '../core/markdown'
-import { linkIndex, linkTargets, wikiPath } from '../core/links'
+import { linkIndex, references, wikiPath } from '../core/links'
 import { deckText, line, noteRef, type Deck } from '../study/decks'
 
 const short = z.string().trim().min(1).max(190)
@@ -153,14 +153,15 @@ export function linkPlan(
   range?: Passage | null,
 ) {
   const resolve = linkIndex(notes)
-  const existing = linkTargets(source.text)
-  const linked = new Set(existing.map((value) => resolve(value, source.path)?.id))
+  const existing = references(source.text)
+  const linked = new Set(existing.map((ref) => resolve(ref.value, source.path, ref.kind)?.id))
   const paths = notes.filter((n) => !n.trashed).map((n) => n.path)
   const added: Note[] = []
   const links: Note[] = []
   const seen = new Set<string>()
   const placements: { from: number; to: number; replacement: string }[] = []
   const lines: string[] = []
+  const targets: { name: string; target: Note; newFile: boolean }[] = []
   const candidates =
     inline && range !== null
       ? phraseMask(source.text).replace(/^.*\|.*$/gm, (row) => '\0'.repeat(row.length))
@@ -171,6 +172,7 @@ export function linkPlan(
     if (seen.has(key)) continue
     seen.add(key)
     let target = resolve(name, source.path)
+    const newFile = !target
     if (!target) {
       const path = availablePath(directory, name, paths)
       target = makeNote(path, term.body.trim() + '\n\nFrom ' + noteRef(source) + '\n')
@@ -180,14 +182,24 @@ export function linkPlan(
     if (linked.has(target.id) || target.id === source.id) continue
     links.push(target)
     linked.add(target.id)
+    targets.push({ name, target, newFile })
+  }
+  // Resolve references against the finished plan, including new pages that
+  // satisfy previously unresolved links. Index the vault once per proposal.
+  const index = added.length ? linkIndex([...notes, ...added]) : resolve
+  const fulfilled = new Set(
+    added.length ? existing.map((ref) => index(ref.value, source.path, ref.kind)?.id) : [],
+  )
+  for (const { name, target, newFile } of targets) {
+    if (newFile && fulfilled.has(target.id)) continue
     const originalName = wikiPath(target.path)
-    const index = linkIndex(added.length ? [...notes, ...added] : notes)
-    if (added.includes(target) && existing.some((s) => index(s, source.path)?.id === target.id))
-      continue
     const path =
       index(originalName, source.path)?.id === target.id ? originalName : '/' + originalName
     let occurrence: RegExpExecArray | undefined
-    for (const m of candidates.matchAll(wordPattern(name, true))) {
+    const pattern = wordPattern(name, true)
+    if (range) pattern.lastIndex = range.from
+    for (const m of candidates.matchAll(pattern)) {
+      if (range && m.index >= range.to) break
       if (placements.some((p) => m.index < p.to && m.index + m[0].length > p.from)) continue
       if (range && (m.index < range.from || m.index + m[0].length > range.to)) continue
       occurrence = m
@@ -237,10 +249,25 @@ export function localTerms(text: string, hint = '', notes: Note[] = [], current?
   const source = phraseMask(text.slice(0, 100000))
     .replace(/\0+/g, ' ')
     .replace(/^[-*>#\d. \t]*\[[ xX]\][ \t]*/gm, '')
-  const sentences = source
-    .split(/\n+|(?<=[.!?])\s+/)
-    .map((s) => s.trim().replace(/^[#> *-]+/, ''))
-    .filter(Boolean)
+  const sentences: { body: string; heading: string }[] = []
+  let heading = ''
+  for (const row of source.split(/\n+|(?<=[.!?])\s+/)) {
+    const value = row.trim()
+    if (!value) continue
+    const head = /^#{1,4}[ \t]+(.+)$/.exec(value)
+    if (head) {
+      heading = head[1]
+      continue
+    }
+    const body = value.replace(/^[#> *-]+/, '')
+    if (!body) continue
+    sentences.push({ body, heading })
+    heading = ''
+  }
+  function exampleFor(term: string) {
+    const lower = term.toLowerCase()
+    return sentences.find((s) => s.body.toLowerCase().includes(lower))?.body ?? ''
+  }
   const ranked = new Map<string, { name: string; rank: number; examples: Set<string> }>()
   function add(name: string, rank: number, example: string) {
     const cleaned = line(name).replace(/^[#,. -]+|[,. -]+$/g, '')
@@ -249,13 +276,12 @@ export function localTerms(text: string, hint = '', notes: Note[] = [], current?
     const existing = ranked.get(key)
     if (existing) {
       existing.rank += rank
-      if (example) existing.examples.add(example)
+      if (example && existing.examples.size < 2) existing.examples.add(example)
     } else ranked.set(key, { name: cleaned, rank, examples: new Set(example ? [example] : []) })
   }
-  for (const h of hint.split(/[,;\n]/)) {
+  for (const h of hint.split(/[,;\n]/, 24)) {
     const value = h.trim()
-    if (value)
-      add(value, 100, sentences.find((s) => s.toLowerCase().includes(value.toLowerCase())) ?? '')
+    if (value) add(value, 1000000, exampleFor(value))
   }
   const lower = source.toLowerCase()
   for (const note of notes) {
@@ -267,10 +293,11 @@ export function localTerms(text: string, hint = '', notes: Note[] = [], current?
       lower.includes(name.toLowerCase()) &&
       wordPattern(name).test(source)
     ) {
-      add(name, 34, sentences.find((s) => s.toLowerCase().includes(name.toLowerCase())) ?? '')
+      add(name, 34, exampleFor(name))
     }
   }
-  for (const sentence of sentences) {
+  for (const { body: sentence, heading } of sentences) {
+    if (heading) add(heading, 3, sentence)
     for (const m of sentence.matchAll(
       /\b\p{Lu}[\p{L}\d’'-]+(?:[ \t]+(?:\p{Lu}[\p{L}\d’'-]+|\d+)){0,3}/gu,
     )) {
@@ -278,8 +305,7 @@ export function localTerms(text: string, hint = '', notes: Note[] = [], current?
     }
     for (const m of sentence.matchAll(/[\p{L}][\p{L}’'-]{3,}/gu)) add(m[0], 1, sentence)
   }
-  for (const m of source.matchAll(/^#{1,4}\s+(.+)$/gm))
-    add(m[1], 3, sentences.find((s) => s !== m[1] && source.indexOf(s) > m.index) ?? '')
+  if (heading) add(heading, 3, '')
   const terms: Term[] = []
   for (const value of [...ranked.values()].sort((a, b) => b.rank - a.rank)) {
     if (terms.length >= 7) break

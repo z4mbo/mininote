@@ -160,6 +160,27 @@ describe('AI review and note creation', () => {
       localTerms(source.text.replace('| Fern | cost |', '')).map((t) => t.title),
     ).not.toContain('Fern')
   })
+  it('honors Markdown path rules while considering previously unresolved references', () => {
+    const source = makeNote(
+      'Daily/Page.md',
+      '[[Fern]] [[Root]] [History](Path.md)\nA Fern is nearby.',
+    )
+    const result = linkPlan(
+      source,
+      [source],
+      ['Fern', 'Root', 'Path'].map((title) => ({ title, body: 'Fact' })),
+    )
+    expect(result.added).toHaveLength(3)
+    expect(result.appended).toBe(1)
+    expect(result.inline).toBe(0)
+    expect(result.updated).toContain('[[Connections/Path|Path]]')
+  })
+  it('finds the nearest following paragraph for a heading even when prose repeats', () => {
+    const input = 'I saw something.\n\n## Liguria\n\nI saw something.\n\n## Basil\n\nFresh leaves.'
+    const terms = localTerms(input)
+    expect(terms.find((t) => t.title === 'Liguria')?.body).toBe('> I saw something.')
+    expect(terms.find((t) => t.title === 'Basil')?.body).toBe('> Fresh leaves.')
+  })
   it('prioritizes requested terms, excludes private code and never runs note instructions', () => {
     const list = localTerms(
       '---\nsecret: alpaca\n---\n' + facts + '\n~~~\nsealedword\n~~~',
@@ -195,6 +216,9 @@ describe('study', () => {
     )
   })
   it('builds genuine omissions with verifiable correct answers and distinct choices', () => {
+    expect(practiceFromText('flashcards', facts, 'Photosynthesis', 2).cards[0]).toMatchObject({
+      answer: 'Photosynthesis',
+    })
     const set = practiceFromText('quiz', facts, '', 5)
     expect(parseDeck(deckText(set))).toEqual(set)
     if (set.kind !== 'quiz') throw Error('Expected quiz')

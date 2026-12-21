@@ -24,8 +24,8 @@ export function practiceFromText(
       /\[\[([^\]\n|]+)(?:\|([^\]\n]+))?\]\]/g,
       (_, name, alias) => alias ?? name.split('/').at(-1),
     )
-    .replace(/!\[[^\]\n]*\]\([^)\n]+\)/g, '')
-    .replace(/\[([^\]\n]+)\]\([^)\n]+\)/g, '$1')
+    .replace(/!\[[^\[\]\n]*\]\([^)\n]+\)/g, '')
+    .replace(/\[([^\[\]\n]+)\]\([^)\n]+\)/g, '$1')
     .replace(/[*_~]/g, '')
   const rows = source
     .split(/\n+|(?<=[.!?])\s+/)
@@ -34,6 +34,8 @@ export function practiceFromText(
   const terms = localTerms(source, hint)
   const cards: (Card & { line: string })[] = []
   const seen = new Set<string>()
+  const usedRows = new Set<string>()
+  const poolSize = Math.max(8, amount * 2)
   function add(question: string, answer: string, line: string) {
     const key = answer.toLowerCase()
     if (
@@ -45,22 +47,36 @@ export function practiceFromText(
     )
       return
     seen.add(key)
+    usedRows.add(line)
     cards.push({ question, answer, line })
   }
+  for (const term of hint.split(/[,;\n]/, 16)) {
+    const value = term.trim()
+    if (value.length < 2 || value.length > 100) continue
+    const match = wordPattern(value)
+    const row = rows.find((r) => !usedRows.has(r) && match.test(r))
+    const hit = row?.match(match)
+    if (row && hit && row.length - hit[0].length > 9)
+      add(row.replace(wordPattern(value, true), '_____'), hit[0], row)
+  }
   for (const row of rows) {
+    if (cards.length >= poolSize) break
+    if (usedRows.has(row)) continue
     const definition = /^(.{2,48}?)\s*(?:: | — | – | = | is | are )(.{8,})/i.exec(row)
     if (definition && definition[1].split(' ').length <= 6)
       add('_____ ' + row.slice(definition[1].length).trim(), definition[1].trim(), row)
   }
   for (const { title } of terms) {
+    if (cards.length >= poolSize) break
     const pattern = wordPattern(title, true)
-    const row = rows.find((s) => !cards.find((c) => c.line === s) && s.match(pattern)?.length)
+    const row = rows.find((s) => !usedRows.has(s) && s.match(pattern)?.length)
     const word = row?.match(pattern)?.[0]
     if (row && word && row.length - word.length > 9) add(row.replace(pattern, '_____'), word, row)
   }
   // Prefer one term per sentence, then use long nouns and numbers as omissions.
   for (const row of rows) {
-    if (cards.some((c) => c.line === row)) continue
+    if (cards.length >= poolSize) break
+    if (usedRows.has(row)) continue
     const candidates = [...row.matchAll(/\b\d+(?:[.,]\d+)?\b|[\p{L}][\p{L}\d'-]{4,}/gu)]
       .map((m) => m[0])
       .filter(
