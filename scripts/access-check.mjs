@@ -19,6 +19,8 @@ const targets = {
   ai: '/app?panel=ai',
   notes: '/app?panel=notes',
   search: '/app',
+  commands: '/app',
+  commandFiltered: '/app',
   calendar: '/app?panel=calendar',
   daily: '/app?panel=calendar',
   dailyDefaults: '/app?panel=calendar',
@@ -118,6 +120,11 @@ try {
           }
         }
         if (name === 'search') await p.keyboard.press('Control+k')
+        if (name === 'commands' || name === 'commandFiltered') {
+          await p.keyboard.press('Control+p')
+          await p.getByLabel('Search commands').waitFor()
+          if (name === 'commandFiltered') await p.getByLabel('Search commands').fill('recipe')
+        }
         if (name === 'recall') {
           await p.keyboard.press('Control+Shift+j')
           await p.getByLabel('Ask your vault', { exact: true }).fill('Kyoto camera')

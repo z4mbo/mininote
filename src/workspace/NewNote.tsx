@@ -58,11 +58,13 @@ export function NewNote({
   )
   const [name, setName] = useState(saveTemplate && source ? title(source.path) : proposed)
   const [pattern, setPattern] = useState(saveTemplate && source ? source.text : '')
-  const [tex, changeFormat] = useState(!!(saveTemplate && source && isTex(source.path)))
+  const [tex, changeFormat] = useState(
+    preset === 'latex' || !!(saveTemplate && source && isTex(source.path)),
+  )
   const [folder, setFolder] = useState(destination ?? vault.defaultFolder ?? '')
   const [custom, setCustom] = useState(false)
   const [remember, makeDefault] = useState(false)
-  const [template, choose] = useState(preset ?? '')
+  const [template, choose] = useState(preset === 'latex' ? '' : (preset ?? ''))
   const [art, illustrate] = useState(dailyDate ? (vault.daily?.cover ?? true) : true)
   const [copiedCover, setCopiedCover] = useState<string>()
   const [vars, update] = useState<Record<string, string>>({})

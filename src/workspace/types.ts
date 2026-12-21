@@ -10,6 +10,8 @@ export type Panel =
   | 'saveTemplate'
   | 'aiSettings'
   | 'search'
+  | 'commands'
+  | 'backup'
   | 'settings'
   | 'trash'
   | 'move'

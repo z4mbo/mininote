@@ -32,10 +32,15 @@ const scopes = [
 ] as const
 const countLabel = (n: number) => n + (n === 1 ? ' note' : ' notes')
 
-export function Vaults({ book, show, notify }: WorkspaceActions) {
+export function Vaults({
+  book,
+  show,
+  notify,
+  backup = false,
+}: WorkspaceActions & { backup?: boolean }) {
   const { vault, vaults, notes, isDetached } = book.state()
   const [scope, setScope] = useState<(typeof scopes)[number][0]>(vault.connection?.mode ?? 'local')
-  const [transfer, change] = useState(false)
+  const [transfer, change] = useState(backup)
   const [error, setError] = useState('')
   const [pending, setPending] = useState('')
   const files = useRef<HTMLInputElement>(null)

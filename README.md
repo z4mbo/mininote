@@ -64,7 +64,7 @@ Use a personal API key for OpenAI, Anthropic, Google Gemini, xAI, Kimi, DeepSeek
 
 ## At the keyboard
 
-Use Command in place of Ctrl on macOS.
+Use Command in place of Ctrl on macOS. Press `Ctrl P` to find a command, or type `>` in note search. Try `>fix grammar`, `>graph`, `>new recipe` or the name of a template you made. Press Backspace on an empty command line to return to your note search.
 
 | Action                                         | Shortcut                                    |
 | ---------------------------------------------- | ------------------------------------------- |

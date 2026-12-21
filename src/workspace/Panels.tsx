@@ -25,7 +25,6 @@ import type { Note, Version } from '../core/model'
 import { dirname, foldersOf, join, title } from '../core/paths'
 import { Vaults } from './Vaults'
 import { message } from '../core/store'
-import { Search } from './Search'
 import type { Panel, Preferences, WorkspaceActions } from './types'
 
 type Props = WorkspaceActions & {
@@ -37,6 +36,7 @@ type Props = WorkspaceActions & {
 }
 const shortcutRows = [
   ['Search notes', mod + 'K'],
+  ['Find a command', mod + 'P'],
   ['New note', mod + 'Shift+M'],
   ['Graph', mod + 'G'],
   ['Find connections', mod + 'Shift+G'],
@@ -107,7 +107,6 @@ export function Panels(props: Props) {
     </div>
   )
   if (!panel || panel === 'sync') return null
-  if (panel === 'search') return <Search {...props} />
   if (panel === 'demo')
     return (
       <Dialog title="Try Mininote" close={close}>
@@ -167,7 +166,8 @@ export function Panels(props: Props) {
       </Dialog>
     )
   }
-  if (panel === 'vaults') return <Vaults {...props} />
+  if (panel === 'vaults' || panel === 'backup')
+    return <Vaults {...props} backup={panel === 'backup'} />
   if (panel === 'settings') {
     const themes: [Preferences['theme'], string, LucideIcon][] = [
       ['light', 'Light', Sun],

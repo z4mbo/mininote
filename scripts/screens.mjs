@@ -70,6 +70,14 @@ const scenes = {
   tagsDark: [1280, 790, '/app?panel=notes'],
   recentPhone: [390, 844, '/app?panel=notes'],
   pinned: [1440, 900, '/app?panel=notes'],
+  commands: [1360, 860, '/app'],
+  commandsAIPhone: [390, 844, '/app'],
+  commandsRecipe: [1340, 850, '/app'],
+  commandsGraphDark: [1280, 800, '/app'],
+  commandsGrammar: [1320, 840, '/app'],
+  commandsMini: [320, 600, '/app'],
+  commandsDaily: [1240, 780, '/app'],
+  commandsEmpty: [390, 844, '/app'],
   find: [1360, 860, '/app'],
   findDark: [1360, 830, '/app'],
   findPhone: [390, 844, '/app'],
@@ -419,6 +427,20 @@ try {
     }
     if (name === 'recentPhone')
       await page.getByRole('button', { name: 'Recent', exact: true }).click()
+    if (name.startsWith('commands')) {
+      await page.keyboard.press('Control+p')
+      const box = page.getByLabel('Search commands')
+      await box.waitFor({ timeout: 4000 })
+      const q = {
+        commandsAIPhone: 'AI',
+        commandsRecipe: 'recipe',
+        commandsGraphDark: 'graph',
+        commandsGrammar: 'grammar',
+        commandsDaily: 'today',
+        commandsEmpty: 'Kansai',
+      }[name]
+      if (q) await box.fill(q)
+    }
     if (name.startsWith('find')) {
       await page.keyboard.press('Control+k')
       if (name === 'findFilters')

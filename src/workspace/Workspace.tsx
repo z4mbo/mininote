@@ -61,6 +61,8 @@ import { Action, IconButton, Mark, Popover, external, mod, usePreference } from 
 import { seek, clearMatch } from './seek'
 import { Sidebar } from './Sidebar'
 import { NewNote } from './NewNote'
+import type { Command } from './commands'
+import { Search } from './Search'
 import { Panels } from './Panels'
 import { defaults, type Preferences, type Panel } from './types'
 import './workspace.css'
@@ -592,7 +594,8 @@ export default function Workspace({ book }: { book: Notebook }) {
       else if (e.code === 'KeyD' && e.altKey && !e.getModifierState('AltGraph')) show('calendar')
       else if (e.code === 'KeyS' && e.altKey && note && !desktop && !demo) show('share')
       else if (k === 'enter' && tex && !printing && !graph && !hasStudy && !ai) typesetPage()
-      else if (k === 'k' || k === 'p') show('search')
+      else if (k === 'p' && !e.altKey) show('commands')
+      else if (k === 'k') show('search')
       else if (k === 's')
         void book.flush().then(() => {
           if (!book.state().error)
@@ -664,6 +667,82 @@ export default function Workspace({ book }: { book: Notebook }) {
     setFocus(false)
     setWriting(false)
     setGraph(false)
+  }
+  function execute({ target, preset }: Command) {
+    show(null)
+    setDrawer(false)
+    function writer() {
+      setGraph(false)
+      setStudy(null)
+      setAI(null)
+      setWriting(false)
+      setFocus(false)
+    }
+    switch (target) {
+      case 'new':
+        create(undefined, '', preset)
+        return
+      case 'today':
+        composeDay(new Date())
+        return
+      case 'graph':
+        toggleGraph()
+        return
+      case 'study':
+        showStudy()
+        return
+      case 'outline':
+        writer()
+        setOutline(!outline || graph || hasStudy)
+        return
+      case 'focus':
+        writer()
+        setOutline(false)
+        print(undefined)
+        setFocus(!focus)
+        return
+      case 'source':
+        writer()
+        toggleSource()
+        return
+      case 'pdf':
+        writer()
+        typesetPage()
+        return
+      case 'favorite':
+        if (note) safe(() => book.favorite(note))
+        return
+      case 'export':
+        if (note) safe(() => exportNote(note))
+        return
+      case 'library':
+        setDrawer(true)
+        return
+      case 'shared':
+        safe(async () => {
+          if (desktop) await external('https://mininote.imbored.fun/app/shared')
+          else {
+            await book.flush()
+            if (book.state().error) throw Error('Save your changes before leaving this vault.')
+            location.assign('/app/shared')
+          }
+        })
+        return
+      case 'recall':
+        askAI()
+        setAI({ selection: '', vaultSearch: true })
+        return
+      case 'ask':
+      case 'flashcards':
+      case 'quiz':
+      case 'grammar':
+      case 'scan':
+      case 'create':
+        askAI(target)
+        return
+      default:
+        show(target)
+    }
   }
   function toggleSidebar() {
     setWriting(false)
@@ -1199,7 +1278,9 @@ export default function Workspace({ book }: { book: Notebook }) {
           {ai && note && !focus && (
             <Suspense fallback={<div className="assistant" />}>
               <Assistant
-                key={note.id + (ai.pair ?? '') + (ai.vaultSearch ? 'vault' : '')}
+                key={
+                  note.id + (ai.pair ?? '') + (ai.vaultSearch ? 'vault' : '') + (ai.initial ?? '')
+                }
                 {...actions}
                 note={note}
                 {...ai}
@@ -1242,7 +1323,25 @@ export default function Workspace({ book }: { book: Notebook }) {
           {toast}
         </div>
       )}
-      {panel === 'discover' && note ? (
+      {panel === 'search' || panel === 'commands' ? (
+        <Search
+          {...actions}
+          firstCommands={panel === 'commands'}
+          run={execute}
+          state={{
+            note,
+            notes,
+            demo,
+            desktop,
+            graph,
+            study: hasStudy,
+            source: !!source,
+            outline,
+            focus,
+            printing: !!printing,
+          }}
+        />
+      ) : panel === 'discover' && note ? (
         <Suspense fallback={null}>
           <Discover
             key={note.id}
