@@ -152,6 +152,47 @@ try {
       /^https:\/\/github.com\/z4mbo\/mininote\/releases\/download\/v/,
     )
   await p.keyboard.press('Escape')
+  const features = p.locator('#features')
+  const modes = features.locator('button')
+  assert.equal(await modes.count(), 5)
+  for (const width of [320, 390, 760, 768, 1024, 1440]) {
+    await p.setViewportSize({ width, height: 820 })
+    await modes.first().click()
+    await modes.first().focus()
+    await p.evaluate(() => document.fonts.ready)
+    for (const key of ['ai', 'graph', 'study', 'write', 'files']) {
+      const current = features.locator('.story-for-' + key)
+      await current.waitFor()
+      await current
+        .locator('img')
+        .evaluateAll((imgs) => Promise.all(imgs.map((img) => img.decode())))
+      assert.equal(await features.locator('[aria-pressed=true]').count(), 1)
+      assert.ok(await p.evaluate(() => document.body.scrollWidth <= innerWidth))
+      assert.ok(
+        await current.evaluate((view) =>
+          Array.from(view.querySelectorAll('.story-page')).every(
+            (page) => page.scrollWidth <= page.clientWidth + 1,
+          ),
+        ),
+        key + ' sheet overflows on ' + width,
+      )
+      if (key === 'ai') {
+        await p.waitForFunction(() => {
+          const line = document.querySelector('.story-thread path')
+          const word = document.querySelector('.story-start span')
+          if (!line || !word) return false
+          const beginning = line.getPointAtLength(0).matrixTransform(line.getScreenCTM())
+          const rect = word.getBoundingClientRect()
+          return beginning.y >= rect.bottom - 0.8 && Math.abs(beginning.x - rect.left) < 4
+        })
+      }
+      await p.keyboard.press('ArrowRight')
+    }
+    await features.locator('.story-for-ai').waitFor()
+  }
+  console.log(
+    'Keyboard navigation, the AI underline and five feature illustrations verified at 320–1440px.',
+  )
   for (const [i, item] of starters.entries()) {
     const width = [320, 390, 540, 768, 1024, 1440][i]
     await p.setViewportSize({ width, height: 820 })

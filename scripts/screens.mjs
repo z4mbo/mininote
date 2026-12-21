@@ -172,6 +172,16 @@ const scenes = {
   graphDark: [1320, 840, '/app?panel=graph'],
   graphPhone: [390, 844, '/app?panel=graph'],
   features: [1320, 940, '/#features'],
+  featuresGraph: [1320, 940, '/#features'],
+  featuresStudy: [1320, 940, '/#features'],
+  featuresBlocks: [1320, 940, '/#features'],
+  featuresFiles: [1320, 940, '/#features'],
+  featuresPhone: [390, 844, '/#features'],
+  featuresGraphPhone: [390, 844, '/#features'],
+  featuresFilesPhone: [390, 844, '/#features'],
+  featuresGraphSmall: [320, 740, '/#features'],
+  featuresSmall: [320, 740, '/#features'],
+  featuresTablet: [788, 894, '/#features'],
   full: [1320, 940, '/'],
 }
 try {
@@ -398,6 +408,20 @@ try {
         await page
           .getByLabel('Search notes')
           .fill(name === 'findDark' ? 'in:Travel #japan' : 'camera')
+    }
+    if (name.startsWith('features')) {
+      const area = page.locator('#features')
+      await area.evaluate((n) => n.scrollIntoView({ block: 'center', behavior: 'instant' }))
+      const idx = ['Graph', 'Study', 'Blocks', 'Files'].findIndex((part) => name.includes(part))
+      if (idx >= 0)
+        await area
+          .locator('.story-index button')
+          .nth(idx + 1)
+          .click()
+      await area
+        .locator('.story-plate img')
+        .evaluateAll((imgs) => Promise.all(imgs.map((img) => img.decode())))
+      await area.evaluate((n) => n.scrollIntoView({ block: 'center', behavior: 'instant' }))
     }
     if (name.startsWith('shelf') || name === 'library' || name === 'openSource') {
       await page

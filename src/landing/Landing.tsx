@@ -3,28 +3,19 @@ import {
   ArrowDownToLine,
   ArrowRight,
   ArrowUpRight,
-  Check,
   ChevronDown,
   Cloud,
   Download,
-  FileText,
-  Folder,
-  FolderOpen,
   HardDrive,
-  Heading2,
-  Link2,
-  ListTodo,
   Menu,
-  Minus,
   Monitor,
   Plus,
-  Quote,
   Server,
-  Type,
   X,
 } from 'lucide-react'
 import { Star, Library, OpenSource, GuideNav } from './Library'
 import { Atmosphere } from './Atmosphere'
+import { Features } from './Features'
 import { tourArt } from './paintings'
 import { Waitlist } from '../Waitlist'
 import { Brand, Dialog, IconButton } from '../ui'
@@ -67,131 +58,6 @@ const questions = [
     'Your Markdown files stay in the folder you chose. Open them with any text editor, or export your browser vault as a ZIP with its folder structure intact.',
   ],
 ]
-
-function Features() {
-  const [active, setActive] = useState(0)
-  const items = [
-    [
-      'Build with blocks',
-      'Type / to add a heading, checklist, quote or table. Drag a block into place, or switch to Markdown and write directly.',
-    ],
-    [
-      'Explore your graph',
-      'Type [[ to link a note. Follow backlinks, trace connections in Graph or ask AI to turn key ideas into linked drafts. Review each word before you save.',
-    ],
-    [
-      'Keep the files',
-      'Choose a folder on your computer. Each note is a plain .md file you can open, move or back up with tools you already use.',
-    ],
-  ]
-  return (
-    <section id="features" className="section features reveal">
-      <div>
-        <h2>
-          Make room for <em>ideas.</em>
-        </h2>
-        <div className="feature-rows">
-          {items.map(([name, detail], i) => (
-            <button key={name} onClick={() => setActive(i)} aria-expanded={i === active}>
-              <span className="feature-name">
-                <span>{name}</span>
-                {i === active ? <Minus size={17} /> : <Plus size={17} />}
-              </span>
-              <span className="feature-detail">
-                <span>{detail}</span>
-              </span>
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className={'feature-art art-' + active} aria-hidden="true">
-        <picture>
-          <source
-            media="(max-width: 760px)"
-            srcSet={['/site/lake.webp', '/site/moonrise.webp', '/site/spring.webp'][active]}
-          />
-          <img
-            alt=""
-            className="feature-background"
-            loading="lazy"
-            decoding="async"
-            fetchPriority="low"
-            src={['/hero.webp', '/site/moonrise.webp', '/site/spring-wide.webp'][active]}
-          />
-        </picture>
-        <div className="feature-mini" key={active}>
-          {active === 0 ? (
-            <>
-              <div className="mini-title">Sunday plans</div>
-              <div className="mini-input">
-                /<i />
-              </div>
-              <div className="mini-commands">
-                <div>
-                  <Type />
-                  Text
-                </div>
-                <div>
-                  <Heading2 />
-                  Heading 2
-                </div>
-                <div className="chosen">
-                  <ListTodo />
-                  To-do list <Check />
-                </div>
-                <div>
-                  <Quote />
-                  Quote
-                </div>
-              </div>
-            </>
-          ) : active === 1 ? (
-            <>
-              <div className="mini-title">In the mountains</div>
-              <p>
-                Clear skies in the morning. A few new places for the <span>[[Travel journal]]</span>
-                .
-              </p>
-              <div className="mini-link">
-                <Link2 />
-                Travel journal <ArrowUpRight />
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="mini-files">
-                <div>
-                  <FolderOpen />
-                  Personal
-                </div>
-                <div>
-                  <Folder />
-                  Journal
-                </div>
-                <div>
-                  <FolderOpen />
-                  Travel
-                </div>
-                <div>
-                  <FileText />
-                  Kyoto in spring.md
-                </div>
-                <div>
-                  <FileText />
-                  Packing list.md
-                </div>
-                <div>
-                  <FileText />
-                  Ideas.md
-                </div>
-              </div>
-            </>
-          )}
-        </div>
-      </div>
-    </section>
-  )
-}
 
 function Pricing({ join }: { join: () => void }) {
   return (
