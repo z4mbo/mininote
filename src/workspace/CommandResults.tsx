@@ -114,6 +114,7 @@ export function CommandResults({
     ((current.group === 'Ask AI' && current.target !== 'recall') ||
       [
         'outline',
+        'cook',
         'cover',
         'source',
         'focus',

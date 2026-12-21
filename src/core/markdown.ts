@@ -22,7 +22,7 @@ export function* indentedCode(text: string) {
   }
 }
 
-export function proseMask(text: string) {
+export function proseMask(text: string, keepInline = false) {
   const base = text
     .replace(/^\uFEFF?---\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)(?=\r?\n|$)/, outside)
     .replace(
@@ -35,7 +35,11 @@ export function proseMask(text: string) {
     result += base.slice(offset, at) + '\0'.repeat(value.length)
     offset = at + value.length
   }
-  return (offset ? result + base.slice(offset) : base).replace(
+  const blocks = offset ? result + base.slice(offset) : base
+  // Reading views must preserve measurements, inline code and quantity notation.
+  if (keepInline)
+    return blocks.replace(/<!--[\s\S]*?(?:-->|(?![\s\S]))|%%[\s\S]*?(?:%%|(?![\s\S]))/g, outside)
+  return blocks.replace(
     /<!--[\s\S]*?(?:-->|(?![\s\S]))|%%[\s\S]*?(?:%%|(?![\s\S]))|^[ \t]*\$\$[\s\S]*?(?:\$\$[ \t]*\r?$|(?![\s\S]))|(\x60+)[^\n\x60]*?\1|\$(?!\s)(?:\\.|[^\n$\\])+\$/gm,
     outside,
   )

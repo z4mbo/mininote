@@ -203,6 +203,18 @@ try {
     await guide.click()
     await p.locator('article').waitFor()
     assert.ok(await p.evaluate(() => document.body.scrollWidth <= innerWidth))
+    if (item.slug === 'recipe-book') {
+      await p.getByRole('button', { name: 'Try cooking mode' }).click()
+      await p.locator('.prep-checks label').first().click()
+      assert.equal(await p.locator('.prep-progress span').textContent(), '1 of 6 ready')
+      if (await p.locator('.recipe-start-steps').isVisible())
+        await p.locator('.recipe-start-steps').click()
+      await p.locator('.recipe-start').click()
+      await p.locator('.recipe-next').click()
+      await p.locator('.recipe-clock').waitFor()
+      await p.getByLabel('Cancel timer', { exact: true }).click()
+      await p.getByRole('button', { name: 'Close cooking mode' }).click()
+    }
     await p.locator('.guide-actions a').first().click()
     await p.locator('.compose').waitFor()
     assert.equal(await p.locator('#template').inputValue(), item.slug)

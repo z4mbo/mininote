@@ -1,3 +1,4 @@
+import { showCook } from './cook-demo.mjs'
 import { showSync } from './sync-demo.mjs'
 import { showProof } from './proof-demo.mjs'
 import { preview } from 'vite'
@@ -70,6 +71,15 @@ const scenes = {
   tagsDark: [1280, 790, '/app?panel=notes'],
   recentPhone: [390, 844, '/app?panel=notes'],
   pinned: [1440, 900, '/app?panel=notes'],
+  cook: [1370, 880, '/app'],
+  cookTablet: [840, 723, '/app'],
+  cookMenu: [1280, 790, '/app'],
+  cookDark: [1200, 780, '/app'],
+  cookPrepPhone: [390, 844, '/app'],
+  cookStepPhone: [390, 844, '/app'],
+  cookTimerPhone: [390, 844, '/app'],
+  cookFinish: [1360, 820, '/app'],
+  cookMini: [320, 600, '/app'],
   commands: [1360, 860, '/app'],
   commandsAIPhone: [390, 844, '/app'],
   commandsRecipe: [1340, 850, '/app'],
@@ -427,6 +437,7 @@ try {
     }
     if (name === 'recentPhone')
       await page.getByRole('button', { name: 'Recent', exact: true }).click()
+    if (name.startsWith('cook')) await showCook(page, name, width)
     if (name.startsWith('commands')) {
       await page.keyboard.press('Control+p')
       const box = page.getByLabel('Search commands')

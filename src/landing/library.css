@@ -433,6 +433,22 @@
   padding: 0 10.5% 10.5%;
   margin-top: -17px;
 }
+.sample-content .try-cooking {
+  margin-top: 18px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #a54224;
+  font-size: 14px;
+  font-weight: 530;
+}
+.try-cooking svg:last-child {
+  transition: translate 0.24s var(--ease);
+}
+.try-cooking:hover svg:last-child {
+  translate: 4px 0;
+}
 .sample-content h2 {
   text-wrap: balance;
   font: 495 clamp(31px, 2.68vw, 44px)/1.08 var(--display);

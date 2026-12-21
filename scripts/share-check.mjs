@@ -1,5 +1,6 @@
 // Optional integration test. Uses synthetic accounts and a configured passkey origin.
 import { chromium, expect } from '@playwright/test'
+import { pasta } from '../src/landing/pasta.ts'
 import { AxeBuilder } from '@axe-core/playwright'
 import { mkdir } from 'node:fs/promises'
 import assert from 'node:assert/strict'
@@ -202,8 +203,25 @@ try {
   console.log(
     'Selective publishing kept the public title and previous edits and blocked a stale second window',
   )
+  await btn(a, 'Review update').click()
+  await btn(a, 'Review copy').click()
+  await btn(a, 'Edit copy').click()
+  await publicName.fill('Spaghetti al limone')
+  await payload.fill(pasta)
+  await btn(a, 'Review copy').click()
+  await btn(a, 'Update copy').click()
+  await btn(c, 'Cook this recipe').waitFor()
+  await shot(c, 'readerRecipe')
+  await btn(c, 'Cook this recipe').click()
+  await c.locator('.prep-checks label').first().click()
+  await expect(c.locator('.prep-progress')).toContainText('1 of 6 ready')
+  await btn(c, 'Start cooking').click()
+  await btn(c, 'Start timer for 9 minutes').click()
+  await shot(c, 'readerCook')
   await btn(a, 'Unpublish').click()
   await btn(a, 'Turn off link').click()
+  await expect(c.locator('.cook-dialog')).toHaveCount(0)
+  console.log('Anonymous recipe view closed with the revoked snapshot')
   await expect(c.locator('h1')).toContainText('available')
   publication = null
   console.log('Snapshot isolation, update and live revocation verified')

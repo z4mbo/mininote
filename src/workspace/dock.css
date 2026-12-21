@@ -176,6 +176,15 @@
 .note-menu .menu-file small {
   font-size: 12px;
 }
+.note-menu .action.start-cooking {
+  background: var(--tint);
+  color: var(--accent-fg);
+  margin: 3px auto 10px;
+  padding-block: 11px;
+}
+.note-menu .action.start-cooking:hover {
+  background: var(--hover);
+}
 .menu-quick {
   display: flex;
   align-items: center;

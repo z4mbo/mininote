@@ -1,9 +1,10 @@
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import { lazy, Suspense, useState, type CSSProperties, type ReactNode } from 'react'
 import {
   ArrowDownToLine,
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
+  CookingPot,
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react'
@@ -12,6 +13,9 @@ import { starters, type Starter } from '../core/starters'
 import { coverUrl, prints } from '../core/catalog'
 import { Brand } from '../ui'
 import { guides } from './guides'
+
+import { pasta } from './pasta'
+const Cooking = lazy(() => import('../cook/Cooking'))
 
 export const repo = 'https://github.com/z4mbo/mininote'
 const chapters = [
@@ -160,6 +164,7 @@ export function GuideNav({ active }: { active?: Starter }) {
 function ExamplePage({ item }: { item: Starter }) {
   const guide = guides[item.slug]
   const artist = prints.find((p) => p.id === item.art)!
+  const [cooking, open] = useState(false)
   return (
     <figure className="sample-page">
       <div className="sample-cover">
@@ -180,6 +185,18 @@ function ExamplePage({ item }: { item: Starter }) {
             </p>
           )
         })}
+        {item.slug === 'recipe-book' && (
+          <button className="try-cooking" onClick={() => open(true)}>
+            <CookingPot size={17} />
+            Try cooking mode
+            <ArrowRight size={15} />
+          </button>
+        )}
+        {cooking && (
+          <Suspense fallback={<span role="status">Opening…</span>}>
+            <Cooking name={guide.example} cover={item.art} text={pasta} close={() => open(false)} />
+          </Suspense>
+        )}
       </div>
       <figcaption>
         <a href={artist.source} target="_blank" rel="noreferrer">

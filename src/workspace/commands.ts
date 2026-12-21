@@ -4,6 +4,7 @@ import {
   CalendarPlus,
   CheckCheck,
   CodeXml,
+  CookingPot,
   CopyPlus,
   Download,
   FilePenLine,
@@ -42,6 +43,7 @@ import type { Task } from '../ai/tasks'
 import type { Note } from '../core/model'
 import { dirname, isTex, title } from '../core/paths'
 import { starters } from '../core/starters'
+import { asRecipe } from '../cook/recipe'
 import { templatesOf } from '../core/templates'
 import type { Panel } from './types'
 
@@ -115,6 +117,15 @@ export function catalog({
     out.push({ target, group, icon, label, hint, alias, shortcut, preset, art, folder })
   }
   const tex = !!note && isTex(note.path)
+  if (note && !tex && asRecipe(note.text))
+    add(
+      'cook',
+      'Write',
+      CookingPot,
+      'Cook this recipe',
+      'Check off ingredients and follow the steps. Your note stays exactly as you wrote it.',
+      'recipe ingredients directions kitchen time timer ricetta cucina ingredienti preparazione',
+    )
   if (note)
     add(
       'recall',

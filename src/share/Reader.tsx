@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { asRecipe } from '../cook/recipe'
 import { ConvexProvider, ConvexReactClient, useQuery } from 'convex/react'
 import { EditorContent, useEditor } from '@tiptap/react'
-import { ArrowUpRight, Download } from 'lucide-react'
+import { CookingPot, ArrowUpRight, Download } from 'lucide-react'
 import { api } from '../../convex/_generated/api'
 import { editorExtensions, sourceRecommended } from '../editor/extensions'
 import { PageArt } from './PageArt'
@@ -15,6 +16,7 @@ import '../workspace/workspace.css'
 import '../workspace/writing.css'
 import '../workspace/covers.css'
 
+const Cooking = lazy(() => import('../cook/Cooking'))
 export default function Reader() {
   usePageTheme()
   const [client] = useState(() => (endpoint ? new ConvexReactClient(endpoint) : null))
@@ -34,6 +36,7 @@ export default function Reader() {
   )
 }
 function Published() {
+  const [cooking, open] = useState(false)
   const slug = location.pathname.split('/')[2]
   const snapshot = useQuery(api.publications.read, { slug: slug ?? '' })
   useEffect(() => {
@@ -60,6 +63,27 @@ function Published() {
         {cover && <PageArt id={cover} y={coverY} />}
         <article className={'paper ' + (cover ? 'has-cover' : '')}>
           <h1 className="note-title">{title}</h1>
+          {format === 'md' && asRecipe(markdown) && (
+            <button
+              type="button"
+              className="button quiet published-cook"
+              onClick={() => open(true)}
+            >
+              <CookingPot />
+              Cook this recipe
+            </button>
+          )}
+          {cooking && (
+            <Suspense fallback={null}>
+              <Cooking
+                name={title}
+                text={markdown}
+                cover={cover}
+                coverY={coverY}
+                close={() => open(false)}
+              />
+            </Suspense>
+          )}
           {raw ? (
             <pre className="shared-source">{markdown}</pre>
           ) : (

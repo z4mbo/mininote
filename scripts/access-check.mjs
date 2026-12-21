@@ -1,4 +1,5 @@
 import { showSync } from './sync-demo.mjs'
+import { showCook } from './cook-demo.mjs'
 import { showProof } from './proof-demo.mjs'
 import { chromium } from '@playwright/test'
 import { AxeBuilder } from '@axe-core/playwright'
@@ -21,6 +22,8 @@ const targets = {
   search: '/app',
   commands: '/app',
   commandFiltered: '/app',
+  cookPrepPhone: '/app',
+  cookTimerPhone: '/app',
   calendar: '/app?panel=calendar',
   daily: '/app?panel=calendar',
   dailyDefaults: '/app?panel=calendar',
@@ -91,6 +94,7 @@ try {
           }
         }
         if (name.startsWith('sync')) await showSync(p, name)
+        if (name.startsWith('cook')) await showCook(p, name, phone ? 390 : 1290)
         if (name.startsWith('proof')) await showProof(p, name)
         if (path.endsWith('panel=calendar')) await p.locator('.calendar-agenda').waitFor()
         if (name === 'daily') await p.getByText('Write an entry').click()

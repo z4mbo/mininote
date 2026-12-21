@@ -23,6 +23,7 @@ import {
   Check,
   Cloud,
   CodeXml,
+  CookingPot,
   Copy,
   Download,
   FileText,
@@ -46,6 +47,7 @@ import {
 import { ToolDock } from './ToolDock'
 import { dailyPlan, readDay } from '../core/days'
 import { starterFor } from '../core/starters'
+import { asRecipe } from '../cook/recipe'
 import { parseDeck } from '../study/decks'
 import { locate, type Passage } from '../ai/passage'
 import type { Task } from '../ai/tasks'
@@ -70,6 +72,7 @@ import './writing.css'
 import './library.css'
 const Outline = lazy(() => import('./Outline'))
 const Discover = lazy(() => import('./Discover'))
+const Cooking = lazy(() => import('../cook/Cooking'))
 const Calendar = lazy(() => import('./Calendar'))
 const Typeset = lazy(() => import('../latex/Typeset'))
 const ShareDialog = lazy(() => import('../share/ShareDialog'))
@@ -950,6 +953,11 @@ export default function Workspace({ book }: { book: Notebook }) {
                   onClick={() => book.favorite(note)}
                 />
               </div>
+              {!tex && asRecipe(note.text) && (
+                <Action icon={CookingPot} className="start-cooking" onClick={() => show('cook')}>
+                  Cook this recipe
+                </Action>
+              )}
               <div className="menu-quick">
                 <button
                   aria-label={note.cover ? 'Change cover' : 'Add cover'}
@@ -1352,6 +1360,17 @@ export default function Workspace({ book }: { book: Notebook }) {
               askAI()
               setAI({ initial: pair ? 'ask' : 'scan', selection: '', pair })
             }}
+          />
+        </Suspense>
+      ) : panel === 'cook' && note ? (
+        <Suspense fallback={null}>
+          <Cooking
+            key={note.id}
+            name={title(note.path)}
+            text={note.text}
+            cover={note.cover}
+            coverY={note.coverY}
+            close={() => show(null)}
           />
         </Suspense>
       ) : panel === 'calendar' ? (

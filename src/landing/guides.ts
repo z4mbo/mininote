@@ -95,7 +95,7 @@ export const guides: Record<Starter['slug'], Guide> = {
   'recipe-book': {
     title: 'Build a personal recipe book in Markdown',
     description:
-      'Keep ingredients, cooking steps and the changes you make in one searchable recipe book. Use a free Markdown recipe template and save it locally.',
+      'Build a searchable recipe book with a free Markdown template. Check ingredients and cook one step at a time on your phone, even offline.',
     opening: 'Keep a recipe',
     emphasis: 'book.',
     intro:
@@ -117,6 +117,10 @@ export const guides: Record<Starter['slug'], Guide> = {
       [
         'Write for the next cook',
         'Use the ingredients checklist for the shop and numbered steps for the kitchen. Keep temperatures, timings and quantities close to the step where they matter. Use a photo of your finished dish as the cover.',
+      ],
+      [
+        'Cook from your phone',
+        'When your Ingredients and Method sections are filled in, open Note options and choose Cook this recipe. Tick off ingredients as you go, then swipe through the steps. Tap a time such as 9 minutes for a visual countdown while the recipe is open. The checklist resets when you close it, so your original file stays clean.',
       ],
       [
         'Keep your changes',
