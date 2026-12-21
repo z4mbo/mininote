@@ -114,10 +114,16 @@ const scenes = {
   dockPhone: [390, 844, '/app'],
   dockDark: [1280, 830, '/app'],
   outline: [1350, 860, '/app'],
+  outlineLong: [1350, 860, '/app'],
+  outlineLongPhone: [390, 844, '/app'],
+  outlineTex: [1340, 850, '/app'],
+  outlineEmptyPhone: [390, 844, '/app'],
   outlineDark: [1250, 830, '/app'],
   outlinePhone: [390, 844, '/app'],
   outlineMini: [320, 610, '/app'],
   outlineSource: [1350, 860, '/app'],
+  outlineLinks: [1340, 850, '/app'],
+  outlineLinksPhone: [390, 844, '/app'],
   more: [1350, 840, '/app'],
   morePhone: [390, 844, '/app'],
   sync: [1320, 895, '/app?panel=sync'],
@@ -512,12 +518,83 @@ try {
     if (name === 'graphHover') await page.getByLabel('Open Travel photography').hover()
     if (name === 'graphTags') await page.getByRole('button', { name: 'Tags', exact: true }).click()
     if (name === 'graphNearby') await page.getByRole('button', { name: 'This note' }).click()
+    if (name.startsWith('outlineLong')) {
+      const diary = [
+        '## A room above the river',
+        'From the futon I could tell it had rained. The first bicycles made a soft tearing sound as they passed under the window.',
+        '### Before breakfast',
+        'A pencil, a roll of film and a handful of coins. Everything else on my [[Packing list]] stayed on the windowsill.',
+        'A woman in a yellow apron came out of the bakery with a shallow bowl. She fed three cats, one at a time.',
+        '## Walking without a map',
+        'For the first hour I followed the river north. Every few minutes a heron drew its legs up into its belly and carried on ahead of me.',
+        '### The first turn',
+        'At the stone bridge I put the map away. One rule for the rest of the morning: turn whenever I hear something I can’t place.',
+        'The first sound was a bell. I found it outside a bicycle shop, hanging from a string beside the door.',
+        '> Remember the sound before taking the photograph.',
+        '### An open window',
+        'On the second floor of a narrow house, someone was practising the same four notes on a piano. I waited across the road for the fifth.',
+        '## The canal at noon',
+        'A bench under the cherry trees. Two schoolchildren in identical caps were trying to catch petals on their sleeves.',
+        '### Light on water',
+        'The photographs in [[Travel photography]] are all too still. Next time I want to leave the shutter open just long enough for the water to move.',
+        '### A roll of film',
+        'Six frames left. I used the first four on the same pair of swallows above a row of blue roofs.',
+        '## Back by the river',
+        'By dusk the water had turned the colour of the paper in this notebook. I left the last two frames for tomorrow.',
+      ]
+      await page.keyboard.press('Control+Shift+e')
+      await page.locator('.paper textarea.source').fill(diary.join('\n\n'))
+      await page.keyboard.press('Control+Shift+e')
+      await page.locator('.paper .prose').waitFor()
+    }
+    if (name === 'outlineTex' || name === 'outlineEmptyPhone') {
+      await page.keyboard.press('Control+Shift+m')
+      await page
+        .getByLabel('New note title')
+        .fill(name === 'outlineTex' ? 'A study of sound' : 'Field notes')
+      if (name === 'outlineTex') {
+        await page.getByLabel('File format').selectOption('.tex')
+        await page.getByRole('button', { name: 'Create document', exact: true }).click()
+        await page
+          .getByLabel('LaTeX source', { exact: true })
+          .fill(
+            [
+              '\\documentclass{article}',
+              '\\usepackage{amsmath}',
+              '\\begin{document}',
+              '\\section{A vibrating string}',
+              'We pluck the string once and listen as the sound fades.',
+              '\\subsection{The wave equation}',
+              'Write $u(x,t)$ for the displacement at position $x$ and time $t$.',
+              '\\[\\frac{\\partial^2 u}{\\partial t^2}=c^2\\frac{\\partial^2 u}{\\partial x^2}\\]',
+              '\\subsection{Boundary conditions}',
+              'Both ends of the string stay fixed.',
+              '\\section{Harmonics}',
+              'For a string of length $L$, the possible frequencies are',
+              '\\[ f_n=\\frac{nc}{2L},\\quad n=1,2,\\ldots \\]',
+              '\\end{document}',
+            ].join('\n\n'),
+          )
+      } else {
+        await page.getByRole('button', { name: 'Create note', exact: true }).click()
+        await page.locator('.paper .prose').waitFor()
+      }
+    }
     if (name.startsWith('more') || name.startsWith('outline')) {
       if (name === 'outlineSource') await page.keyboard.press('Control+Shift+e')
-      await page.getByLabel('Note options').click()
+      const shortcut = /^outline(Long|Tex|Empty)/.test(name)
+      if (!shortcut) await page.getByLabel('Note options').click()
       if (name.startsWith('outline')) {
-        await page.getByLabel('Outline and backlinks').click()
+        if (shortcut) await page.keyboard.press('Control+Alt+o')
+        else await page.getByLabel('Outline and backlinks').click()
         await page.locator('.outline').waitFor({ timeout: 3800 })
+        if (name === 'outlineLong' || name === 'outlineTex')
+          await page
+            .getByRole('navigation', { name: 'On this page' })
+            .getByRole('button', { name: name === 'outlineLong' ? 'The first turn' : 'Harmonics' })
+            .click()
+        if (name.startsWith('outlineLinks'))
+          await page.locator('.outline-switch button').last().click()
       }
     }
     if (name === 'attach') {

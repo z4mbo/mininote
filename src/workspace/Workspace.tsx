@@ -52,7 +52,7 @@ import type { Task } from '../ai/tasks'
 import { Blocks } from '../editor/Blocks'
 import { sourceRecommended } from '../editor/extensions'
 import { desktop } from '../core/disk'
-import { linkIndex, references } from '../core/links'
+import { linkIndex } from '../core/links'
 import { wordsIn, type Note } from '../core/model'
 import { message, Notebook } from '../core/store'
 import { title, isTex, dirname, basename, cleanTitle } from '../core/paths'
@@ -66,6 +66,7 @@ import { defaults, type Preferences, type Panel } from './types'
 import './workspace.css'
 import './writing.css'
 import './library.css'
+const Outline = lazy(() => import('./Outline'))
 const Discover = lazy(() => import('./Discover'))
 const Calendar = lazy(() => import('./Calendar'))
 const Typeset = lazy(() => import('../latex/Typeset'))
@@ -133,69 +134,6 @@ function Source({
       {field}
       {ink && <SourceInk value={note.text} />}
     </div>
-  )
-}
-
-function Outline({
-  note,
-  notes,
-  open,
-  close,
-  wrapper,
-}: {
-  note: Note
-  notes: Note[]
-  open: (id: string) => void
-  close: () => void
-  wrapper: React.RefObject<HTMLDivElement | null>
-}) {
-  const headings = [...note.text.matchAll(/^(#{1,6})\s+(.+)$/gm)]
-  const resolve = linkIndex(notes)
-  const incoming = notes.filter(
-    (n) =>
-      !n.trashed &&
-      n.id !== note.id &&
-      !isTex(n.path) &&
-      references(n.text).some(({ value, kind }) => resolve(value, n.path, kind)?.id === note.id),
-  )
-  function jump(i: number) {
-    const container = wrapper.current!
-    const section = container.querySelectorAll('.prose :is(h1,h2,h3,h4,h5,h6)')[i]
-    const source = container.querySelector<HTMLTextAreaElement>('textarea.source')
-    if (section) section.scrollIntoView({ block: 'start', behavior: 'smooth' })
-    else if (source) {
-      source.focus()
-      source.setSelectionRange(headings[i].index, headings[i].index + headings[i][0].length)
-    }
-    if (container.offsetWidth < 520) close()
-  }
-  return (
-    <aside className="outline" aria-label="Note outline">
-      <div className="outline-heading">
-        Outline
-        <IconButton icon={X} label="Close outline" onClick={close} />
-      </div>
-      {!headings.length && <p>No headings yet</p>}
-      {headings.map((h, i) => (
-        <button
-          key={i}
-          style={{ paddingLeft: 8 + Math.max(0, h[1].length - 2) * 12 }}
-          onClick={() => jump(i)}
-        >
-          {h[2].replace(/[*_]/g, '')}
-        </button>
-      ))}
-      <div className="outline-heading">
-        Backlinks <span>{incoming.length}</span>
-      </div>
-      {!incoming.length && <p>Link here from another note with [[{title(note.path)}]].</p>}
-      {incoming.map((n) => (
-        <button key={n.id} onClick={() => open(n.id)}>
-          <FileText size={14} />
-          {title(n.path)}
-        </button>
-      ))}
-    </aside>
   )
 }
 
@@ -327,6 +265,13 @@ export default function Workspace({ book }: { book: Notebook }) {
       selectedSource: selection ? note?.text : undefined,
       initial: tex && initial === 'scan' ? undefined : initial,
     })
+  }
+  function toggleOutline() {
+    setAI(null)
+    setMenu(false)
+    setWriting(false)
+    setFocus(false)
+    setOutline(!outline)
   }
   function toggleAI() {
     if (ai) setAI(null)
@@ -630,6 +575,7 @@ export default function Workspace({ book }: { book: Notebook }) {
             print(undefined)
             return
           }
+          if (!menu && !drawer) setOutline(false)
           setMenu(false)
           setFocus(false)
           setDrawer(false)
@@ -659,6 +605,15 @@ export default function Workspace({ book }: { book: Notebook }) {
             )
         })
       else if (k === '\\') toggleSidebar()
+      else if (
+        e.code === 'KeyO' &&
+        e.altKey &&
+        !e.getModifierState('AltGraph') &&
+        note &&
+        !graph &&
+        !hasStudy
+      )
+        toggleOutline()
       else if (k === 'g' && e.shiftKey && note && !tex) show('discover')
       else if (k === 'g') toggleGraph()
       else if (k === 'l' && e.shiftKey) showStudy()
@@ -948,11 +903,8 @@ export default function Workspace({ book }: { book: Notebook }) {
                 )}
                 <button
                   aria-label="Outline and backlinks"
-                  onClick={() => {
-                    setAI(null)
-                    setOutline(!outline)
-                    setMenu(false)
-                  }}
+                  aria-pressed={outline}
+                  onClick={toggleOutline}
                 >
                   <ListTree />
                   Outline
@@ -1257,15 +1209,26 @@ export default function Workspace({ book }: { book: Notebook }) {
               />
             </Suspense>
           )}
-          {!ai && outline && note && !focus && (
-            <Outline
-              key={note.id}
-              note={note}
-              notes={notes}
-              open={open}
-              close={() => setOutline(false)}
-              wrapper={paper}
-            />
+          {!ai && outline && note && !focus && !graph && !hasStudy && (
+            <Suspense fallback={null}>
+              <Outline
+                key={note.id}
+                note={note}
+                notes={notes}
+                open={open}
+                close={() => setOutline(false)}
+                wrapper={paper}
+                source={source}
+                graph={() => {
+                  setOutline(false)
+                  toggleGraph()
+                }}
+                discover={() => {
+                  setOutline(false)
+                  show('discover')
+                }}
+              />
+            </Suspense>
           )}
         </div>
         {writing && !focus && !ai && (

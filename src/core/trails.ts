@@ -80,7 +80,7 @@ export function pathsFrom(graph: NoteGraph, start: string) {
   }
 }
 
-function plain(text: string) {
+export function plain(text: string) {
   return text
     .replace(/^\s*(?:#+\s+|[-*] (?:\[[x ]\]\s*)?|> )/, '')
     .replace(

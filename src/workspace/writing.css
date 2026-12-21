@@ -250,11 +250,6 @@
 .workspace .scrim {
   background: #2519090a;
 }
-.workspace .outline {
-  margin: 24px 12px 24px 0;
-  border-radius: 16px;
-  border: 1px solid var(--line);
-}
 @container (max-width:1110px) {
   .workspace .assistant {
     inset: 0 0 0 auto;

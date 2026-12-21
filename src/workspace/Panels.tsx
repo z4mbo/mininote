@@ -40,6 +40,7 @@ const shortcutRows = [
   ['New note', mod + 'Shift+M'],
   ['Graph', mod + 'G'],
   ['Find connections', mod + 'Shift+G'],
+  ['Outline and backlinks', mod + 'Alt+O'],
   ['Save now', mod + 'S'],
   ...(!desktop ? [['Share note', mod + 'Alt+S']] : []),
   ['Study', mod + 'Shift+L'],

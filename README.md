@@ -65,6 +65,7 @@ Use Command in place of Ctrl on macOS.
 | Switch Markdown source · Insert equation       | `Ctrl Shift E` · `Ctrl /`                   |
 | Link selected words · Preview a link · Open it | `Ctrl Shift K` · `Alt Enter` · `Ctrl Enter` |
 | Graph · Find connections                       | `Ctrl G` · `Ctrl Shift G`                     |
+| Outline and backlinks                         | `Ctrl Alt O`                                  |
 | Study · Calendar                               | `Ctrl Shift L` · `Ctrl Alt D`                 |
 | Ask AI · Ask your vault                        | `Ctrl J` · `Ctrl Shift J`                   |
 | Share on the web · Settings                    | `Ctrl Alt S` · `Ctrl ,`                     |

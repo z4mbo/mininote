@@ -37,6 +37,7 @@ const targets = {
   syncToFolder: '/app?panel=sync',
   syncMerge: '/app?panel=sync',
   recall: '/app',
+  outline: '/app',
   more: '/app',
   settings: '/app',
   covers: '/app',
@@ -72,6 +73,10 @@ try {
           await p.locator('.related-spread').waitFor()
           if (name === 'discoverConfirm')
             await p.getByRole('button', { name: 'Link notes', exact: true }).click()
+        }
+        if (name === 'outline') {
+          await p.keyboard.press('Control+Alt+o')
+          await p.locator('.outline-nav').waitFor()
         }
         if (name.startsWith('scan')) {
           await p.getByText('Find connections', { exact: true }).click()
