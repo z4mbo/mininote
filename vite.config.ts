@@ -59,6 +59,7 @@ export default defineConfig({
       '@convex-dev/auth/methods/username-passkey/react',
       '@convex-dev/prosemirror-sync/tiptap',
       'prosemirror-collab',
+      'pdfjs-dist',
     ],
   },
   server: {

@@ -1,0 +1,101 @@
+{
+  "release": "https://packages.siglum.org/releases/tl2026-0cc2592f50103429",
+  "files": {
+    "worker.js": {
+      "size": 129880,
+      "sha256": "8eadd5609ef98040768b36fd803d2f3c38b8bc45186f89e97ce0538459bc531d"
+    },
+    "wasm/busytex.js": {
+      "size": 299658,
+      "sha256": "036ecf65da27d4ac611d2864d60b3422af17d6093f386c260675e53c52c55636"
+    },
+    "wasm/busytex.wasm": {
+      "size": 32282976,
+      "sha256": "76646057f2178846311c3ed121a0028ccf7e647f01a5df2d1d3b1523446d49f1"
+    },
+    "bundles/file-manifest.json": {
+      "size": 977916,
+      "sha256": "fbb47cb69e18932d0c294e2b49c778d7901cec345863d961e1a478700f3aa658"
+    },
+    "bundles/core.data.gz": {
+      "size": 784276,
+      "sha256": "bd1f196b91ab9fd5e20a0965bc51a8b181bd2bdc21c16e008d4f44a03f17581f"
+    },
+    "bundles/fmt-pdflatex.data.gz": {
+      "size": 2258515,
+      "sha256": "9dd2789c8ffdb95dbf7962ccc4d7a0ac3acf1d7abe0d6a5f35a0bf832931d544"
+    },
+    "bundles/l3.data.gz": {
+      "size": 304494,
+      "sha256": "ed051900e2e713b742dc33c10b744e9b99d69e8226ed870c0b24d49a0fe79931"
+    },
+    "bundles/fonts-cm.data.gz": {
+      "size": 4068426,
+      "sha256": "ca40ab0b4ec6aef920e3a4588816fcc666b367bbf856c1adab49102423480cf5"
+    },
+    "bundles/fonts-misc.data.gz": {
+      "size": 721580,
+      "sha256": "2a57f1c4e5c0748320bc1d218abd694106c93ba18fcecdf53ae39d814a8274eb"
+    },
+    "bundles/fonts-lm-tfm.data.gz": {
+      "size": 622707,
+      "sha256": "fceb97b06f2a701b8bb490538b727d4496744b01650f4b2dd1ce139124d4638c"
+    },
+    "bundles/fonts-lm-type1.data.gz": {
+      "size": 9007354,
+      "sha256": "7b743224696bd8aeffef3ff419850ec16ccba38ebe0abe3576c66e5f16fc42bb"
+    },
+    "bundles/dvips.data.gz": {
+      "size": 18352,
+      "sha256": "766e5b102c55f0078d80226f1961ec8eac1ec5b0ff857b3fb9d9c1f838fe0068"
+    },
+    "bundles/extra-maps.data.gz": {
+      "size": 59854,
+      "sha256": "570124e5f08ab9c44bd6a2f1a060a4ca1d3685cce08fe5cbd32a740f5ae7438f"
+    },
+    "bundles/amsmath.data.gz": {
+      "size": 122952,
+      "sha256": "cb41d14aad13c55eb77ec336f3220ba92413e4a4ce884f81ccc27c309b024e56"
+    },
+    "bundles/extra.data.gz": {
+      "size": 140536,
+      "sha256": "8f44214499ef6efff1fe1d5d3591ba468ea03e39b007adce564b3b5c8306f456"
+    },
+    "bundles/fonts-cmextra.data.gz": {
+      "size": 31300,
+      "sha256": "dffe6c3d072999756c0ab01871858b0c7fc6923e6d40ba9c7fc59bd237a20aa3"
+    },
+    "bundles/fonts-symbols.data.gz": {
+      "size": 23706,
+      "sha256": "601fb7aeb5677674d5d94d28d931a430d24a9da896059100445ac9debb4e548f"
+    },
+    "bundles/fonts-euler.data.gz": {
+      "size": 24710,
+      "sha256": "46481f91db9cc23cbd0f63f9ca4762878c9de9bff7573bfb31bd0c88cd6f0a71"
+    },
+    "bundles/babel.data.gz": {
+      "size": 421704,
+      "sha256": "518019c2eb301bdfa9fbe6604f89893cf105c6f21d59805f66708df2558a0140"
+    },
+    "bundles/graphics.data.gz": {
+      "size": 29807,
+      "sha256": "af40eb522e15bc43efcda15be7341b54f9c5766f9dce5ad8f91414868d13c800"
+    },
+    "bundles/hyperref.data.gz": {
+      "size": 186707,
+      "sha256": "d7574c37fe43a0e591c5cbd56ac276fd6c8232e291ec3e02001f8a334e807d78"
+    },
+    "bundles/tex-generic.data.gz": {
+      "size": 1131125,
+      "sha256": "3f7ed847264613ff9c02c2ffed48c2a61520ae288949b6a38675058c63dc69a2"
+    },
+    "bundles/tex-latex-misc.data.gz": {
+      "size": 1427074,
+      "sha256": "4db8dbc35c535a38ac766ab8241cdad22ab741a135fc7b426fa5e4225905e3f7"
+    },
+    "bundles/utils.data.gz": {
+      "size": 15336,
+      "sha256": "9fc02bc667ef12195b55d01cfabb37ba75bf475a69d44231ed601617d05ae34d"
+    }
+  }
+}

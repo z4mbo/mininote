@@ -57,6 +57,7 @@ const shortcutRows = [
   ['Ask AI', mod + 'J'],
   ['Ask your vault', mod + 'Shift+J'],
   ['Insert equation', mod + '/'],
+  ['Typeset a .tex document', mod + 'Enter'],
   ['Close menu', 'Esc'],
 ]
 function versionDate(time: number) {

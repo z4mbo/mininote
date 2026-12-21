@@ -300,6 +300,111 @@
   }
 }
 
+.source-layer {
+  position: relative;
+  isolation: isolate;
+}
+.source-layer .source {
+  font-size: clamp(14px, calc(var(--editor-size) - 2px), 19px);
+  font-weight: 420;
+  letter-spacing: -0.014em;
+  line-height: 1.75;
+  word-spacing: normal;
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  tab-size: 2;
+  margin: 0;
+  font-kerning: none;
+  font-variant-ligatures: none;
+}
+.source-layer textarea.source {
+  color: transparent !important;
+  -webkit-text-fill-color: transparent;
+  position: relative;
+  z-index: 1;
+  background: transparent;
+}
+.source-layer textarea.source::selection {
+  background: color-mix(in srgb, var(--accent) 23%, transparent);
+}
+.source-layer .tex-ink {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  user-select: none;
+  overflow: visible;
+  color: var(--ink);
+  height: auto;
+  min-height: auto;
+}
+.tex-ink > [data-source-line] {
+  display: block;
+  position: relative;
+  min-height: 1lh;
+}
+.tex-ink > [data-source-line]:before {
+  content: attr(data-source-line);
+  font: 440 0.7em/2.5 var(--mono);
+  position: absolute;
+  right: calc(100% + 18px);
+  white-space: nowrap;
+  overflow-wrap: normal;
+  width: 4ch;
+  text-align: right;
+  color: color-mix(in srgb, var(--secondary) 78%, var(--leaf));
+  font-variant-numeric: tabular-nums;
+}
+.tex-structure {
+  color: var(--accent-fg);
+}
+.tex-command {
+  color: #336471;
+}
+.tex-sign {
+  color: var(--secondary);
+}
+.tex-comment {
+  color: var(--muted);
+}
+:root[data-theme='dark'] .tex-command {
+  color: #86c2cb;
+}
+@container (max-width:550px) {
+  .tex-ink > [data-source-line]:before {
+    display: none;
+  }
+}
+@media (forced-colors: active) {
+  .source-layer textarea.source {
+    -webkit-text-fill-color: currentColor;
+    color: CanvasText !important;
+  }
+  .tex-ink {
+    display: none;
+  }
+}
+
+.print-here {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: 510 13px/1.5 var(--sans);
+  min-height: 38px;
+  letter-spacing: -0.014em;
+  color: var(--secondary);
+  margin: 0 0 14px;
+}
+.print-here:hover {
+  color: var(--accent-fg);
+}
+.print-here svg:last-child {
+  transition: translate 0.18s;
+}
+.print-here:hover svg:last-child {
+  translate: 2px -2px;
+}
+
 .workspace .prose blockquote > p {
   margin: 0;
 }

@@ -5,7 +5,7 @@ const release = /* MININOTE_BUILD */ null
 const prefix = 'mininote-editor-'
 const name = prefix + release.id
 const essential = new Set(release.files)
-const extra = new Set(release.art)
+const extra = new Set([...release.art, ...release.extras])
 
 self.addEventListener('install', (event) => {
   // The new worker waits for the old tabs to close. Never reload an editor
@@ -49,13 +49,15 @@ async function asset(request, path) {
   const hit = await cache.match(path)
   if (hit) return hit
   const response = await fetch(request)
-  // Only public artwork whose path was listed explicitly during this build.
+  // Only public artwork and optional PDF code listed by this build.
   if (
     extra.has(path) &&
     response.ok &&
     !response.redirected &&
     response.type === 'basic' &&
-    response.headers.get('content-type')?.startsWith('image/webp')
+    (path.endsWith('.webp')
+      ? response.headers.get('content-type')?.startsWith('image/webp')
+      : /^(?:text|application)\/javascript\b/i.test(response.headers.get('content-type') ?? ''))
   ) {
     try {
       await cache.put(path, response.clone())

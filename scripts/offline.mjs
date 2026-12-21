@@ -15,7 +15,12 @@ export async function buildWorker(dist) {
     'icon-192.png',
     'icon-512.png',
   ]
+  const extras = []
   for (const name of await readdir(path.join(dist, 'assets'))) {
+    if (/^pdf[.\w-]*\.m?js$/.test(name)) {
+      extras.push('/assets/' + name)
+      continue
+    }
     if (/^[\w.-]+\.(?:js|css|woff2)$/.test(name)) files.push('assets/' + name)
   }
   const art = []
@@ -37,8 +42,9 @@ export async function buildWorker(dist) {
     hash.update(await readFile(path.join(dist, file)))
   }
   hash.update(JSON.stringify(art.sort()))
+  hash.update(JSON.stringify(extras.sort()))
   const id = hash.digest('hex').slice(0, 20)
-  const release = { id, files: files.map((name) => '/' + name), art }
+  const release = { id, files: files.map((name) => '/' + name), art, extras }
   const generated = script.replace(/\/\* MININOTE_BUILD \*\/\s*null/, () => JSON.stringify(release))
   if (generated === script) throw Error('Missing service worker manifest')
   await writeFile(path.join(dist, 'vault-worker.js'), generated)

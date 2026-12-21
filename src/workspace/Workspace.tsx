@@ -1,3 +1,4 @@
+import { SourceInk } from '../latex/SourceInk'
 import { useSync } from '../sync/controller'
 import { SyncDialog } from '../sync/SyncDialog'
 import { Artwork } from './Covers'
@@ -64,6 +65,7 @@ import { defaults, type Preferences, type Panel } from './types'
 import './workspace.css'
 import './writing.css'
 import './library.css'
+const Typeset = lazy(() => import('../latex/Typeset'))
 const ShareDialog = lazy(() => import('../share/ShareDialog'))
 const Study = lazy(() => import('../study/Study').then((m) => ({ default: m.Study })))
 const Assistant = lazy(() => import('../ai/Assistant').then((m) => ({ default: m.Assistant })))
@@ -86,10 +88,29 @@ function Source({
   }
   useLayoutEffect(() => {
     resize()
-    window.addEventListener('resize', resize)
-    return () => window.removeEventListener('resize', resize)
+    let width = area.current!.clientWidth
+    let frame = 0
+    const observer = new ResizeObserver(() => {
+      if (area.current && area.current.clientWidth !== width) {
+        width = area.current.clientWidth
+        cancelAnimationFrame(frame)
+        frame = requestAnimationFrame(() => {
+          if (area.current) resize()
+        })
+      }
+    })
+    observer.observe(area.current!)
+    void document.fonts.ready.then(() => {
+      if (area.current) resize()
+    })
+    return () => {
+      observer.disconnect()
+      cancelAnimationFrame(frame)
+    }
   }, [])
-  return (
+  const ink =
+    isTex(note.path) && note.text.length < 80000 && note.text.split('\n', 1501).length < 1501
+  const field = (
     <textarea
       className="source"
       ref={area}
@@ -103,6 +124,12 @@ function Source({
       placeholder={isTex(note.path) ? 'Write LaTeX…' : 'Write Markdown…'}
       spellCheck={!isTex(note.path) && spellcheck}
     />
+  )
+  return (
+    <div className={ink ? 'source-layer' : 'plain-source'}>
+      {field}
+      {ink && <SourceInk value={note.text} />}
+    </div>
   )
 }
 
@@ -221,6 +248,44 @@ export default function Workspace({ book }: { book: Notebook }) {
     enabled: note ? sourceRecommended(note.text) : false,
   }))
   const tex = note && isTex(note.path)
+  const [typeset, print] = useState<string>()
+  const printing = tex && typeset === note?.id && !ai && !focus && !outline && !hasStudy && !graph
+  function typesetPage() {
+    if (!tex || !note) return
+    setAI(null)
+    setMenu(false)
+    setFocus(false)
+    setDrawer(false)
+    setOutline(false)
+    setWriting(false)
+    print(printing ? undefined : note.id)
+  }
+  function jump(line: number) {
+    const sheet = paper.current
+    if (!sheet) return
+    if (sheet.clientWidth === 0 || sheet.parentElement!.clientWidth < 900) print(undefined)
+    requestAnimationFrame(() => {
+      const area = sheet.querySelector<HTMLTextAreaElement>('textarea.source')
+      if (!area) return
+      const start = area.value.split('\n', line - 1).reduce((n, s) => n + s.length + 1, 0)
+      const end = area.value.indexOf('\n', start)
+      area.focus({ preventScroll: true })
+      area.setSelectionRange(start, end < 0 ? area.value.length : end)
+      const row = sheet.querySelector('[data-source-line="' + line + '"]')
+      if (row && row.clientHeight) {
+        row.scrollIntoView({ block: 'center', behavior: 'instant' })
+        return
+      }
+      const at = area.getBoundingClientRect().top - sheet.getBoundingClientRect().top
+      sheet.scrollBy({
+        top:
+          at +
+          (line - 1) * parseFloat(getComputedStyle(area).lineHeight) -
+          sheet.clientHeight * 0.35,
+        behavior: 'instant',
+      })
+    })
+  }
   const source =
     tex ||
     !!(note && sourceOverride?.id === note.id ? sourceOverride.enabled : initialSource.enabled)
@@ -298,6 +363,7 @@ export default function Workspace({ book }: { book: Notebook }) {
     }
   }
   function navigate() {
+    print(undefined)
     setGraph(false)
     setAI(null)
     setStudy(null)
@@ -446,10 +512,17 @@ export default function Workspace({ book }: { book: Notebook }) {
   }, [vault.id])
   useLayoutEffect(() => {
     if (!headline.current) return
-    const observer = new ResizeObserver(() => resizeTitle())
+    let frame = 0
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(resizeTitle)
+    })
     observer.observe(headline.current.parentElement!)
     void document.fonts.ready.then(resizeTitle)
-    return () => observer.disconnect()
+    return () => {
+      observer.disconnect()
+      cancelAnimationFrame(frame)
+    }
   }, [active, prefs.font])
   useEffect(() => {
     paper.current?.querySelector('.prose')?.setAttribute('spellcheck', String(prefs.spellcheck))
@@ -513,6 +586,10 @@ export default function Workspace({ book }: { book: Notebook }) {
             setAI(null)
             return
           }
+          if (printing && !menu && !drawer) {
+            print(undefined)
+            return
+          }
           setMenu(false)
           setFocus(false)
           setDrawer(false)
@@ -527,6 +604,7 @@ export default function Workspace({ book }: { book: Notebook }) {
         setAI({ selection: '', vaultSearch: true })
       } else if (k === 'j' && note) toggleAI()
       else if (e.code === 'KeyS' && e.altKey && note && !desktop && !demo) show('share')
+      else if (k === 'enter' && tex && !printing && !graph && !hasStudy && !ai) typesetPage()
       else if (k === 'k' || k === 'p') show('search')
       else if (k === 's')
         void book.flush().then(() => {
@@ -813,6 +891,12 @@ export default function Workspace({ book }: { book: Notebook }) {
                     {source ? 'Blocks' : 'Source'}
                   </button>
                 )}
+                {tex && (
+                  <button aria-label="Preview PDF" onClick={typesetPage}>
+                    <FileText />
+                    PDF
+                  </button>
+                )}
                 <button
                   aria-label="Outline and backlinks"
                   onClick={() => {
@@ -1004,6 +1088,17 @@ export default function Workspace({ book }: { book: Notebook }) {
             )}
             {note ? (
               <article className={'paper ' + (note.cover ? 'has-cover' : '')} key={note.id}>
+                {tex && !focus && (
+                  <button
+                    className="print-here"
+                    onClick={typesetPage}
+                    title={'Typeset PDF · ' + mod + 'Enter'}
+                  >
+                    <FileText size={15} />
+                    {printing ? 'LaTeX source' : 'Typeset PDF'}
+                    {!printing && <ArrowUpRight size={14} />}
+                  </button>
+                )}
                 {isSet && (
                   <button className="practice-here" onClick={() => showStudy(note.id)}>
                     <GraduationCap size={16} />
@@ -1089,6 +1184,17 @@ export default function Workspace({ book }: { book: Notebook }) {
               </div>
             )}
           </div>
+          {printing && note && (
+            <Suspense fallback={<div className="assistant" />}>
+              <Typeset
+                key={note.id}
+                note={note}
+                close={() => print(undefined)}
+                jump={jump}
+                notify={notify}
+              />
+            </Suspense>
+          )}
           {ai && note && !focus && (
             <Suspense fallback={<div className="assistant" />}>
               <Assistant

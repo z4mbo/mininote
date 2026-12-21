@@ -43,7 +43,7 @@ const questions = [
   ],
   [
     'Can I write equations?',
-    'Yes. Use $ for inline math and $$ for display equations in Markdown. You can also create a separate .tex document from the file format menu.',
+    'Yes. Use $ for inline math and $$ for display equations in Markdown. For a whole paper, choose LaTeX article when you create a note. The optional 55 MB pdfLaTeX download lets you compile single-file documents and export a PDF offline.',
   ],
   [
     'Can I share just one note?',
