@@ -50,6 +50,7 @@ import { dailyPlan, readDay } from '../core/days'
 import { starterFor } from '../core/starters'
 import { asRecipe } from '../cook/recipe'
 import { parseDeck } from '../study/decks'
+import type { PassageSelection } from '../ai/evidence'
 import { locate, type Passage } from '../ai/passage'
 import type { Task } from '../ai/tasks'
 import { Blocks } from '../editor/Blocks'
@@ -72,6 +73,7 @@ import { defaults, type Preferences, type Panel } from './types'
 import './workspace.css'
 import './writing.css'
 import './library.css'
+const Passages = lazy(() => import('./Passages'))
 const Clipping = lazy(() => import('./Clipping'))
 const Outline = lazy(() => import('./Outline'))
 const Discover = lazy(() => import('./Discover'))
@@ -164,6 +166,7 @@ export default function Workspace({ book }: { book: Notebook }) {
     trail?: string[]
     pair?: string
     vaultSearch?: boolean
+    clippings?: PassageSelection
     passage?: Passage | null
     selectedSource?: string
   } | null>(null)
@@ -182,6 +185,8 @@ export default function Workspace({ book }: { book: Notebook }) {
   const [starter, setStarter] = useState<string>()
   const [panel, setPanel] = useState<Panel | null>(null)
   const [quote, setQuote] = useState<PassageNote>()
+  const [resumeReading, resume] = useState<PassageSelection>()
+  const [readingId, nextReading] = useState(0)
   const [toast, setToast] = useState<{ text: string; noteId?: string }>()
   const [sourceOverride, setSourceOverride] = useState<{ id: string; enabled: boolean } | null>(
     null,
@@ -328,6 +333,7 @@ export default function Workspace({ book }: { book: Notebook }) {
   function show(next: Panel | null) {
     setWriting(false)
     setMenu(false)
+    if (next !== 'passages') resume(undefined)
     setPanel(next)
   }
   function update(patch: Partial<Preferences>) {
@@ -372,28 +378,30 @@ export default function Workspace({ book }: { book: Notebook }) {
       )
   }
   useEffect(() => clearMatch, [active, rev])
+  function reveal(target: Note, heading: string | undefined, excerpt: string) {
+    open(target.id)
+    if (heading || excerpt) {
+      let key = heading?.trim() ?? ''
+      try {
+        key = decodeURIComponent(key)
+      } catch {
+        /* literal title */
+      }
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          const scroller = paper.current
+          if (!scroller || book.state().active !== target.id) return
+          if (excerpt && revealQuote(scroller, excerpt)) return
+          if (key) revealSection(scroller, key, target)
+        }),
+      )
+    }
+  }
   function follow(value: string, kind: 'wiki' | 'md' = 'wiki') {
     const target = linkIndex(notes)(value, note?.path, kind)
     const [, heading] = value.split('#')
     if (target) {
-      open(target.id)
-      const excerpt = kind === 'wiki' && note ? quotedText(note.text, value) : ''
-      if (heading || excerpt) {
-        let key = heading?.trim() ?? ''
-        try {
-          key = decodeURIComponent(key)
-        } catch {
-          /* literal title */
-        }
-        requestAnimationFrame(() =>
-          requestAnimationFrame(() => {
-            const scroller = paper.current
-            if (!scroller || book.state().active !== target.id) return
-            if (excerpt && revealQuote(scroller, excerpt)) return
-            if (key) revealSection(scroller, key, target)
-          }),
-        )
-      }
+      reveal(target, heading, kind === 'wiki' && note ? quotedText(note.text, value) : '')
       return
     }
     let path = value.split('#')[0].trim()
@@ -1340,11 +1348,18 @@ export default function Workspace({ book }: { book: Notebook }) {
             <Suspense fallback={<div className="assistant" />}>
               <Assistant
                 key={
-                  note.id + (ai.pair ?? '') + (ai.vaultSearch ? 'vault' : '') + (ai.initial ?? '')
+                  note.id +
+                  (ai.pair ?? '') +
+                  (ai.clippings ? 'saved:' + readingId : ai.vaultSearch ? 'vault' : '') +
+                  (ai.initial ?? '')
                 }
                 {...actions}
                 note={note}
                 {...ai}
+                browseSaved={(value) => {
+                  resume(value)
+                  show('passages')
+                }}
                 clip={() =>
                   keepPassage({
                     selection: ai.selection,
@@ -1445,6 +1460,24 @@ export default function Workspace({ book }: { book: Notebook }) {
               show(null)
               askAI()
               setAI({ initial: pair ? 'ask' : 'scan', selection: '', pair })
+            }}
+          />
+        </Suspense>
+      ) : panel === 'passages' ? (
+        <Suspense fallback={null}>
+          <Passages
+            notes={notes}
+            active={note?.id}
+            restore={resumeReading}
+            close={() => show(null)}
+            open={open}
+            reveal={reveal}
+            usePassages={(clippings) => {
+              show(null)
+              if (!note) open(clippings.reading.found[0].note.id)
+              askAI()
+              nextReading((i) => i + 1)
+              setAI({ selection: '', clippings })
             }}
           />
         </Suspense>

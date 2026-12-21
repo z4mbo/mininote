@@ -1,7 +1,14 @@
 import { describe, it, expect } from 'vitest'
 import { makeNote } from '../src/core/model'
 import { graphData, linkIndex, references, renamedReferences } from '../src/core/links'
-import { quoteMarkdown, quoteSection, quoteTitle, quotedText } from '../src/core/quotes'
+import {
+  savedPassages,
+  hasPassages,
+  quoteMarkdown,
+  quoteSection,
+  quoteTitle,
+  quotedText,
+} from '../src/core/quotes'
 
 describe('passages in ordinary Markdown', () => {
   it('points to an unambiguous heading and resolves duplicates by path', () => {
@@ -58,5 +65,40 @@ describe('passages in ordinary Markdown', () => {
     expect(quoteMarkdown(tex, 'Stars', 'Night', '')).toContain('[[/Test.tex#Night|Test · Night]]')
     expect(quoteTitle('Memory: a view?\nMore stuff')).toBe('Memory a view')
     expect(quoteTitle('🍵'.repeat(100))).toBe('🍵'.repeat(55))
+  })
+})
+
+describe('passage collection from Markdown', () => {
+  it('ignores TeX, ordinary quotes and deleted clips, including when a linked source is missing', () => {
+    const text = 'The yellow leaves fell all night.'
+    const source = makeNote('Journals/Autumn.md', text)
+    const data = quoteMarkdown(source, text, 'Chapter one', 'A private observation.')
+    const dead = makeNote('Deleted.md', data, { trashed: 125 })
+    const wrong = makeNote('Article.tex', data)
+    const prose = makeNote('Plain.md', '> A lovely line.\n\nSee [[Somewhere]].')
+    expect(hasPassages([prose, dead, wrong])).toBe(false)
+    const saved = makeNote('Catch.md', '\uFEFF' + data.replaceAll('\n', '\r\n'), { modified: 20 })
+    const older = makeNote('First.md', data, { modified: 13 })
+    const all = [prose, dead, older, wrong, saved]
+    expect(savedPassages(all).map((row) => row.note.path)).toEqual(['Catch.md', 'First.md'])
+    expect(savedPassages(all)[0]).toMatchObject({
+      text,
+      thought: 'A private observation.',
+      origin: undefined,
+    })
+    expect(savedPassages([...all, source])[0].origin?.id).toBe(source.id)
+    expect(savedPassages([...all, { ...source, trashed: 200 }])[0].origin).toBeUndefined()
+    expect(savedPassages([{ ...saved, text: 'A different note' }])).toEqual([])
+  })
+  it('follows a renamed file rather than the old attribution label', () => {
+    const src = makeNote('One/A.md', 'What I read')
+    const clip = makeNote('Two/B.md', quoteMarkdown(src, src.text, '', 'My thought'))
+    const update = renamedReferences([src, clip], src, 'Books/Spring.md')
+    const [book] = savedPassages([
+      { ...src, path: 'Books/Spring.md' },
+      { ...clip, text: update.get(clip.id)! },
+    ])
+    expect(book.origin?.path).toBe('Books/Spring.md')
+    expect(book.thought).toBe('My thought')
   })
 })

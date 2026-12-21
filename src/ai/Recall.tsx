@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useMemo, useLayoutEffect, type CSSProperties } from 'react'
 import {
   ArrowRight,
+  BookMarked,
   ArrowUpRight,
   ArrowUpLeft,
   Check,
@@ -18,7 +19,14 @@ import { IconButton } from '../ui'
 import { Artwork } from '../workspace/Covers'
 import { Bookplate } from '../workspace/Bookplate'
 import { message } from '../core/store'
-import { findEvidence, searchable, type Reading, type Evidence, type Purpose } from './evidence'
+import {
+  findEvidence,
+  passageQuestion,
+  searchable,
+  type Reading,
+  type Evidence,
+  type Purpose,
+} from './evidence'
 import { Ink } from './Ink'
 import './recall.css'
 
@@ -29,6 +37,7 @@ type Props = {
   handoff: boolean
   question: string
   type: (question: string) => void
+  browseSaved: () => void
   results?: Reading
   show: (next?: Reading) => void
   purpose: Purpose
@@ -60,6 +69,7 @@ export function Recall({
   question,
   type,
   results,
+  browseSaved,
   show,
   purpose,
   setPurpose,
@@ -141,17 +151,19 @@ export function Recall({
           n.text === item.note.text,
       ),
   )
-  const relevant = results && results.question === question.trim()
+  const saved = results?.saved
+  const relevant = results && !!question.trim() && results.question === question.trim()
   const collect = purpose === 'collect'
   const practice = purpose === 'quiz' || purpose === 'flashcards'
   function edit(value: string) {
     cancel.current?.abort()
     type(value)
+    if (saved) show({ ...results, question: value.trim() })
     warn('')
   }
   function clear() {
     edit('')
-    show()
+    if (!saved) show()
     field.current?.focus({ preventScroll: true })
     root.current?.querySelector('.recall-reading')?.scrollTo(0, 0)
   }
@@ -186,30 +198,37 @@ export function Recall({
           </div>
         )}
         {results && (
-          <button className="recall-reset" onClick={clear}>
+          <button className="recall-reset" onClick={saved ? browseSaved : clear}>
             <ChevronLeft size={15} />
-            New question
+            {saved ? 'Saved passages' : 'New question'}
           </button>
         )}
         <form
           className="recall-query"
           onSubmit={(e) => {
             e.preventDefault()
-            void search(question)
+            if (!saved) void search(question)
           }}
         >
-          <Search size={20} />
+          {saved ? <BookMarked size={20} /> : <Search size={20} />}
           <textarea
             rows={1}
             aria-label="Ask your vault"
-            enterKeyHint="search"
+            enterKeyHint={saved ? 'done' : 'search'}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.nativeEvent.isComposing && !e.shiftKey) {
                 e.preventDefault()
-                if (!looking) void search(question)
+                if (saved) field.current?.blur()
+                else if (!looking) void search(question)
               }
             }}
-            placeholder="What are you looking for?"
+            placeholder={
+              saved
+                ? collect
+                  ? 'Name this collection'
+                  : 'What would you like to know?'
+                : 'What are you looking for?'
+            }
             maxLength={640}
             value={question}
             onChange={(e) => edit(e.target.value)}
@@ -218,14 +237,16 @@ export function Recall({
           {question && (
             <IconButton icon={X} size={16} label="Clear vault question" onClick={clear} />
           )}
-          <button
-            type="submit"
-            className="recall-submit"
-            aria-label="Find passages"
-            disabled={!question.trim() || looking}
-          >
-            <ArrowRight size={20} />
-          </button>
+          {!saved && (
+            <button
+              type="submit"
+              className="recall-submit"
+              aria-label="Find passages"
+              disabled={!question.trim() || looking}
+            >
+              <ArrowRight size={20} />
+            </button>
+          )}
         </form>
         {!results ? (
           <>
@@ -244,7 +265,7 @@ export function Recall({
           </>
         ) : (
           <>
-            <div className="recall-results" key={results.question}>
+            <div className="recall-results" key={saved ? 'saved' : results.question}>
               <div className="recall-line" aria-live="polite">
                 <h2>
                   {results.found.length
@@ -282,7 +303,11 @@ export function Recall({
                     style={{ '--wait': i * 48 + 'ms' } as CSSProperties}
                   >
                     <span className="recall-jacket">
-                      <Jacket note={note} />
+                      {result.art ? (
+                        <Artwork id={result.art} y={result.artY} thumb />
+                      ) : (
+                        <Jacket note={note} />
+                      )}
                     </span>
                     <div>
                       <div className="recall-title">
@@ -299,7 +324,13 @@ export function Recall({
                       <p>
                         <Emphasis {...result} />
                       </p>
-                      {changed && <small>Source changed. Search again to refresh.</small>}
+                      {changed && (
+                        <small>
+                          {saved
+                            ? 'Source changed. Reopen Saved passages.'
+                            : 'Source changed. Search again to refresh.'}
+                        </small>
+                      )}
                     </div>
                     <button
                       className="recall-check"
@@ -332,6 +363,8 @@ export function Recall({
                 value={purpose}
                 aria-label="Use passages for"
                 onChange={(e) => {
+                  if (saved && question === passageQuestion(purpose, results.found.length))
+                    edit(passageQuestion(e.target.value as Purpose, results.found.length))
                   setPurpose(e.target.value as Purpose)
                   warn('')
                 }}
@@ -367,7 +400,11 @@ export function Recall({
             </button>
           </div>
           <div className="recall-disclosure">
-            {stale || !relevant ? (
+            {saved && stale ? (
+              <button onClick={browseSaved}>Reopen Saved passages to refresh</button>
+            ) : saved && !relevant ? (
+              <span>{collect ? 'Enter a title.' : 'Enter a question or instruction.'}</span>
+            ) : stale || !relevant ? (
               <button onClick={() => void search(question)}>
                 Search again to refresh passages
               </button>
@@ -379,7 +416,9 @@ export function Recall({
               <>
                 {handoff
                   ? 'Copy selected passages for '
-                  : 'Send the question, selected titles and passages to '}
+                  : saved
+                    ? 'Send the question, titles and quotes to '
+                    : 'Send the question, selected titles and passages to '}
                 <button onClick={configure}>
                   {provider} <ChevronDown size={11} />
                 </button>

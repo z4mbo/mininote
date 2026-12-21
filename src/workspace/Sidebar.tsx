@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from 'react'
 import {
+  BookMarked,
   CalendarDays,
   ChevronDown,
   ChevronRight,
@@ -23,6 +24,7 @@ import {
 import { desktop } from '../core/disk'
 import { IconButton, mod, external } from '../ui'
 import { basename, dirname, isTex, title } from '../core/paths'
+import { hasPassages } from '../core/quotes'
 import { organize, tagsOf } from '../core/search'
 import type { Note, Snapshot } from '../core/model'
 import type { WorkspaceActions } from './types'
@@ -143,6 +145,7 @@ export function Sidebar({
     () => (shown || present ? state.notes.filter((n) => !n.trashed) : []),
     [shown, present, state.notes],
   )
+  const collected = useMemo(() => hasPassages(notes), [notes])
   const folders = useMemo(
     () => organize(view === 'Folders' ? notes : [], vault.folders),
     [view, notes, vault.folders],
@@ -367,6 +370,16 @@ export function Sidebar({
             onClick={() => show('calendar')}
           />
         </div>
+        {collected && (
+          <button
+            className="open-passages"
+            aria-label="Saved passages"
+            onClick={() => show('passages')}
+          >
+            <BookMarked size={15} />
+            <span>Saved passages</span>
+          </button>
+        )}
       </div>
       <nav className="side-nav" aria-label="Notes" onKeyDown={moveCursor}>
         <div className={'index-tabs' + (drop === '' ? ' over' : '')} {...dropTarget('')}>

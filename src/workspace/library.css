@@ -532,3 +532,34 @@ button:hover > .note-stamp img {
     backdrop-filter: blur(4px);
   }
 }
+
+.open-passages {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  margin: 1px -7px 0;
+  padding: 0 9px;
+  width: calc(100% + 14px);
+  border-radius: 7px;
+  font: 485 13.5px var(--sans);
+  letter-spacing: -0.02em;
+}
+.open-passages:hover {
+  background: var(--hover);
+}
+.open-passages svg {
+  color: var(--secondary);
+}
+@media (max-height: 620px) {
+  .side-actions .open-passages {
+    margin: 0;
+    width: 30px;
+    flex: none;
+    justify-content: center;
+    padding: 0;
+  }
+  .open-passages span {
+    display: none;
+  }
+}

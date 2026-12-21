@@ -89,7 +89,7 @@ export const guides: Record<Starter['slug'], Guide> = {
     ],
     extra: [
       'Where are my saved quizzes?',
-      'Open Study to find saved sets, or open their Markdown files in Notes. They start in the Study folder unless you choose another location. Your review schedule stays on this device.',
+      'Open Study to find saved sets, or open their Markdown files in Notes. They start in the Study folder unless you choose another location. Your review schedule is local by default. Turn on vault sync to pick up on another device, or export a vault ZIP to keep the schedule with your notes.',
     ],
   },
   'recipe-book': {
@@ -139,7 +139,7 @@ export const guides: Record<Starter['slug'], Guide> = {
   'book-notes': {
     title: 'A reading journal and book notes in Markdown',
     description:
-      'Start a reading journal with a free book notes template. Track page numbers, link related ideas and keep a reading list in plain Markdown.',
+      'Keep a reading journal in Markdown. Save quotes with links to their sources, connect book notes and turn passages into flashcards. Free template included.',
     opening: 'Remember what',
     emphasis: 'you read.',
     intro:
@@ -160,7 +160,7 @@ export const guides: Record<Starter['slug'], Guide> = {
       ],
       [
         'Give passages an address',
-        'Use the page number, chapter or location from your edition. Follow it with a sentence explaining what you noticed. Keep a direct quote in a quote block and your own reaction in the next paragraph so you can tell them apart later.',
+        'Put the chapter or page number in a heading. Select the line you want to remember and choose Save passage as note. Add a thought and pick a folder. The new note links back to the passage without changing your book notes.',
       ],
       [
         'Link across books',
@@ -168,7 +168,7 @@ export const guides: Record<Starter['slug'], Guide> = {
       ],
       [
         'Finish with a question',
-        'After the last page, write one question you would ask another reader. If you use an AI provider, attach two book notes and ask where your interpretations disagree. Check the passages before saving the reply.',
+        'Open Saved passages in Notes. Select lines from two books. Choose Ask AI and ask where the authors disagree, or use Flashcards to practice without a model. Review the selected titles and quotes first. Your private reflections stay separate.',
       ],
     ],
     extra: [

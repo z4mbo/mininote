@@ -1,4 +1,5 @@
 import { showSync } from './sync-demo.mjs'
+import { showPassages } from './passages-demo.mjs'
 import { showConnection } from './connection-demo.mjs'
 import { showBlocks } from './block-demo.mjs'
 import { showForm } from './template-demo.mjs'
@@ -15,6 +16,10 @@ const host = await preview({
 const base = host.resolvedUrls.local[0]
 const browser = await chromium.launch()
 const targets = {
+  passages: '/app',
+  passagesSelect: '/app',
+  passagesReview: '/app',
+  passagesEmpty: '/app',
   aiSetup: '/app?panel=ai',
   aiSetupKey: '/app?panel=ai',
   aiSetupBrowser: '/app?panel=ai',
@@ -118,6 +123,7 @@ try {
             await p.locator('.connected-list').waitFor()
           }
         }
+        if (name.startsWith('passages')) await showPassages(p, name)
         if (name.startsWith('aiSetup')) await showConnection(p, name)
         if (name.startsWith('slash')) await showBlocks(p, name)
         if (name.startsWith('sync')) await showSync(p, name)

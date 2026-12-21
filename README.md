@@ -63,6 +63,8 @@ Select text in a book, recipe or study note. Use the quotation marks in the sele
 
 The result is a Markdown blockquote, an ordinary `[[link]]` to the source, and your observation. The source needs no edits. Follow the link to highlight the quoted words when they still match uniquely, or to return to the section when available. This works without an AI provider.
 
+Open **Notes → Saved passages** or search for it with `Ctrl P`. Filter by source or search a word you remember. Follow a citation to read in context. Choose **Select** to work with up to six excerpts at once. Make flashcards or a quiz locally, or prepare a question for AI. The review shows the titles and excerpts included. Your reflections are left out of this request.
+
 ## Optional AI
 
 Ask AI can propose a grammar edit, draft a note, extract linked topics or make study materials. **Ask your vault** first looks for matching passages on this device. Choose the sources to include, review the answer and follow its citations. Local keyword suggestions and practice generation work without a provider.

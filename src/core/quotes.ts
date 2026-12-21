@@ -1,7 +1,7 @@
 import type { Note } from './model'
 import { sections } from './outline'
-import { wikiPath } from './links'
-import { cleanTitle, keyForPath, title } from './paths'
+import { linkIndex, wikiPath } from './links'
+import { cleanTitle, isTex, keyForPath, title } from './paths'
 
 export type PassageNote = {
   source: Note
@@ -36,7 +36,7 @@ export function quoteTitle(text: string) {
     .trim()
 }
 
-function literalQuote(text: string) {
+export function literalQuote(text: string) {
   return text
     .replace(/\r\n?/g, '\n')
     .trim()
@@ -75,16 +75,58 @@ export function quoteMarkdown(source: Note, text: string, section: string, thoug
   return [literalQuote(text), link, thought.trim()].filter(Boolean).join('\n\n')
 }
 
-export function quotedText(markdown: string, target: string) {
-  if (!markdown.startsWith('> ')) return ''
-  const lines = markdown.replace(/\r\n?/g, '\n').split('\n')
+function parsePassage(markdown: string) {
+  if (!/^\uFEFF?> /.test(markdown) || !markdown.includes('— [[')) return
+  const lines = markdown
+    .replace(/^\uFEFF/, '')
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
   const chunks: string[] = []
   for (const line of lines) {
     if (!/^>(?: |$)/.test(line)) break
     const literal = /^(`+) (.*\[\[.*) \1$/.exec(line.slice(2))
     chunks.push(literal?.[2] ?? line.slice(2).replace(/\\([\\[\]`*_$<>~|#%^+.)-])/g, '$1'))
   }
-  if (lines[chunks.length] !== '' || !lines[chunks.length + 1]?.startsWith('— [[')) return ''
+  if (lines[chunks.length] !== '' || !lines[chunks.length + 1]?.startsWith('— [[')) return
   const ref = /^— \[\[([^\]|]+)(?:\|[^\]]+)?\]\]$/.exec(lines[chunks.length + 1])
-  return ref?.[1] === target ? chunks.join('\n').trim() : ''
+  const text = chunks.join('\n').trim()
+  if (!ref || !text || !ref[1].trim()) return
+  return {
+    target: ref[1],
+    text,
+    thought: lines
+      .slice(chunks.length + 2)
+      .join('\n')
+      .trim(),
+  }
+}
+
+export function quotedText(markdown: string, target: string) {
+  const match = parsePassage(markdown)
+  return match?.target === target ? match.text : ''
+}
+
+// The index is derived from the files. Sync, history, renames and ZIP restores
+// all use the same source of truth. No hidden database or cross-vault lookup.
+type Excerpt = NonNullable<ReturnType<typeof parsePassage>>
+export type SavedPassage = Excerpt & { note: Note; origin?: Note }
+const excerpts = new WeakMap<Note, Excerpt | null>()
+function entry(note: Note) {
+  if (note.trashed || isTex(note.path)) return
+  if (!excerpts.has(note)) excerpts.set(note, parsePassage(note.text) ?? null)
+  return excerpts.get(note)
+}
+export function hasPassages(notes: Note[]) {
+  return notes.some((n) => !!entry(n))
+}
+export function savedPassages(notes: Note[]) {
+  const resolve = linkIndex(notes)
+  const rows: SavedPassage[] = []
+  for (const note of notes) {
+    const data = entry(note)
+    if (data) rows.push({ ...data, note, origin: resolve(data.target, note.path) })
+  }
+  return rows.sort(
+    (a, b) => b.note.modified - a.note.modified || a.note.path.localeCompare(b.note.path),
+  )
 }

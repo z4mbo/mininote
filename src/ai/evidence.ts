@@ -4,9 +4,22 @@ import type { Note } from '../core/model'
 import { isTex, title } from '../core/paths'
 import { taskPrompt } from './tasks'
 
-export type Evidence = { note: Note; excerpt: string; hits: string[] }
-export type Reading = { question: string; found: Evidence[]; selected: string[] }
+export type Evidence = { note: Note; excerpt: string; hits: string[]; art?: string; artY?: number }
+export type Reading = { question: string; found: Evidence[]; selected: string[]; saved?: boolean }
+export type PassageSelection = { reading: Reading; purpose: Purpose }
 export type Purpose = 'ask' | 'flashcards' | 'quiz' | 'collect'
+export function passageQuestion(purpose: Purpose, count: number) {
+  switch (purpose) {
+    case 'ask':
+      return count === 1 ? 'What does this passage mean?' : 'What connects these passages?'
+    case 'collect':
+      return 'Collected passages'
+    case 'flashcards':
+      return 'Make flashcards for the key ideas.'
+    case 'quiz':
+      return 'Test my understanding of the key ideas.'
+  }
+}
 const common = new Set(
   (
     'a an the this that my i to we for and of in me it what where when who why with which do does did have had how should would are is can at or on about from some remind find notes note read wrote write know tell learn there any was get bring show as make things has into best be your our you so if all most want also could must will need go give say says include ' +

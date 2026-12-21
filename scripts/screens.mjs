@@ -1,3 +1,4 @@
+import { showPassages } from './passages-demo.mjs'
 import { showConnection } from './connection-demo.mjs'
 import { showBlocks } from './block-demo.mjs'
 import { showForm } from './template-demo.mjs'
@@ -19,6 +20,18 @@ const base = external ?? host.resolvedUrls.local[0]
 const browser = await (process.env.WEBKIT ? webkit : chromium).launch()
 await mkdir('artifacts/screens', { recursive: true })
 const scenes = {
+  passages: [1260, 840, '/app'],
+  passagesDark: [1260, 840, '/app'],
+  passagesPhone: [390, 844, '/app'],
+  passagesMini: [320, 568, '/app'],
+  passagesSelect: [1260, 840, '/app'],
+  passagesSelectPhone: [390, 844, '/app'],
+  passagesIndexPhone: [390, 844, '/app'],
+  passagesReview: [1260, 840, '/app'],
+  passagesReviewPhone: [390, 844, '/app'],
+  passagesEmpty: [1100, 800, '/app'],
+  passagesEmptyPhone: [390, 844, '/app'],
+  passagesSidebar: [1240, 830, '/app'],
   slashFormatClipping: [1240, 830, '/app'],
   slashFormatClippingPhone: [390, 844, '/app'],
   slashFormatClippingDark: [1240, 830, '/app'],
@@ -319,6 +332,7 @@ try {
           .map((img) => img.decode().catch(() => {})),
       )
     })
+    if (name.startsWith('passages')) await showPassages(page, name)
     if (name.startsWith('aiSetup')) await showConnection(page, name)
     if (name.startsWith('slash')) await showBlocks(page, name)
     if (name.startsWith('sync')) await showSync(page, name)

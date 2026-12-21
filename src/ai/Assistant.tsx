@@ -31,6 +31,7 @@ import { IconButton, mod } from '../ui'
 import { Waitlist } from '../Waitlist'
 import type { WorkspaceActions } from '../workspace/types'
 import { ConnectionDialog } from './ConnectionDialog'
+import { literalQuote } from '../core/quotes'
 import { chatApps, complete, currentConnection, providers } from './providers'
 import { actions, localTerms, parseOutput, taskPrompt, type Task } from './tasks'
 import { Recall } from './Recall'
@@ -40,6 +41,7 @@ import {
   evidenceText,
   questionPrompt,
   type Reading,
+  type PassageSelection,
   type Evidence,
   type Purpose,
 } from './evidence'
@@ -64,6 +66,8 @@ type Props = WorkspaceActions & {
   trail?: string[]
   pair?: string
   vaultSearch?: boolean
+  clippings?: PassageSelection
+  browseSaved: (value: PassageSelection) => void
   close: () => void
   study: (id: string) => void
   graph: () => void
@@ -101,6 +105,8 @@ export function Assistant({
   trail,
   pair,
   vaultSearch,
+  clippings,
+  browseSaved,
   notify,
   open,
   study,
@@ -110,9 +116,9 @@ export function Assistant({
 }: Props) {
   const [config, connect] = useState(currentConnection)
   const [settings, configure] = useState(false)
-  const [recall, explore] = useState(!!vaultSearch)
-  const [reading, showReading] = useState<Reading>()
-  const [purpose, setPurpose] = useState<Purpose>('ask')
+  const [recall, explore] = useState(!!vaultSearch || !!clippings)
+  const [reading, showReading] = useState<Reading | undefined>(clippings?.reading)
+  const [purpose, setPurpose] = useState<Purpose>(clippings?.purpose ?? 'ask')
   const [access, join] = useState(false)
   const [task, pick] = useState<Task | undefined>(initial)
   const [template, setTemplate] = useState<Form>()
@@ -120,11 +126,13 @@ export function Assistant({
     selection ? 'selection' : 'note',
   )
   const [input, write] = useState(
-    pair
-      ? 'What connects these two notes? Use a specific detail from each.'
-      : trail
-        ? 'Write a short note connecting these pages. Use details from each and end with a question I could explore next.'
-        : '',
+    clippings
+      ? clippings.reading.question
+      : pair
+        ? 'What connects these two notes? Use a specific detail from each.'
+        : trail
+          ? 'Write a short note connecting these pages. Use details from each and end with a question I could explore next.'
+          : '',
   )
   const [amount, count] = useState(5)
   const [busy, working] = useState(false)
@@ -358,7 +366,7 @@ export function Assistant({
         output: {
           kind: 'create',
           title: instruction,
-          body: items.map((e, i) => '> ' + e.excerpt + ' [' + (i + 1) + ']').join('\n\n'),
+          body: items.map((e, i) => literalQuote(e.excerpt) + ' [' + (i + 1) + ']').join('\n\n'),
         },
       })
       return
@@ -506,6 +514,9 @@ export function Assistant({
             question={input}
             type={write}
             results={reading}
+            browseSaved={() => {
+              if (reading) browseSaved({ reading, purpose })
+            }}
             show={showReading}
             purpose={purpose}
             setPurpose={setPurpose}

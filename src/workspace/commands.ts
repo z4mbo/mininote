@@ -1,5 +1,6 @@
 import {
   BookOpen,
+  BookMarked,
   CalendarDays,
   CalendarPlus,
   CheckCheck,
@@ -394,6 +395,14 @@ export function catalog({
     '\\',
   )
   add(
+    'passages',
+    'Library',
+    BookMarked,
+    'Saved passages',
+    'Revisit what you quoted, follow the source, or turn a selection into flashcards.',
+    'excerpts highlights books reading clippings quotes commonplace citations bookmark study brani sottolineature citazioni libri',
+  )
+  add(
     'newFolder',
     'Library',
     FolderPlus,
@@ -537,7 +546,7 @@ const related: Record<Group, CommandTarget[]> = {
   Calendar: ['calendar', 'today', 'new', 'templates'],
   Write: ['outline', 'focus', 'source', 'history', 'cover', 'favorite'],
   Workspace: ['settings', 'shortcuts', 'vaults', 'backup', 'sync', 'shared'],
-  Library: ['library', 'vaults', 'backup', 'sync', 'search', 'newFolder'],
+  Library: ['library', 'passages', 'vaults', 'backup', 'sync', 'search', 'newFolder'],
 }
 export function lookupCommands(commands: Command[], input: string) {
   const hits = matchCommands(commands, input)
