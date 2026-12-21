@@ -18,7 +18,7 @@ const escape = (text) =>
     .replaceAll('>', '&gt;')
 const head = (source, content) => source.replace('</head>', () => content + '\n  </head>')
 const withoutMetadata = template
-  .replace(/<meta name="description"[^>]+>/, '')
+  .replace(/<meta\s+name="description"[^>]*>/gi, '')
   .replace(/<title>[^<]+<\/title>/, '')
 const editor = head(
   withoutMetadata,
@@ -104,6 +104,8 @@ if (process.env.TAURI_ENV_PLATFORM) {
         'property="og:type" content="' + (home ? 'website' : 'article') + '"',
       )
     if (!output.includes('<h1>')) throw Error('Missing static HTML ' + page.path)
+    if (output.match(/<meta\s+name="description"/gi)?.length !== 1)
+      throw Error('Expected exactly one page description on ' + page.path)
     await write(home ? 'index.html' : page.path.slice(1) + '.html', output)
   }
   await write(

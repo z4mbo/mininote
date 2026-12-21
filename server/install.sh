@@ -13,7 +13,7 @@ for tool in systemd-run systemctl curl sha256sum tar xz install mktemp python3; 
   command -v "$tool" >/dev/null || fail "Missing $tool"
 done
 test -d /run/systemd/system || fail 'This installer requires Linux with systemd.'
-test -f package-lock.json && test -f server/mininote.service && test -f src/main.tsx || fail 'Incomplete source tree.'
+if [[ ! -f package-lock.json || ! -f server/mininote.service || ! -f src/main.tsx ]]; then fail 'Incomplete source tree.'; fi
 base=/opt/mininote
 unit=/etc/systemd/system/mininote.service
 port=8443
@@ -99,7 +99,7 @@ systemd-run --quiet --wait --collect --pipe \
      npm prune --omit=dev --ignore-scripts --no-fund --no-audit >&2
      tar -cf - dist server api node_modules package.json vercel.json
   ' | tar -xf - --no-same-owner -C "$stage"
-test -f "$stage/dist/editor.html" && test -f "$stage/server/index.mjs" || fail 'Build failed.'
+if [[ ! -f "$stage/dist/editor.html" || ! -f "$stage/server/index.mjs" ]]; then fail 'Build failed.'; fi
 install -m 644 server/mininote.service "$unit"
 printf 'MININOTE_ORIGINS=%s\n' "$url" > /etc/mininote/origin.conf
 ln -s "$stage" "$stage-link"
