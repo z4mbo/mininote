@@ -289,19 +289,20 @@
   background: var(--rouge);
   vertical-align: -0.5cqw;
 }
-.story-options,
 .story-files {
   font: 455 3cqw/1.25 var(--sans);
   color: #534f48;
 }
-.story-options {
-  margin-top: 1cqw;
-  padding: 1cqw;
-  box-shadow: 0 0.6cqw 4cqw #241f1821;
-  background: white;
-  border-radius: 1.25cqw;
+.story-write {
+  width: 66%;
+  left: 17%;
+  top: 17%;
 }
-.story-options > div,
+.story-write .printed-blocks {
+  width: 100%;
+  margin-top: 1cqw;
+  font-size: 2.15cqw;
+}
 .story-files > div {
   display: flex;
   gap: 1.9cqw;
@@ -477,7 +478,6 @@
   .story-answer {
     font-size: 5.5cqw;
   }
-  .story-options,
   .story-files {
     font-size: 3.95cqw;
   }
@@ -491,9 +491,13 @@
     top: 20%;
   }
   .story-write {
-    width: 74%;
-    left: 13%;
-    top: 20%;
+    width: 82%;
+    left: 9%;
+    top: 13%;
+    padding: 4cqw;
+  }
+  .story-write .printed-blocks {
+    font-size: 3.17cqw;
   }
   .story-write p {
     margin-bottom: 2cqw;
@@ -539,6 +543,7 @@
   .features.visible .story-answer {
     animation: open-leaf 0.6s 0.54s var(--ease) both;
   }
+  .features.visible .story-for-write .print-chosen,
   .features.visible .story-selected {
     animation: open-leaf 0.5s 0.33s var(--ease) both;
   }

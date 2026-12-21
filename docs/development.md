@@ -37,8 +37,8 @@ Run browser tests after a fresh build. They start temporary local servers. The o
 - To test one metered correction using a synthetic sentence, set `MININOTE_TEST_CODEX_PROMPT=1` for that invocation only and run `cargo test --locked --manifest-path src-tauri/Cargo.toml synthetic_grammar_request -- --ignored`. The normal suite skips both integration tests.
 - `npm run test:learning` and `npm run test:scale` use generated notes. The latter exercises 4,000 files in nested folders and again in a flat vault.
 - `npm run test:latex` downloads the pinned typesetting runtime, checks the output, tests error navigation and recompiles offline.
-- `node scripts/tour-check.mjs` follows a complete loop in two viewports. `node scripts/screens.mjs app graphTrail studyMotion calendarEntry` captures synthetic examples in `artifacts/screens`. Never commit captures of personal notes.
-- `npm run preview` serves a production build on a local port. Check offline behavior on a production build. Development builds skip the service worker.
+- `node scripts/tour-check.mjs` checks reduced motion, pause and resume, menu placement, and every scene in a complete loop at four widths. `node scripts/screens.mjs app graphTrail studyMotion calendarEntry` captures synthetic examples in `artifacts/screens`. Never commit captures of personal notes.
+- `npx playwright test offline.spec.ts` checks the offline cache, reloads the editor twice without a network connection, and verifies the Markdown bytes in a ZIP. Set `MININOTE_TEST_OFFLINE_LIVE=1` for that command to check the public deployment in fresh browser profiles. Notes stay in those profiles. Development builds skip the service worker.
 
 ## Optional web collaboration
 

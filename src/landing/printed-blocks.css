@@ -1,0 +1,91 @@
+.printed-blocks {
+  width: 23em;
+  color: #292a26;
+  background: #fffefa;
+  padding: 0.55em;
+  border-radius: 1.04em;
+  border: 1px solid #2d21121f;
+  box-shadow:
+    0 0.7em 2.4em -0.3em #3125161c,
+    0 1px 3px #3125160c;
+  text-align: left;
+  word-spacing: 0;
+  white-space: nowrap;
+  font: 470 12px/1.26 var(--sans);
+  letter-spacing: -0.012em;
+}
+.printed-blocks .print-sample {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  padding: 0.32em 0.6em 0.84em 0.35em;
+  border-bottom: 1px solid #edece7;
+  margin-bottom: 0.45em;
+  animation: print-into-place 0.25s var(--ease);
+}
+.print-sample > span:nth-child(2) {
+  display: grid;
+  gap: 0.22em;
+  font-size: 1.04em;
+  font-weight: 580;
+}
+.print-sample small {
+  color: #63655f;
+  font-size: 0.88em;
+  font-weight: 435;
+}
+.print-sample > svg {
+  margin-left: auto;
+}
+.printed-blocks .insert-sample {
+  width: 5.2em;
+  height: 3.2em;
+  display: block;
+}
+.printed-blocks .insert-sample svg:not(.ink-symbol) {
+  width: 100%;
+  height: 100%;
+  stroke-width: 1.35;
+}
+.printed-blocks .insert-sample .proof-tick {
+  color: var(--accent);
+  stroke: currentColor;
+}
+.print-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+}
+.print-grid > span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.47em;
+  min-height: 4.15em;
+  font-size: 0.92em;
+  border-radius: 0.64em;
+  transition:
+    background 0.26s,
+    color 0.26s;
+}
+.printed-blocks .print-grid svg:not(.ink-symbol),
+.printed-blocks .print-sample > svg:not(.ink-symbol) {
+  width: 1.42em;
+  height: 1.42em;
+  stroke-width: 1.6;
+}
+.printed-blocks .print-grid .ink-symbol {
+  width: 1.48em;
+  height: 1.48em;
+  color: inherit;
+}
+.print-chosen {
+  color: #af4526;
+  background: #fcf0ea;
+}
+@keyframes print-into-place {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}

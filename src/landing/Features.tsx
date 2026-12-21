@@ -1,15 +1,6 @@
+import { PrintedBlocks } from './PrintedBlocks'
 import { useEffect, useRef, useState } from 'react'
-import {
-  ArrowUpRight,
-  Check,
-  ChevronRight,
-  FileText,
-  Folder,
-  FolderOpen,
-  Heading2,
-  ListTodo,
-  Quote,
-} from 'lucide-react'
+import { ArrowUpRight, ChevronRight, FileText, Folder, FolderOpen } from 'lucide-react'
 import { Ink } from '../ai/Ink'
 
 // Everything in the illustration belongs to the same example notebook.
@@ -289,20 +280,7 @@ function WritePrint() {
         <p>
           /<i />
         </p>
-        <div className="story-options">
-          <div>
-            <Heading2 />
-            Heading 2
-          </div>
-          <div className="story-selected">
-            <ListTodo />
-            To-do list <Check />
-          </div>
-          <div>
-            <Quote />
-            Quote
-          </div>
-        </div>
+        <PrintedBlocks small />
       </div>
     </>
   )

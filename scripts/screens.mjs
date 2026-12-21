@@ -276,6 +276,7 @@ const scenes = {
   featuresGraph: [1320, 940, '/#features'],
   featuresStudy: [1320, 940, '/#features'],
   featuresBlocks: [1320, 940, '/#features'],
+  featuresBlocksPhone: [390, 844, '/#features'],
   featuresFiles: [1320, 940, '/#features'],
   featuresPhone: [390, 844, '/#features'],
   featuresGraphPhone: [390, 844, '/#features'],

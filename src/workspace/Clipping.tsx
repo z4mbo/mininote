@@ -6,6 +6,7 @@ import { quoteMarkdown, quoteSection, quoteTitle, type PassageNote } from '../co
 import { availablePath, cleanTitle, title, validatePath } from '../core/paths'
 import { message, type Notebook } from '../core/store'
 import { foldersFor } from '../core/templates'
+import { BookmarkArt } from '../BookmarkArt'
 import { Artwork } from './Covers'
 import './clipping.css'
 
@@ -14,20 +15,6 @@ type Props = {
   quote: PassageNote
   close: () => void
   saved: (id: string) => void
-}
-
-function BookmarkArt({ id }: { id: string }) {
-  return (
-    <div className="quote-ribbon" aria-hidden="true">
-      <div>
-        <Artwork id={id} thumb />
-      </div>
-      <svg viewBox="0 0 46 60" fill="none" stroke="var(--accent)" strokeWidth="1.5">
-        <path d="M22 49C39 33 4 25 14 9C24-5 41 17 24 46M21 45C38 34 8 24 16 11C24-1 35 17 23 43" />
-        <path d="M18 45Q23 39 29 44M19 48Q24 42 28 46" />
-      </svg>
-    </div>
-  )
 }
 
 export default function Clipping({ book, quote, close, saved }: Props) {
@@ -95,7 +82,9 @@ export default function Clipping({ book, quote, close, saved }: Props) {
         }}
       >
         <div className="clipping-paper">
-          <BookmarkArt id={page.cover ?? 'inokashira'} />
+          <BookmarkArt>
+            <Artwork id={page.cover ?? 'inokashira'} thumb />
+          </BookmarkArt>
           <div className="clipping-from">
             <Link2 size={15} />
             <span>{title(page.path)}</span>

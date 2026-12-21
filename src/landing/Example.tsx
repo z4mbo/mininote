@@ -1,9 +1,15 @@
 import { ToolDock } from '../workspace/ToolDock'
+import { PrintedBlocks } from './PrintedBlocks'
+import { BookmarkArt } from '../BookmarkArt'
 import { tourArt } from './paintings'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import {
   ArrowRight,
   ArrowUpRight,
+  BookOpen,
+  Bookmark,
+  Copy,
+  CornerDownLeft,
   Check,
   ChevronDown,
   ChevronRight,
@@ -11,16 +17,13 @@ import {
   FileText,
   Folder,
   GraduationCap,
-  Heading2,
   LayoutTemplate,
   Link2,
-  ListTodo,
   Monitor,
   Pause,
   Play,
   Users,
   UserRoundPlus,
-  Type,
   X,
 } from 'lucide-react'
 import { thread } from '../core/thread'
@@ -40,9 +43,10 @@ import './tour.css'
 
 const frames = [
   ['write', 'A quiet page for your thoughts', 3900],
-  ['blocks', 'Type / to add a block', 2800],
-  ['links', 'Connect pages with [[links]]', 3000],
-  ['edit', 'Review an AI edit', 3000],
+  ['blocks', 'Type / to build a checklist', 3650],
+  ['links', 'Connect pages with [[links]]', 3100],
+  ['passage', 'Save a passage with its source', 4770],
+  ['edit', 'Review an AI correction', 3800],
   ['scan', 'Turn ideas into linked notes', 4000],
   ['graph', 'Follow the connections in Graph', 4200],
   ['study', 'Come back for a daily review', 3050],
@@ -61,6 +65,20 @@ const linked = sample.concat(
 )
 const blank = () => {}
 type Scene = (typeof frames)[number][0]
+const cues: Partial<Record<Scene, readonly number[]>> = {
+  blocks: [740, 2360],
+  links: [2020],
+  passage: [2650],
+  edit: [790, 2570],
+}
+function cueAt(scene: Scene, elapsed: number) {
+  let index = 0
+  for (const at of cues[scene] ?? []) {
+    if (elapsed < at) break
+    index++
+  }
+  return index
+}
 
 function Tracing() {
   const node = useRef<SVGSVGElement>(null)
@@ -135,8 +153,85 @@ function SharedPage() {
   )
 }
 
-function Page({ scene }: { scene: Scene }) {
-  const ai = scene === 'scan' || scene === 'edit'
+function SavedPage() {
+  return (
+    <div className="tour-book">
+      <div className="work-area">
+        <div className="document-scroll">
+          <div className="paper tour-saved">
+            <div className="note-title">Before Kyoto wakes</div>
+            <div className="prose">
+              <blockquote>
+                <p>The city is quietest just before sunrise.</p>
+              </blockquote>
+              <p>
+                — <span>Kyoto in spring</span>
+              </p>
+              <p>Walk the canal at first light.</p>
+            </div>
+          </div>
+        </div>
+        <ToolDock ai={false} />
+      </div>
+    </div>
+  )
+}
+function Passage() {
+  return (
+    <div className="tour-sheet tour-passage">
+      <h3>
+        Save a passage <X size={15} />
+      </h3>
+      <div className="tour-excerpt">
+        <BookmarkArt>
+          <img {...tourArt} alt="" />
+        </BookmarkArt>
+        <span>
+          <Link2 size={14} /> Kyoto in spring
+        </span>
+        <blockquote>The city is quietest just before sunrise.</blockquote>
+        <div>
+          <span data-typewriter="Walk the canal at first light." />
+          <b className="tour-caret" />
+        </div>
+      </div>
+      <div className="tour-field">
+        <small>Title</small> Before Kyoto wakes
+      </div>
+      <div className="tour-field">
+        <Folder size={15} /> Travel <ChevronDown size={13} />
+        <span className="button primary">
+          <Bookmark /> Save passage
+        </span>
+      </div>
+    </div>
+  )
+}
+function Corrections({ selected }: { selected: boolean }) {
+  return (
+    <>
+      <h3>Suggested edits</h3>
+      <div className="tour-count">
+        {selected ? 1 : 0} of 1 selected <span>{selected ? 'Clear all' : 'Select all'}</span>{' '}
+        <BookOpen size={13} /> Preview
+      </div>
+      <div className={'tour-correction' + (selected ? ' accepted' : '')}>
+        <span>{selected && <Check size={12} />}</span>
+        <div>
+          The streets <del>is</del> <ins>are</ins> still empty.
+        </div>
+      </div>
+      <div className="tour-rewrite">
+        <span>Edit draft</span> <Copy size={13} /> Copy
+      </div>
+      <span className="button primary">
+        <Check /> Apply changes
+      </span>
+    </>
+  )
+}
+function Page({ scene, cue }: { scene: Scene; cue: number }) {
+  const ai = scene === 'scan' || (scene === 'edit' && cue !== 2)
   return (
     <div className={'tour-book ' + (ai ? 'tour-ai' : '')}>
       <div className="work-area">
@@ -151,7 +246,9 @@ function Page({ scene }: { scene: Scene }) {
                 The city is quietest just before sunrise.{' '}
                 {scene === 'edit' ? (
                   <>
-                    The streets <del>is</del> <ins>are</ins> still empty.
+                    The streets{' '}
+                    {cue === 2 ? <ins>are</ins> : <span className="tour-original">is</span>} still
+                    empty.
                   </>
                 ) : (
                   <>
@@ -160,23 +257,10 @@ function Page({ scene }: { scene: Scene }) {
                 )}
               </p>
               <h2>A slow morning</h2>
-              {scene === 'blocks' ? (
+              {scene === 'blocks' && cue !== 2 ? (
                 <div className="tour-slash">
                   / <b className="tour-caret" />
-                  <div className="mini-commands">
-                    <div>
-                      <Type />
-                      Text
-                    </div>
-                    <div>
-                      <Heading2 />
-                      Heading 2
-                    </div>
-                    <div className="chosen">
-                      <ListTodo />
-                      To-do list <Check />
-                    </div>
-                  </div>
+                  <PrintedBlocks check={cue === 1} />
                 </div>
               ) : (
                 <div className="tour-list">
@@ -193,15 +277,29 @@ function Page({ scene }: { scene: Scene }) {
               )}
               {scene === 'links' ? (
                 <div className="tour-link">
-                  Bring the film camera from my{' '}
-                  <span>
-                    [[Pack
-                    <b className="tour-caret" />
-                  </span>
-                  <div className="tour-suggest">
-                    <FileText size={15} />
-                    Packing list <span>Travel</span>
-                  </div>
+                  Check the{' '}
+                  {cue === 1 ? (
+                    <span className="tour-resolved">Packing list</span>
+                  ) : (
+                    <>
+                      <span>
+                        <span data-typewriter="[[Pack" />
+                        <b className="tour-caret" />
+                      </span>
+                      <div className="tour-suggest">
+                        <small>Link to a note</small>
+                        <div>
+                          <span>
+                            <FileText size={15} />
+                          </span>
+                          <div>
+                            Packing list <small>Travel</small>
+                          </div>
+                          <CornerDownLeft size={13} />
+                        </div>
+                      </div>
+                    </>
+                  )}
                 </div>
               ) : scene === 'write' ? (
                 <p className="tour-writing">
@@ -224,17 +322,7 @@ function Page({ scene }: { scene: Scene }) {
             <X size={15} />
           </div>
           {scene === 'edit' ? (
-            <>
-              <h3>Suggested edits</h3>
-              <p>
-                The city is quietest just before sunrise. The streets <del>is</del> <ins>are</ins>{' '}
-                still empty.
-              </p>
-              <span className="button primary">
-                <Check />
-                Apply changes
-              </span>
-            </>
+            <Corrections selected={cue === 1} />
           ) : (
             <>
               <h3>Connect ideas</h3>
@@ -419,7 +507,7 @@ function Sheet({ sync }: { sync: boolean }) {
 }
 
 export default function Example() {
-  const [index, display] = useState(0)
+  const [{ index, cue }, display] = useState({ index: 0, cue: 0 })
   const [paused, pause] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [visible, show] = useState(false)
   const host = useRef<HTMLDivElement>(null)
@@ -446,9 +534,11 @@ export default function Example() {
     if (paused || !visible) return
     let token = 0,
       previous = performance.now(),
-      lastDraw = 0
+      lastDraw = 0,
+      lastIndex = -1,
+      lastCue = -1
     function play(time: number) {
-      const dt = document.hidden ? 0 : Math.min(100, time - previous)
+      const dt = document.hidden ? 0 : Math.max(0, Math.min(100, time - previous))
       previous = time
       elapsed.current = (elapsed.current + dt) % total
       if (time - lastDraw > 32) {
@@ -459,7 +549,13 @@ export default function Example() {
           now -= frames[i][2]
           i++
         }
-        display(i)
+        const name = frames[i][0]
+        const part = cueAt(name, now)
+        if (i !== lastIndex || lastCue !== part) {
+          lastIndex = i
+          lastCue = part
+          display({ index: i, cue: part })
+        }
         if (line.current) line.current.style.transform = 'scaleX(' + elapsed.current / total + ')'
         const field = host.current?.querySelector<HTMLElement>('[data-typewriter]')
         const text = field?.dataset.typewriter
@@ -467,8 +563,8 @@ export default function Example() {
           const n = Math.max(
             0,
             Math.floor(
-              (now - (frames[i][0] === 'together' ? 640 : 270)) /
-                (frames[i][0] === 'together' ? 83 : text.length > 22 ? 51 : 112),
+              (now - (name === 'together' ? 640 : 270)) /
+                (name === 'together' ? 83 : text.length > 22 ? 51 : 112),
             ),
           )
           const printed = text.slice(0, n)
@@ -488,18 +584,21 @@ export default function Example() {
         aria-hidden="true"
         className={'demo-border ' + (paused || !visible ? 'tour-paused' : '')}
       >
-        <div className={'workspace demo frame-' + scene} data-scene={scene}>
+        <div className={'workspace demo frame-' + scene} data-scene={scene} data-cue={cue}>
           {scene === 'graph' ? (
             <Graph current={linked[0]} notes={linked} open={blank} close={blank} />
           ) : scene === 'study' ? (
             <PondScene paused={!visible || paused} />
+          ) : scene === 'passage' && cue === 1 ? (
+            <SavedPage />
           ) : scene === 'together' ? (
             <SharedPage />
           ) : scene === 'card' || scene === 'quiz' ? (
             <Cards quiz={scene === 'quiz'} key={scene} />
           ) : (
             <>
-              <Page scene={scene} />
+              <Page scene={scene} cue={cue} />
+              {scene === 'passage' && <Passage />}
               {(scene === 'template' || scene === 'sync') && (
                 <Sheet key={scene} sync={scene === 'sync'} />
               )}
