@@ -1,36 +1,36 @@
 {
-  "version": "0.2.1",
+  "version": "0.3.0",
   "builds": [
     {
       "name": "macOS",
       "detail": "Apple silicon & Intel",
-      "file": "Mininote-0.2.1-macos-universal.dmg",
-      "sha256": "48c178d6516fd0b0f5618c7ed2382b3c47f33afcc8b27a8f5dd3ad1fe1fc4fbf",
-      "size": 28855771,
+      "file": "Mininote-0.3.0-macos-universal.dmg",
+      "sha256": "102fefed047281ae1ddb142611a52e2ad04bb58108e8a76d10c7cb0f6be3e66e",
+      "size": 28938137,
       "os": "macOS"
     },
     {
       "name": "Windows",
       "detail": "x64 · Installer",
-      "file": "Mininote-0.2.1-windows-x64.exe",
-      "sha256": "934683369f2265dfa441cda2a80af3a45bd972e474534e157deb5b8d2a55387a",
-      "size": 13755319,
+      "file": "Mininote-0.3.0-windows-x64.exe",
+      "sha256": "a19c53a6d9bd97f3573a8743e68e44b96fec6752c1656c4387718f2b49156582",
+      "size": 13784027,
       "os": "Windows"
     },
     {
       "name": "Linux",
       "detail": "x64 · AppImage",
-      "file": "Mininote-0.2.1-linux-x86_64.AppImage",
-      "sha256": "3a3334f3dba283b1ac1524b329d4494348d741212130b947ba5bcbbf73f5d884",
-      "size": 93784568,
+      "file": "Mininote-0.3.0-linux-x86_64.AppImage",
+      "sha256": "96217a7293a89d7a4e25ef8619ce6f8db268ce89dd7bba20c67a39dbfaf85f69",
+      "size": 93813240,
       "os": "Linux"
     },
     {
       "name": "Linux",
       "detail": "x64 · Debian & Ubuntu",
-      "file": "Mininote-0.2.1-linux-amd64.deb",
-      "sha256": "23ad3851e796e3b645bc20090affa878cc7f564fee95d31fc715a0a76ca56443",
-      "size": 15065264,
+      "file": "Mininote-0.3.0-linux-amd64.deb",
+      "sha256": "3c0808d27e7cb11b9ea47ee48f0899450de518666d4cb0e19ee4f4245a810e07",
+      "size": 15091224,
       "os": "Linux"
     }
   ]
