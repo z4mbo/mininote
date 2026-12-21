@@ -33,6 +33,8 @@ npm run test:site
 
 Run browser tests after a fresh build. They start temporary local servers. The ordinary sync check uses synthetic files and a disposable key. With Rust and [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) installed, run `cargo test --locked --manifest-path src-tauri/Cargo.toml`.
 
+- `cargo test --locked --manifest-path src-tauri/Cargo.toml handshake_without_prompt -- --ignored` checks the installed Codex app server against a local ChatGPT sign-in. Mininote requests a one-use [permission profile](https://developers.openai.com/codex/permissions/) with no filesystem grants or command network access, and disables environments and tools for the temporary session. This command makes no model request.
+- To test one metered correction using a synthetic sentence, set `MININOTE_TEST_CODEX_PROMPT=1` for that invocation only and run `cargo test --locked --manifest-path src-tauri/Cargo.toml synthetic_grammar_request -- --ignored`. The normal suite skips both integration tests.
 - `npm run test:learning` and `npm run test:scale` use generated notes. The latter exercises 4,000 files in nested folders and again in a flat vault.
 - `npm run test:latex` downloads the pinned typesetting runtime, checks the output, tests error navigation and recompiles offline.
 - `node scripts/tour-check.mjs` follows a complete loop in two viewports. `node scripts/screens.mjs app graphTrail studyMotion calendarEntry` captures synthetic examples in `artifacts/screens`. Never commit captures of personal notes.

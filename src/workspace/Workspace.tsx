@@ -61,7 +61,8 @@ import { message, Notebook } from '../core/store'
 import { title, isTex, dirname, basename, cleanTitle } from '../core/paths'
 import { exportNote, exportVault } from '../core/transfer'
 import { Action, IconButton, Mark, Popover, external, mod, usePreference } from '../ui'
-import { seek, clearMatch } from './seek'
+import { seek, clearMatch, revealQuote, revealSection } from './seek'
+import { quotedText, type PassageNote } from '../core/quotes'
 import { Sidebar } from './Sidebar'
 import { NewNote } from './NewNote'
 import type { Command } from './commands'
@@ -71,6 +72,7 @@ import { defaults, type Preferences, type Panel } from './types'
 import './workspace.css'
 import './writing.css'
 import './library.css'
+const Clipping = lazy(() => import('./Clipping'))
 const Outline = lazy(() => import('./Outline'))
 const Discover = lazy(() => import('./Discover'))
 const Cooking = lazy(() => import('../cook/Cooking'))
@@ -179,7 +181,8 @@ export default function Workspace({ book }: { book: Notebook }) {
   const [dailyDate, setDailyDate] = useState<Date>()
   const [starter, setStarter] = useState<string>()
   const [panel, setPanel] = useState<Panel | null>(null)
-  const [toast, setToast] = useState('')
+  const [quote, setQuote] = useState<PassageNote>()
+  const [toast, setToast] = useState<{ text: string; noteId?: string }>()
   const [sourceOverride, setSourceOverride] = useState<{ id: string; enabled: boolean } | null>(
     null,
   )
@@ -242,7 +245,7 @@ export default function Workspace({ book }: { book: Notebook }) {
   const source =
     tex ||
     !!(note && sourceOverride?.id === note.id ? sourceOverride.enabled : initialSource.enabled)
-  function askAI(initial?: Task) {
+  function captureSelection() {
     const ed = editor.current
     const raw = paper.current?.querySelector<HTMLTextAreaElement>('textarea.source')
     const selection = raw
@@ -250,13 +253,6 @@ export default function Workspace({ book }: { book: Notebook }) {
       : ed && !ed.isDestroyed
         ? ed.state.doc.textBetween(ed.state.selection.from, ed.state.selection.to, '\n\n')
         : ''
-    setWriting(false)
-    setStudy(null)
-    setFocus(false)
-    setDrawer(false)
-    setGraph(false)
-    setMenu(false)
-    setOutline(false)
     const position = raw
       ? { before: raw.value.slice(0, raw.selectionStart), all: raw.value }
       : ed && !ed.isDestroyed && selection
@@ -275,13 +271,32 @@ export default function Workspace({ book }: { book: Notebook }) {
       highlight.setEnd(end.node, end.offset)
       ed.view.dispatch(ed.state.tr.setMeta('selectionTools', 'hide'))
     }
-    setAI({
-      selection,
-      highlight,
-      passage,
-      selectedSource: selection ? note?.text : undefined,
-      initial: tex && initial === 'scan' ? undefined : initial,
-    })
+    return { selection, highlight, passage, selectedSource: selection ? note?.text : undefined }
+  }
+  function keepPassage(captured = captureSelection()) {
+    const { selection, selectedSource, passage } = captured
+    if (!note || !selection.trim()) return notify('Select a passage first')
+    if (selectedSource !== note.text) return notify('The note changed. Select the passage again.')
+    const text = source
+      ? selection
+      : selection.replace(
+          /\[\[([^\[\]\n|]+)(?:\|([^\]\n]+))?\]\]/g,
+          (_, name: string, alias?: string) => alias ?? name,
+        )
+    if (!text.trim()) return notify('Select a passage with text')
+    setWriting(false)
+    setMenu(false)
+    setQuote({ source: note, text: text.trim(), from: passage?.from })
+  }
+  function askAI(initial?: Task) {
+    setWriting(false)
+    setStudy(null)
+    setFocus(false)
+    setDrawer(false)
+    setGraph(false)
+    setMenu(false)
+    setOutline(false)
+    setAI({ ...captureSelection(), initial: tex && initial === 'scan' ? undefined : initial })
   }
   function toggleOutline() {
     setAI(null)
@@ -318,10 +333,10 @@ export default function Workspace({ book }: { book: Notebook }) {
   function update(patch: Partial<Preferences>) {
     savePrefs({ ...prefs, ...patch })
   }
-  function notify(text: string) {
+  function notify(text: string, noteId?: string) {
     clearTimeout(toastTimer.current)
-    setToast(text)
-    toastTimer.current = setTimeout(() => setToast(''), 2800)
+    setToast({ text, noteId })
+    toastTimer.current = setTimeout(() => setToast(undefined), noteId ? 7200 : 2800)
   }
   function safe(action: () => unknown) {
     try {
@@ -362,19 +377,22 @@ export default function Workspace({ book }: { book: Notebook }) {
     const [, heading] = value.split('#')
     if (target) {
       open(target.id)
-      if (heading) {
-        let key = heading.trim()
+      const excerpt = kind === 'wiki' && note ? quotedText(note.text, value) : ''
+      if (heading || excerpt) {
+        let key = heading?.trim() ?? ''
         try {
           key = decodeURIComponent(key)
         } catch {
           /* literal title */
         }
-        requestAnimationFrame(() => {
-          const element = Array.from(
-            paper.current?.querySelectorAll('.prose :is(h1,h2,h3,h4,h5,h6)') ?? [],
-          ).find((h) => h.textContent.trim().toLowerCase() === key.toLowerCase())
-          element?.scrollIntoView({ block: 'start', behavior: 'smooth' })
-        })
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => {
+            const scroller = paper.current
+            if (!scroller || book.state().active !== target.id) return
+            if (excerpt && revealQuote(scroller, excerpt)) return
+            if (key) revealSection(scroller, key, target)
+          }),
+        )
       }
       return
     }
@@ -618,6 +636,16 @@ export default function Workspace({ book }: { book: Notebook }) {
         askAI()
         setAI({ selection: '', vaultSearch: true })
       } else if (k === 'j' && note) toggleAI()
+      else if (
+        e.code === 'KeyH' &&
+        e.altKey &&
+        !e.getModifierState('AltGraph') &&
+        note &&
+        !graph &&
+        !hasStudy &&
+        (e.target as Element)?.closest?.('.paper')
+      )
+        keepPassage()
       else if (e.code === 'KeyD' && e.altKey && !e.getModifierState('AltGraph')) show('calendar')
       else if (e.code === 'KeyS' && e.altKey && note && !desktop && !demo) show('share')
       else if (k === 'enter' && tex && !printing && !graph && !hasStudy && !ai) typesetPage()
@@ -1273,6 +1301,7 @@ export default function Workspace({ book }: { book: Notebook }) {
                     readImage={(path) => book.picture(path, note.path)}
                     storeImage={demo ? undefined : (file) => book.embedImage(note, file)}
                     askAI={askAI}
+                    clip={() => keepPassage()}
                     error={(e) => notify(message(e))}
                     follow={follow}
                   />
@@ -1316,6 +1345,14 @@ export default function Workspace({ book }: { book: Notebook }) {
                 {...actions}
                 note={note}
                 {...ai}
+                clip={() =>
+                  keepPassage({
+                    selection: ai.selection,
+                    highlight: ai.highlight,
+                    passage: ai.passage,
+                    selectedSource: ai.selectedSource,
+                  })
+                }
                 close={() => setAI(null)}
                 graph={toggleGraph}
                 study={showStudy}
@@ -1350,9 +1387,34 @@ export default function Workspace({ book }: { book: Notebook }) {
           </button>
         )}
       </div>
+      {quote && (
+        <Suspense fallback={null}>
+          <Clipping
+            book={book}
+            quote={quote}
+            close={() => setQuote(undefined)}
+            saved={(id) => {
+              setQuote(undefined)
+              setAI(null)
+              notify('Passage saved', id)
+            }}
+          />
+        </Suspense>
+      )}
       {toast && (
         <div className="toast" role="status">
-          {toast}
+          {toast.text}
+          {toast.noteId && notes.some((n) => n.id === toast.noteId && !n.trashed) && (
+            <button
+              className="show-clipping"
+              onClick={() => {
+                setToast(undefined)
+                open(toast.noteId!)
+              }}
+            >
+              Open
+            </button>
+          )}
         </div>
       )}
       {panel === 'search' || panel === 'commands' ? (

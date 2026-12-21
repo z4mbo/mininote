@@ -12,8 +12,10 @@ const ask = async (page: Page, q = question) => {
 }
 const connect = async (page: Page, provider: string) => {
   await button(page, 'Connect AI').click()
-  const modal = page.locator('.ai-settings')
-  await modal.locator('select').first().selectOption(provider)
+  if (provider !== 'chat') {
+    await page.getByRole('tab', { name: 'API key' }).click()
+    await page.getByLabel('Provider', { exact: true }).selectOption(provider)
+  }
   if (provider !== 'chat') await page.getByLabel('API key', { exact: true }).fill('model-test-only')
   await button(page, 'Use connection').click()
 }

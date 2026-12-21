@@ -124,7 +124,7 @@
   width: 18px;
   height: 18px;
 }
-@media (max-width: 365px) {
+@media (max-width: 390px) {
   .format-menu .icon-button {
     width: 29px;
     height: 34px;
@@ -140,7 +140,7 @@
     gap: 5px;
   }
 }
-@media (max-width: 305px) {
+@media (max-width: 344px) {
   .format-ask {
     font-size: 0;
     gap: 0;

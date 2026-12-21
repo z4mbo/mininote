@@ -23,7 +23,7 @@ async function request(
   await page.keyboard.press('Control+j')
   await page.getByText('Fix grammar', { exact: true }).click()
   await page.locator('.ai-engine').click()
-  await page.locator('.ai-settings select').first().selectOption('openai')
+  await page.getByRole('tab', { name: 'API key' }).click()
   await page.getByLabel('API key', { exact: true }).fill('only-for-this-test')
   await button(page, 'Use connection').click()
   expect(calls).toHaveLength(0)

@@ -1,4 +1,6 @@
 import { literal } from '../core/markdown'
+import type { Note } from '../core/model'
+import { sections } from '../core/outline'
 
 const marker = 'mininote-search'
 let cleanup: (() => void) | undefined
@@ -37,6 +39,74 @@ export function seek(scroller: HTMLElement, terms: string[]) {
     return
   }
 }
+// Compare visible text only. If a sentence occurs twice the heading is a
+// better destination than a guess. Each block retains its real DOM offsets.
+function unique(text: string, quote: string) {
+  const pos = text.indexOf(quote)
+  return pos >= 0 && pos === text.lastIndexOf(quote) ? pos : -1
+}
+
+export function revealQuote(scroller: HTMLElement, quote: string) {
+  clearMatch()
+  const source = scroller.querySelector<HTMLTextAreaElement>('textarea.source')
+  if (source) {
+    const index = unique(source.value, quote)
+    if (index < 0) return false
+    revealSource(scroller, source, index)
+    return true
+  }
+  const prose = scroller.querySelector('.prose')
+  if (!prose) return false
+  const walk = document.createTreeWalker(prose, NodeFilter.SHOW_TEXT)
+  const parts: { start: number; node: Text }[] = []
+  let node: Node | null
+  let row: Element | null = null
+  let text = ''
+  while ((node = walk.nextNode())) {
+    const parent = node.parentElement
+    if (
+      !parent ||
+      !node.textContent ||
+      parent.closest('[aria-hidden=true],.katex,button,.wiki-delimiter,.wiki-punctuation')
+    )
+      continue
+    const block = parent.closest('p,h1,h2,h3,h4,h5,h6,pre,td,th,li')
+    if (row !== block && text) text += '\n'
+    row = block
+    parts.push({ start: text.length, node: node as Text })
+    text += node.textContent
+  }
+  const key = quote.replace(/\n+/g, '\n')
+  const index = unique(text, key)
+  if (index < 0) return false
+  const first = parts.findLast((p) => p.start <= index)
+  const last = parts.findLast((p) => p.start < index + key.length)
+  if (!first || !last || index + key.length - last.start > last.node.length) return false
+  const range = document.createRange()
+  range.setStart(first.node, index - first.start)
+  range.setEnd(last.node, index + key.length - last.start)
+  const rect = range.getBoundingClientRect()
+  if (!rect.width) return false
+  center(scroller, rect.top, 0.3)
+  flash(range)
+  return true
+}
+
+export function revealSection(scroller: HTMLElement, heading: string, note: Note) {
+  const key = heading.toLowerCase()
+  const source = scroller.querySelector<HTMLTextAreaElement>('textarea.source')
+  if (source) {
+    const row = sections(note).find((h) => h.name.toLowerCase() === key)
+    if (row) revealSource(scroller, source, row.at)
+    return
+  }
+  const headings = Array.from(
+    scroller.querySelectorAll<HTMLElement>('.prose :is(h1,h2,h3,h4,h5,h6)'),
+  )
+  const hit = headings.find((h) => h.textContent.trim().toLowerCase() === key)
+  if (hit) revealText(scroller, hit, 0.18)
+}
+
 function flash(range: Range) {
   if ('highlights' in CSS && typeof Highlight !== 'undefined') {
     CSS.highlights.set(marker, new Highlight(range))

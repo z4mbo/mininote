@@ -11,7 +11,10 @@ async function create(page: Page) {
 
 async function connection(page: Page, id = 'openai') {
   await button(page, 'Connect AI').click()
-  await page.locator('.ai-settings select').first().selectOption(id)
+  if (id !== 'chat') {
+    await page.getByRole('tab', { name: 'API key' }).click()
+    await page.getByLabel('Provider', { exact: true }).selectOption(id)
+  }
   if (id !== 'chat') await page.getByLabel('API key', { exact: true }).fill('model-test-only')
   await button(page, 'Use connection').click()
 }

@@ -1,4 +1,5 @@
 import { showSync } from './sync-demo.mjs'
+import { showConnection } from './connection-demo.mjs'
 import { showBlocks } from './block-demo.mjs'
 import { showForm } from './template-demo.mjs'
 import { showCook } from './cook-demo.mjs'
@@ -14,6 +15,10 @@ const host = await preview({
 const base = host.resolvedUrls.local[0]
 const browser = await chromium.launch()
 const targets = {
+  aiSetup: '/app?panel=ai',
+  aiSetupKey: '/app?panel=ai',
+  aiSetupBrowser: '/app?panel=ai',
+  aiSetupChatSend: '/app?panel=ai',
   home: '/',
   guide: '/uses/second-brain',
   editor: '/app',
@@ -23,6 +28,8 @@ const targets = {
   slashLink: '/app',
   slashFormat: '/app',
   slashFormatAI: '/app',
+  slashFormatClipping: '/app',
+  slashFormatClippingNew: '/app',
   slashFormatCreate: '/app',
   slashTable: '/app',
   slashTableMore: '/app',
@@ -111,6 +118,7 @@ try {
             await p.locator('.connected-list').waitFor()
           }
         }
+        if (name.startsWith('aiSetup')) await showConnection(p, name)
         if (name.startsWith('slash')) await showBlocks(p, name)
         if (name.startsWith('sync')) await showSync(p, name)
         if (name.startsWith('aiForm')) await showForm(p, name, phone ? 390 : 1290)

@@ -57,6 +57,12 @@ Automatic sync runs while the vault is open and resumes on startup, focus and re
 
 Mininote supports up to 4,000 UTF-8 Markdown or TeX files, 2 MiB each and 64 MiB total text. Rich editing can normalize Markdown. Use source mode for syntax you need to preserve. Back up before opening an existing Obsidian vault. Mininote ignores hidden directories and does not run plugins from a vault.
 
+## Keep a passage
+
+Select text in a book, recipe or study note. Use the quotation marks in the selection toolbar or press `Ctrl Alt H`. Add a thought, edit the suggested title, and pick a folder or create one. **Save passage** leaves your reading position intact. Choose **Open** on the confirmation to see the new note.
+
+The result is a Markdown blockquote, an ordinary `[[link]]` to the source, and your observation. The source needs no edits. Follow the link to highlight the quoted words when they still match uniquely, or to return to the section when available. This works without an AI provider.
+
 ## Optional AI
 
 Ask AI can propose a grammar edit, draft a note, extract linked topics or make study materials. **Ask your vault** first looks for matching passages on this device. Choose the sources to include, review the answer and follow its citations. Local keyword suggestions and practice generation work without a provider.
@@ -65,7 +71,12 @@ In **Create a note → Use a template**, choose a starter or one of your Markdow
 
 In **Fix grammar**, check **Review attached text** to see what the provider will receive with your instructions. Mininote replaces recognized frontmatter, comments, links, code and math with numbered markers on your device. This is a formatting safeguard. Check the preview for anything sensitive before sending. If the reply drops, repeats or reorders a marker, the edit stops. Use the up and down arrows to move between edits, Space to keep or skip a change, and **Preview** to read the result. Applying a revision leaves the previous note in version history.
 
-Use a personal API key for OpenAI, Anthropic, Google Gemini, xAI, Kimi, DeepSeek, Mistral or OpenRouter. Keys stay in memory for the session. A provider can charge for requests. Some providers restrict browser requests, so try the desktop client if a request is blocked. Ollama and supported browser models are also available. The desktop ChatGPT connection uses a signed-in [Codex app server](https://developers.openai.com/codex/app-server/). **My chat app** lets you copy a prompt and paste back a reply by hand.
+Choose **Ask AI → AI connection** to pick a way to work.
+
+- **My chat** prepares a prompt you can inspect. Choose a favorite chat or decide each time. Copy the prompt, paste it into your chat and bring the reply back to review. Opening a chat sends no note text in its URL.
+- **ChatGPT via Codex** is available under **My chat** on desktop. Install a recent [Codex CLI](https://developers.openai.com/codex/cli/) and use `codex login` with ChatGPT on that machine. Connecting checks the sign-in and an ephemeral writing session without a model request. Submitting a prompt counts toward your plan.
+- **API keys** supports personal keys from OpenAI, Anthropic, Google Gemini, xAI, Kimi, DeepSeek, Mistral and OpenRouter. Keys stay in memory for the session. A provider can charge for requests. Some providers restrict browser requests, so try the desktop client if a request is blocked.
+- **On device** connects to Ollama on this machine or checks for an installed browser language model. The check never downloads a model.
 
 ## At the keyboard
 
@@ -77,6 +88,7 @@ Use Command in place of Ctrl on macOS. Press `Ctrl P` to find a command, or type
 | Show notes · Focus mode                        | `Ctrl \` · `Ctrl Shift F`                   |
 | Switch Markdown source · Insert equation       | `Ctrl Shift E` · `Ctrl /`                   |
 | Link selected words · Preview a link · Open it | `Ctrl Shift K` · `Alt Enter` · `Ctrl Enter` |
+| Save passage as note                           | `Ctrl Alt H`                                |
 | Graph · Find connections                       | `Ctrl G` · `Ctrl Shift G`                   |
 | Outline and backlinks                          | `Ctrl Alt O`                                |
 | Study · Calendar                               | `Ctrl Shift L` · `Ctrl Alt D`               |

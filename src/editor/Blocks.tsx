@@ -52,6 +52,7 @@ type Props = {
   error: (e: unknown) => void
   onReady?: (editor: Editor | null) => void
   askAI?: (task?: Task) => void
+  clip?: () => void
   storeImage?: InsertImage
   readImage?: (path: string) => Promise<Blob | undefined>
   shared?: { content: Content; extensions: AnyExtension[] }
@@ -95,6 +96,7 @@ export function Blocks({
   error,
   onReady,
   askAI,
+  clip,
   readImage,
   storeImage,
   hint = true,
@@ -602,6 +604,7 @@ export function Blocks({
         editor={editor}
         connect={connect}
         ask={askAI}
+        clip={clip}
         editLink={() => {
           setUrl(editor.getAttributes('link').href ?? '')
           setLinkError('')

@@ -77,7 +77,7 @@ test('links the answer to an in-place source and requires explicit AI consent', 
   const include = page.getByLabel('Include passage')
   await expect(include).not.toBeChecked()
   await button(page, 'Connect AI').click()
-  await page.locator('.ai-settings select').first().selectOption('openai')
+  await page.getByRole('tab', { name: 'API key' }).click()
   await page.getByLabel('API key', { exact: true }).fill('model-test-only')
   await button(page, 'Use connection').click()
   await expect(page.locator('.study-help')).toBeVisible()

@@ -1,0 +1,228 @@
+.dialog.ai-settings {
+  width: 478px;
+  max-height: min(94dvh, 830px);
+}
+.ai-settings .dialog-inside {
+  padding: 21px 30px 20px;
+}
+.ai-settings .dialog-heading {
+  margin-bottom: 0;
+}
+.ai-settings .dialog-heading h2 {
+  font: 520 26px/1.1 var(--display);
+  letter-spacing: -0.04em;
+}
+.ai-settings .thread-art {
+  display: block;
+  color: var(--accent);
+  margin: 2px -30px 1px;
+  width: calc(100% + 60px);
+  height: auto;
+}
+.thread-art path {
+  transition: d 0.68s var(--ease);
+  animation: draw-thread 0.98s var(--ease) both;
+  stroke-dasharray: 1 1;
+}
+@keyframes draw-thread {
+  0% {
+    stroke-dashoffset: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+.connection-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  position: relative;
+  border-bottom: 1px solid var(--line);
+  margin: 0 0 20px;
+}
+.connection-tabs button {
+  text-align: center;
+  min-height: 42px;
+  font-weight: 500;
+  color: var(--secondary);
+  font-size: 13px;
+  transition: color 0.18s ease;
+}
+.connection-tabs button[aria-selected='true'],
+.connection-tabs button:hover {
+  color: var(--ink);
+  font-weight: 590;
+}
+.connection-tabs button:focus-visible {
+  outline-offset: -4px;
+  border-radius: 8px;
+}
+.connection-tabs i {
+  position: absolute;
+  inset: auto auto -1px 0;
+  height: 2px;
+  background: var(--ink);
+  width: calc(100% / 3);
+  transition: transform 0.35s var(--ease);
+}
+@media (min-height: 720px) and (min-width: 531px) {
+  .dialog.ai-settings {
+    top: max(4dvh, 50dvh - 322px);
+    bottom: auto;
+    margin: 0 auto;
+  }
+}
+.connection-body {
+  display: grid;
+  gap: 14px;
+  animation: arrive 0.32s var(--ease);
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.connection-picker {
+  position: relative;
+}
+.connection-picker select {
+  appearance: none;
+  cursor: pointer;
+}
+.connection-picker svg {
+  pointer-events: none;
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--secondary);
+}
+.connection-key {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 4px;
+}
+.connection-key .key-entry {
+  grid-column: 1/-1;
+}
+.connection-key button.ai-link,
+.connection-join .ai-link {
+  min-height: 26px;
+}
+.ai-settings .connection-caption {
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+.ai-settings .connection-caption .ai-link {
+  vertical-align: baseline;
+}
+.connection-steps {
+  display: grid;
+  gap: 9px;
+  padding-block: 4px;
+}
+.connection-steps p {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.connection-steps p span {
+  font: italic 510 15px/1.25 var(--display);
+  color: var(--accent-fg);
+  text-align: center;
+  min-width: 16px;
+}
+.ai-settings code {
+  font: 12px var(--mono);
+  color: var(--ink);
+}
+.ai-settings .connection-status {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 0;
+  color: var(--secondary);
+}
+.connection-status svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+.ai-settings .form-end {
+  justify-content: space-between;
+  margin-top: 6px;
+  flex-wrap: wrap;
+}
+.ai-settings .form-end .button {
+  font-size: 13px;
+}
+.ai-settings .form-end .button:only-child {
+  width: 100%;
+}
+.ai-settings .form-end .quiet {
+  padding-inline: 6px;
+}
+.connection-join {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding-top: 12px;
+  margin-top: 5px;
+  border-top: 1px solid var(--line);
+  color: var(--secondary);
+  font-size: 12.5px;
+}
+.connection-join .ai-link {
+  color: var(--secondary);
+}
+.connection-join .ai-link:hover {
+  color: var(--accent-fg);
+}
+.ai-settings button.ai-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (max-width: 530px) {
+  .dialog.ai-settings {
+    margin: auto 0 0;
+    max-width: 100%;
+    width: 100%;
+    border-radius: 20px 20px 0 0;
+  }
+  .ai-settings .dialog-inside {
+    padding: 20px 22px max(16px, env(safe-area-inset-bottom));
+  }
+  .ai-settings .thread-art {
+    width: calc(100% + 44px);
+    margin: 0 -22px;
+  }
+  .ai-settings .form input:not([type='checkbox'], [type='radio']),
+  .ai-settings .form select {
+    font-size: 16px;
+  }
+  .ai-settings .form-end .button {
+    min-height: 44px;
+  }
+  .ai-settings .form-end .button.primary {
+    padding-inline: 13px;
+  }
+  .ai-settings .connection-tabs button {
+    text-align: center;
+    min-height: 44px;
+  }
+}
+@media (max-height: 670px) {
+  .ai-settings .thread-art {
+    display: none;
+  }
+  .connection-tabs {
+    margin: 8px 0 12px;
+  }
+  .connection-body,
+  .ai-settings .form {
+    gap: 10px;
+  }
+  .ai-settings .dialog-inside {
+    padding-block: 14px;
+  }
+}

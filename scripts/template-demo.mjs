@@ -26,7 +26,7 @@ export async function showForm(page, name, width) {
   await box.press('Enter')
   await page.getByLabel('AI instructions').fill('Make a study sheet about taking pictures at dawn.')
   await page.locator('.ai-engine').click()
-  await page.locator('.ai-settings select').first().selectOption('openai')
+  await page.getByRole('tab', { name: 'API key' }).click()
   await page.getByLabel('API key', { exact: true }).fill('model-test-only')
   await button('Use connection').click()
   await button('Use a template').click()

@@ -2,12 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowLeft,
   ArrowUp,
-  ArrowUpRight,
   BookOpenText,
-  Check,
   ChevronDown,
   ChevronRight,
-  Copy,
   FilePlus2,
   FileText,
   Layers3,
@@ -29,7 +26,8 @@ import { TemplateChoice } from './TemplateChoice'
 import { instructionsFor, readFields, type Form } from './pattern'
 import { title, isTex } from '../core/paths'
 import { message } from '../core/store'
-import { IconButton, external, mod } from '../ui'
+import { Handoff } from './Handoff'
+import { IconButton, mod } from '../ui'
 import { Waitlist } from '../Waitlist'
 import type { WorkspaceActions } from '../workspace/types'
 import { ConnectionDialog } from './ConnectionDialog'
@@ -61,6 +59,7 @@ type Props = WorkspaceActions & {
   note: Note
   selection: string
   highlight?: Range
+  clip: () => void
   initial?: Task
   trail?: string[]
   pair?: string
@@ -97,6 +96,7 @@ export function Assistant({
   highlight,
   passage,
   selectedSource,
+  clip,
   initial,
   trail,
   pair,
@@ -130,7 +130,6 @@ export function Assistant({
   const [busy, working] = useState(false)
   const [error, warn] = useState('')
   const [manual, paste] = useState<CopyState>()
-  const [response, reply] = useState('')
   const [result, review] = useState<ReviewState>()
   const abort = useRef<AbortController | null>(null)
   const scroll = useRef<HTMLDivElement>(null)
@@ -205,6 +204,8 @@ export function Assistant({
     [safePrimary, attached, multi, prior, note.path, pair, trail, chosen, scope],
   )
   const p = config && providers[config.provider]
+  const chat =
+    config?.provider === 'chat' ? chatApps.find(([name]) => name === config.model) : undefined
   const staleForm =
     !!form?.pattern.folder &&
     !notes.some((n) => n.id === form.pattern.id && !n.trashed && n.text === form.pattern.text)
@@ -247,17 +248,8 @@ export function Assistant({
     write('')
     review(undefined)
     paste(undefined)
-    reply('')
     warn('')
     if (!action || !['ask', 'create'].includes(action)) setScope(selection ? 'selection' : 'note')
-  }
-  async function copyPrompt(value: string) {
-    try {
-      await navigator.clipboard.writeText(value)
-      notify('Prompt copied')
-    } catch {
-      warn('Copy the text from “View prompt” below.')
-    }
   }
   function finish(data: CopyState, text: string) {
     const result = data.form ? readFields(data.form, text) : undefined
@@ -277,7 +269,6 @@ export function Assistant({
       output,
     })
     paste(undefined)
-    reply('')
   }
   const fromSelection = chosen === 'create' && scope === 'selection' && !!context.trim()
   const needsInstruction =
@@ -401,7 +392,6 @@ export function Assistant({
     }
     if (config.provider === 'chat') {
       paste(data)
-      await copyPrompt(data.prompt)
       return
     }
     const controller = new AbortController()
@@ -441,7 +431,6 @@ export function Assistant({
           if (result || manual) {
             review(undefined)
             paste(undefined)
-            reply('')
             warn('')
           } else if (reading) {
             showReading(undefined)
@@ -502,62 +491,12 @@ export function Assistant({
             }}
           />
         ) : manual ? (
-          <div className="ai-copy form">
-            <h3>Use your chat app</h3>
-            <p>
-              Paste the prepared prompt into your chat. Bring the full reply back here to preview
-              the result.
-            </p>
-            <details>
-              <summary>View prompt</summary>
-              <textarea
-                className="field"
-                rows={6}
-                readOnly
-                aria-label="Prepared prompt"
-                onFocus={(e) => e.target.select()}
-                value={manual.prompt}
-              />
-            </details>
-            <button className="button" onClick={() => copyPrompt(manual.prompt)}>
-              <Copy />
-              Copy prompt
-            </button>
-            <div className="chat-apps">
-              {chatApps.map(([name, url]) => (
-                <button key={name} onClick={() => void external(url)}>
-                  {name}
-                  <ArrowUpRight size={13} />
-                </button>
-              ))}
-            </div>
-            <label>
-              Reply
-              <textarea
-                aria-label="Chat reply"
-                rows={6}
-                value={response}
-                onChange={(e) => reply(e.target.value)}
-                className="field"
-                placeholder="Paste the reply…"
-              />
-            </label>
-            <button
-              className="button primary"
-              disabled={!response.trim()}
-              onClick={() => {
-                try {
-                  warn('')
-                  finish(manual, response)
-                } catch (e) {
-                  warn(message(e))
-                }
-              }}
-            >
-              <Check />
-              Review reply
-            </button>
-          </div>
+          <Handoff
+            prompt={manual.prompt}
+            instruction={manual.instruction || actions[manual.task].name}
+            chat={chat}
+            finish={(text) => finish(manual, text)}
+          />
         ) : recall ? (
           <Recall
             notes={book.state().notes}
@@ -700,7 +639,13 @@ export function Assistant({
                     title="Choose an AI connection"
                     onClick={() => configure(true)}
                   >
-                    {p ? p.name : local ? 'On this device' : 'Connect AI'}
+                    {chat
+                      ? chat[0] + ' · Copy'
+                      : p
+                        ? p.name
+                        : local
+                          ? 'On this device'
+                          : 'Connect AI'}
                     <ChevronDown size={13} />
                   </button>
                   {chosen === 'ask' && (
@@ -753,6 +698,16 @@ export function Assistant({
                           ? 'Prepare prompt'
                           : action.name}
                   </button>
+                  {chosen === 'create' &&
+                    scope === 'selection' &&
+                    selection.trim() &&
+                    !form &&
+                    !attached.length &&
+                    !input.trim() && (
+                      <button className="ai-link clip-direct" type="button" onClick={clip}>
+                        <FilePlus2 size={15} /> Save passage without AI
+                      </button>
+                    )}
                   {chosen === 'scan' && !busy && (
                     <button className="ai-link" type="button" onClick={() => show('discover')}>
                       Find related notes in this vault

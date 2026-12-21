@@ -1,3 +1,4 @@
+import { showConnection } from './connection-demo.mjs'
 import { showBlocks } from './block-demo.mjs'
 import { showForm } from './template-demo.mjs'
 import { showCook } from './cook-demo.mjs'
@@ -18,6 +19,27 @@ const base = external ?? host.resolvedUrls.local[0]
 const browser = await (process.env.WEBKIT ? webkit : chromium).launch()
 await mkdir('artifacts/screens', { recursive: true })
 const scenes = {
+  slashFormatClipping: [1240, 830, '/app'],
+  slashFormatClippingPhone: [390, 844, '/app'],
+  slashFormatClippingDark: [1240, 830, '/app'],
+  slashFormatClippingMini: [320, 570, '/app'],
+  slashFormatClippingSaved: [1240, 830, '/app'],
+  slashFormatClippingSavedPhone: [390, 844, '/app'],
+  slashFormatClippingNewPhone: [390, 844, '/app'],
+  slashFormatClippingJump: [1240, 830, '/app'],
+  slashFormatCreatePhone: [390, 844, '/app'],
+  aiSetup: [1280, 830, '/app?panel=ai'],
+  aiSetupChatPhone: [390, 844, '/app?panel=ai'],
+  aiSetupChatSend: [1280, 830, '/app?panel=ai'],
+  aiSetupChatSendPhone: [390, 844, '/app?panel=ai'],
+  aiSetupKey: [1280, 830, '/app?panel=ai'],
+  aiSetupKeyPhone: [390, 844, '/app?panel=ai'],
+  aiSetupKeyDark: [1280, 830, '/app?panel=ai'],
+  aiSetupLocal: [1280, 830, '/app?panel=ai'],
+  aiSetupBrowserPhone: [390, 844, '/app?panel=ai'],
+  aiSetupMini: [320, 615, '/app?panel=ai'],
+  aiSetupKeyMini: [320, 615, '/app?panel=ai'],
+  aiSetupMiniDark: [320, 615, '/app?panel=ai'],
   slashPlus: [1200, 820, '/app'],
   slashPicture: [1340, 855, '/app'],
   slash: [1320, 840, '/app'],
@@ -296,6 +318,7 @@ try {
           .map((img) => img.decode().catch(() => {})),
       )
     })
+    if (name.startsWith('aiSetup')) await showConnection(page, name)
     if (name.startsWith('slash')) await showBlocks(page, name)
     if (name.startsWith('sync')) await showSync(page, name)
     if (name.startsWith('proof')) {
@@ -352,7 +375,6 @@ try {
         await page.locator('.recall-excerpt').first().waitFor()
         if (name.startsWith('recallAnswer') || name === 'recallOriginal') {
           await page.getByRole('button', { name: 'Connect AI', exact: true }).click()
-          await page.locator('.ai-settings select').first().selectOption('chat')
           await page.getByRole('button', { name: 'Use connection' }).click()
           await page.getByRole('button', { name: 'Prepare prompt' }).click()
           await page

@@ -1,0 +1,126 @@
+.ai-copy.form {
+  gap: 18px;
+}
+.letter-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+}
+.letter-heading .letter {
+  width: clamp(54px, 21%, 76px);
+  flex: none;
+  transform: rotate(8deg);
+  overflow: visible;
+}
+.letter .letter-sheet {
+  transform-origin: 50% 70%;
+  transition: transform 0.35s var(--ease) 0.2s;
+}
+.letter .flap {
+  transform: scaleY(0);
+  transform-origin: 50% 39px;
+  transition: transform 0.28s var(--ease);
+}
+.letter.sealed .letter-sheet {
+  transform: translateY(12px) scaleY(0.5);
+  transition-delay: 0s;
+}
+.letter.sealed .flap {
+  transform: scaleY(1);
+  transition-delay: 0.22s;
+}
+.ai-copy.form .letter-heading p {
+  margin: 4px 0 0;
+  font-size: 12px;
+}
+.copy-request {
+  padding: 15px 0 21px;
+  border-block: 1px solid var(--line);
+}
+.ai-copy.form .copy-request > p {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  font-size: 14px;
+  margin: 0 0 5px;
+}
+.copy-request summary {
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.copy-request summary small {
+  font-size: 11.5px;
+  margin-left: auto;
+  color: var(--muted);
+}
+.copy-request summary svg {
+  transition: transform 0.2s var(--ease);
+}
+.copy-request details[open] summary svg {
+  transform: rotate(180deg);
+}
+.copy-request details textarea {
+  font: 12px/1.5 var(--mono);
+  color: var(--secondary);
+}
+.copy-request .chat-apps {
+  margin: 9px -5px 0;
+}
+.copy-request .chat-apps button {
+  justify-content: space-between;
+  font-size: 12.5px;
+}
+.copy-request .chat-apps button svg {
+  color: var(--muted);
+}
+.copy-next {
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.copy-next .button {
+  font-size: 13px;
+  padding-inline: 12px;
+  min-width: 118px;
+}
+.copy-next .button:only-child {
+  width: 100%;
+}
+.copy-next .open-chat {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 38px;
+  font-size: 13px;
+  font-weight: 510;
+  color: var(--accent-fg);
+}
+.copy-next .open-chat:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.chat-reply {
+  font-size: 13px;
+  font-weight: 520;
+}
+.ai-copy.form p.danger {
+  color: var(--danger);
+  margin: 0;
+}
+@media (pointer: coarse) {
+  .ai-copy .chat-apps button {
+    min-height: 40px;
+  }
+  .ai-copy.form textarea {
+    font-size: 16px;
+  }
+}

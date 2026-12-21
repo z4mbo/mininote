@@ -12,6 +12,7 @@ import {
   Layers3,
   Lightbulb,
   Link2,
+  Quote,
   SpellCheck2,
   Strikethrough,
   Waypoints,
@@ -26,6 +27,7 @@ type Props = {
   connect: () => void
   editLink: () => void
   ask?: (task?: Task) => void
+  clip?: () => void
 }
 const marks = [
   { key: 'bold', icon: Bold, label: 'Bold' },
@@ -41,7 +43,7 @@ const tasks = [
   ['quiz', 'Generate a quiz', Lightbulb],
 ] as const
 
-export function Formatting({ editor, connect, editLink, ask }: Props) {
+export function Formatting({ editor, connect, editLink, ask, clip }: Props) {
   const [expanded, expand] = useState(false)
   const tools = useRef<HTMLDivElement>(null)
   const keyboard = useRef(false)
@@ -224,6 +226,14 @@ export function Formatting({ editor, connect, editLink, ask }: Props) {
               />
             ))}
             <i />
+            {clip && (
+              <IconButton
+                icon={Quote}
+                label="Save passage as note"
+                title={'Save passage as note · ' + mod + 'Alt+H'}
+                onClick={clip}
+              />
+            )}
             <IconButton icon={Waypoints} label="Link selection to note" onClick={connect} />
             <IconButton
               icon={Link2}

@@ -307,27 +307,6 @@
   font-weight: 500;
   justify-content: center;
 }
-.ai-privacy {
-  display: flex;
-  align-items: flex-start;
-  gap: 9px;
-  background: var(--sidebar);
-  border-radius: 12px;
-  padding: 13px;
-}
-.ai-privacy svg {
-  flex: none;
-  color: var(--muted);
-  margin-top: 3px;
-}
-.ai-settings .ai-link:not(.inline) {
-  margin: -5px 0 0;
-  justify-self: flex-start;
-  align-self: flex-start;
-}
-.ai-settings .ai-privacy p {
-  font-size: 12px;
-}
 .key-entry {
   position: relative;
   display: flex;

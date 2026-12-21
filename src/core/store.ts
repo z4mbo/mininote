@@ -646,7 +646,7 @@ export class Notebook {
   private paths(except?: string) {
     return this.snapshot.notes.filter((n) => !n.trashed && n.id !== except).map((n) => n.path)
   }
-  addNotes(notes: Note[]) {
+  addNotes(notes: Note[], options: { open?: boolean } = {}) {
     if (!notes.length) return
     checkCapacity([...notes, ...this.snapshot.notes])
     const paths = this.paths()
@@ -657,7 +657,7 @@ export class Notebook {
       return { ...n, path }
     })
     this.replace([...added, ...this.snapshot.notes], added)
-    this.select(added[0].id)
+    if (options.open !== false) this.select(added[0].id)
   }
   create = (folder = '', name = 'Untitled', text = '') => {
     const n = makeNote(availablePath(folder, cleanTitle(name), this.paths()), text)

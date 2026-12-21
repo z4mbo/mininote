@@ -55,6 +55,7 @@ const shortcutRows = [
   ['Insert block', '/'],
   ['Link a note', '[['],
   ['Link selected text', mod + 'Shift+K'],
+  ['Save passage as note', mod + 'Alt+H'],
   ['Preview a link at the cursor', 'Alt+Enter'],
   ['Follow a link at the cursor', mod + 'Enter'],
   ['Ask AI', mod + 'J'],

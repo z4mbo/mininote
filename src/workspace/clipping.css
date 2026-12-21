@@ -1,0 +1,307 @@
+.dialog.passage-note {
+  width: 526px;
+  max-height: 94dvh;
+  overflow: auto;
+}
+.passage-note .dialog-inside {
+  padding: 20px 24px 23px;
+}
+.passage-note .dialog-heading {
+  margin-bottom: 20px;
+}
+.passage-note h2 {
+  font: 530 25px/1.1 var(--display);
+  letter-spacing: -0.04em;
+}
+.clipping-paper {
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--canvas), #c39d64 9%);
+  position: relative;
+  padding: 24px;
+  margin-bottom: 22px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 4%, transparent);
+}
+.quote-ribbon {
+  position: absolute;
+  right: 24px;
+  top: -7px;
+  width: 42px;
+  height: 102px;
+  transform-origin: 50% 0;
+  filter: drop-shadow(1px 2px 3px #201c142b);
+  animation: ribbon-drop 0.85s var(--ease);
+  pointer-events: none;
+}
+.quote-ribbon > div {
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 84%, 0 100%);
+  border-radius: 2px;
+  overflow: hidden;
+  background: var(--line);
+}
+.quote-ribbon > div::after {
+  content: '';
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  top: 11px;
+  left: calc(50% - 3px);
+  background: #423c328c;
+  box-shadow: 0 0 0 2px #f4edddbd;
+}
+.quote-ribbon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 72% center;
+}
+.quote-ribbon svg {
+  position: absolute;
+  width: 100%;
+  top: -30px;
+  left: 0;
+}
+@keyframes ribbon-drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-28px) rotate(13deg);
+  }
+  42% {
+    opacity: 1;
+    transform: translateY(3px) rotate(-5deg);
+  }
+  73% {
+    transform: rotate(2deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+.clipping-from,
+.clip-actions,
+.clip-folder,
+.clip-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--secondary);
+  font-size: 12.5px;
+}
+.clipping-from {
+  margin-right: 62px;
+}
+.clipping-from span,
+.clip-folder span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.clipping-from i {
+  color: var(--faint);
+  font-style: normal;
+}
+.clipping-from svg,
+.clip-folder svg {
+  flex: none;
+}
+.clipping-paper blockquote {
+  font: 430 23px/1.39 var(--display);
+  white-space: pre-wrap;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+  margin: 17px 0 20px;
+  max-height: min(226px, 27dvh);
+  padding-inline-end: 54px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.clipping-paper textarea {
+  color: var(--body);
+  font: 14px/1.7 var(--sans);
+  display: block;
+  width: 100%;
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+  padding: 15px 0 0;
+  background: transparent;
+  min-height: 70px;
+  height: auto;
+  resize: none;
+  field-sizing: content;
+  max-height: 30dvh;
+}
+.clipping-paper textarea:focus {
+  outline: 0;
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.clipping-paper textarea::placeholder,
+.clip-title textarea::placeholder,
+.clip-folder input::placeholder {
+  color: var(--secondary);
+}
+.clip-title {
+  font-weight: 550;
+  align-items: baseline;
+  gap: 24px;
+  padding: 2px 0 12px;
+  border-bottom: 1px solid var(--line);
+}
+.clip-title .clip-filename {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  flex: 1;
+  min-width: 0;
+}
+.clip-filename::after {
+  content: attr(data-value) ' ';
+  visibility: hidden;
+  pointer-events: none;
+}
+.clip-filename::after,
+.clip-filename textarea {
+  grid-area: 1/1;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  letter-spacing: inherit;
+  width: 100%;
+  margin: 0;
+  resize: none;
+  overflow: hidden;
+}
+.clip-filename::after,
+.clip-title textarea,
+.clip-folder input {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 0;
+  color: var(--ink);
+  font: 450 14px/1.5 var(--sans);
+  border: 0;
+  background: none;
+}
+.clip-title textarea:focus,
+.clip-folder input:focus {
+  outline: none;
+}
+.clip-title:focus-within {
+  border-color: var(--accent);
+}
+.clip-hint,
+.passage-note form .danger {
+  font-size: 12px;
+  margin: 6px 0 0;
+}
+.clip-hint {
+  color: var(--muted);
+}
+.clip-actions {
+  margin-top: 19px;
+  justify-content: space-between;
+  gap: 14px;
+}
+.clip-folder {
+  min-width: 0;
+  position: relative;
+  font-size: 13px;
+  font-weight: 510;
+  min-height: 40px;
+  padding: 0 6px;
+  border-radius: 8px;
+  margin-left: -6px;
+}
+.clip-folder:focus-within {
+  outline: 1px solid var(--accent);
+}
+.clip-folder select {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  cursor: pointer;
+}
+.clip-folder:hover {
+  background: var(--hover);
+}
+.clip-actions .primary {
+  flex: none;
+  padding-inline: 15px;
+  font-size: 13px;
+}
+.toast .show-clipping {
+  margin: -5px 0;
+  min-height: 34px;
+  padding-left: 8px;
+  border-left: 1px solid var(--faint);
+  font-weight: 600;
+  color: var(--paper);
+}
+@media (max-width: 540px) {
+  .dialog.passage-note {
+    width: 100%;
+    max-width: 100%;
+    margin: auto 0 0;
+    border-radius: 20px 20px 0 0;
+  }
+  .passage-note .dialog-inside {
+    padding: 16px 18px max(16px, env(safe-area-inset-bottom));
+  }
+  .clipping-paper {
+    padding: 21px 16px 16px;
+  }
+  .quote-ribbon {
+    width: 35px;
+    height: 85px;
+    right: 17px;
+  }
+  .quote-ribbon svg {
+    top: -23px;
+  }
+  .clipping-from {
+    margin-right: 40px;
+  }
+  .clipping-paper blockquote {
+    font-size: 21px;
+    padding-inline-end: 32px;
+  }
+  .clipping-paper textarea,
+  .clip-filename::after,
+  .clip-title textarea,
+  .clip-folder input {
+    font-size: 16px;
+  }
+  .clip-title {
+    gap: 14px;
+  }
+  .clip-actions {
+    gap: 7px;
+  }
+  .clip-actions:has(input) {
+    flex-wrap: wrap;
+  }
+  .clip-actions:has(input) > * {
+    width: 100%;
+  }
+  .clip-actions .primary {
+    padding-inline: 13px;
+    min-height: 44px;
+  }
+}
+@media (max-height: 570px) {
+  .clipping-paper blockquote {
+    max-height: 17dvh;
+    margin-block: 13px;
+  }
+  .clipping-paper textarea {
+    height: 60px;
+    min-height: 42px;
+  }
+  .clipping-paper {
+    margin-bottom: 12px;
+    padding-block: 12px;
+  }
+  .clip-actions {
+    margin-top: 9px;
+  }
+}

@@ -25,7 +25,7 @@ export async function showProof(page, name) {
   await page.keyboard.press('Control+j')
   await page.getByText('Fix grammar', { exact: true }).click()
   await page.locator('.ai-engine').click()
-  await page.locator('.ai-settings select').first().selectOption('openai')
+  await page.getByRole('tab', { name: 'API key' }).click()
   await page.getByLabel('API key', { exact: true }).fill('model-test-only')
   await button('Use connection').click()
   if (name === 'proofRequest') {
