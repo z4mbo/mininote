@@ -1,16 +1,16 @@
 import { useMemo, useState } from 'react'
 import { diffWordsWithSpace } from 'diff'
-import { Check, ChevronRight, Copy, FilePlus2, GraduationCap, Link2, Waypoints } from 'lucide-react'
+import { Check, Copy, FilePlus2, GraduationCap, Link2 } from 'lucide-react'
 import type { Note } from '../core/model'
 import { title } from '../core/paths'
 import { foldersFor } from '../core/templates'
 import { ReviewCards } from '../study/ReviewCards'
 import { Margins } from './Margins'
-import { linkIndex } from '../core/links'
+import { Branches, Terms, Connected } from './Connections'
 import { citedMarkdown, type Evidence } from './evidence'
 import { Citations } from './Citations'
 import { message, type Notebook } from '../core/store'
-import { linkPlan, saveDeckPlan, safeName, type Output } from './tasks'
+import { connectionIndex, linkPlan, saveDeckPlan, safeName, type Output } from './tasks'
 import { asRevision, changesSyntax, locate, type Passage } from './passage'
 import type { Deck } from '../study/decks'
 
@@ -106,23 +106,55 @@ export function Review({
       </select>
     </label>
   )
-  const [done, setDone] = useState('')
-  const [terms, setTerms] = useState(o.kind === 'scan' ? o.terms : [])
+  const [done, setDone] = useState<ReturnType<typeof linkPlan>>()
+  const destinations = useMemo(
+    () => (o.kind === 'scan' ? connectionIndex(source, notes) : undefined),
+    [source, notes, o.kind],
+  )
+  const [terms, setTerms] = useState(() =>
+    o.kind === 'scan' && destinations
+      ? o.terms.map((term) => {
+          const existing = destinations.lookup(term).target
+          return existing ? { ...term, targetId: existing.id } : term
+        })
+      : [],
+  )
   const [selected, setSelected] = useState(() => terms.map((_, i) => i < 4))
-  const resolve = useMemo(() => linkIndex(notes), [notes])
+  const matches = useMemo(
+    () => (destinations ? terms.map(destinations.lookup) : []),
+    [destinations, terms],
+  )
+  const undecided = matches.some(
+    (m, i) =>
+      selected[i] &&
+      (m.missing || m.ambiguous || !terms[i].title.trim() || (!m.target && !terms[i].body.trim())),
+  )
+  const actives = matches.map(
+    (m, i) =>
+      selected[i] &&
+      !m.self &&
+      !m.already &&
+      !m.ambiguous &&
+      !m.missing &&
+      !!terms[i].title.trim() &&
+      !!(m.target || terms[i].body.trim()),
+  )
   const plan = useMemo(
     () =>
       o.kind === 'scan'
         ? linkPlan(
             source,
             notes,
-            terms.filter((t, i) => selected[i] && t.title.trim() && t.body.trim()),
+            terms.filter(
+              (t, i) => selected[i] && t.title.trim() && (matches[i]?.target || t.body.trim()),
+            ),
             directory,
             inline,
             review.passage,
+            destinations,
           )
         : null,
-    [o, source, notes, terms, selected, directory, inline, review.passage],
+    [o, source, notes, terms, selected, directory, inline, review.passage, destinations, matches],
   )
   const current = notes.find((n) => n.id === source.id && !n.trashed)
   const changed = current?.text !== source.text || current?.path !== source.path
@@ -169,12 +201,7 @@ export function Review({
         notify('Revision applied · Saved in version history')
       } else if (plan) {
         book.applyDraft(source, plan.updated, plan.added)
-        setDone(
-          plan.links.length +
-            ' ' +
-            (plan.links.length === 1 ? 'connection' : 'connections') +
-            ' saved',
-        )
+        setDone(plan)
       } else if (deck) {
         const n = saveDeckPlan(
           source,
@@ -207,29 +234,14 @@ export function Review({
   }
   if (done)
     return (
-      <section className="ai-done">
-        <span>
-          <Waypoints size={24} />
-        </span>
-        <h3>{done}</h3>
-        <p>
-          {plan?.inline
-            ? 'Matched words now open their notes.'
-            : 'Open the graph to see your new links.'}
-        </p>
-        <button
-          className="button primary"
-          onClick={() => {
-            close()
-            graph()
-          }}
-        >
-          Explore graph <ChevronRight />
-        </button>
-        <button className="button quiet" onClick={close}>
-          Back to writing
-        </button>
-      </section>
+      <Connected
+        source={source}
+        plan={done}
+        open={open}
+        close={close}
+        graph={graph}
+        notes={notes}
+      />
     )
   const saveFields = (
     <div className="form">
@@ -246,16 +258,25 @@ export function Review({
     editingCard ||
     (o.kind === 'grammar' &&
       (candidate === source.text || !exact || changed || (syntax && !approveSyntax))) ||
-    (plan && (!plan.links.length || changed)) ||
+    (plan && (!plan.links.length || changed || undecided)) ||
     (!deck && !plan && (!draft.trim() || (saveAs && !name.trim())))
   return (
-    <div className="ai-review">
+    <div className={'ai-review' + (plan ? ' ai-connections' : '')}>
       {plan ? (
         <>
+          <Branches
+            source={source}
+            items={terms.map((t, i) => ({
+              name: t.title,
+              active: actives[i],
+              note: matches[i]?.target,
+            }))}
+            focus={focused}
+          />
           <h3>Connect ideas</h3>
           <p>
-            {review.local ? 'Excerpts found on this device.' : 'Drafts from your AI provider.'}{' '}
-            Select an idea to link it. Expand a row to edit the draft.
+            {review.local ? 'Found on this device.' : 'Drafts from your AI provider.'} Open a
+            suggestion to review the page before you link it.
           </p>
           {folder}
           {review.passage === null ? (
@@ -271,78 +292,33 @@ export function Review({
             </label>
           )}
           {!changed && !review.passage && inline && (
-            <Margins terms={terms} selected={selected} focus={focused} />
+            <Margins terms={terms} selected={actives} focus={focused} />
           )}
-          <div className="term-list">
-            {terms.map((term, i) => {
-              const target = resolve(safeName(term.title), source.path)
-              const exists = target && target.id === source.id
-              return (
-                <div
-                  data-term={i}
-                  onMouseEnter={() => focus(i)}
-                  onFocus={() => focus(i)}
-                  className={
-                    'term ' + (selected[i] ? 'checked ' : '') + (focused === i ? 'traced' : '')
-                  }
-                  key={i}
-                >
-                  <label>
-                    <input
-                      type="checkbox"
-                      disabled={exists}
-                      checked={selected[i] && !exists}
-                      onChange={() => setSelected(selected.map((s, k) => (k === i ? !s : s)))}
-                    />
-                    <span>
-                      {term.title || 'Untitled'}
-                      <small>
-                        {exists ? 'This note' : target ? 'Link existing note' : 'Create note'}
-                      </small>
-                    </span>
-                  </label>
-                  <details>
-                    <summary aria-label={'Review ' + term.title}>
-                      <ChevronRight size={15} />
-                    </summary>
-                    <input
-                      className="field"
-                      aria-label="Connection title"
-                      value={term.title}
-                      onChange={(e) =>
-                        setTerms(
-                          terms.map((t, k) => (k === i ? { ...t, title: e.target.value } : t)),
-                        )
-                      }
-                    />
-                    {target ? (
-                      <p>{target.path} will stay unchanged.</p>
-                    ) : (
-                      <textarea
-                        rows={5}
-                        aria-label="Linked draft"
-                        className="field"
-                        value={term.body}
-                        onChange={(e) =>
-                          setTerms(
-                            terms.map((t, k) => (k === i ? { ...t, body: e.target.value } : t)),
-                          )
-                        }
-                      />
-                    )}
-                  </details>
-                </div>
-              )
-            })}
-          </div>
+          <Terms
+            terms={terms}
+            selected={selected}
+            matches={matches}
+            change={setTerms}
+            select={setSelected}
+            focused={focused}
+            focus={focus}
+          />
           {plan.links.length > 0 && (
             <p className="link-summary">
-              {plan.inline > 0 ? plan.inline + ' in the text' : ' '}
+              {plan.inline > 0 ? plan.inline + ' in the text' : ''}
               {plan.appended > 0 ? (plan.inline ? ' · ' : '') + plan.appended + ' at the end' : ''}
+              {plan.added.length > 0
+                ? (plan.inline || plan.appended ? ' · ' : '') +
+                  plan.added.length +
+                  (plan.added.length === 1 ? ' new file' : ' new files')
+                : ''}
             </p>
           )}
-          {!!selected.some(Boolean) && !plan.links.length && (
-            <p>No new links to add. Try different keywords.</p>
+          {undecided ? (
+            <p role="status">Choose a file or finish the selected drafts before linking.</p>
+          ) : (
+            selected.some(Boolean) &&
+            !plan.links.length && <p>No new links to add. Try different keywords.</p>
           )}
         </>
       ) : deck ? (

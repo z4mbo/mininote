@@ -399,7 +399,7 @@
   position: relative;
   border-bottom: 1px solid var(--line);
 }
-.term label,
+.term summary,
 .ai-deck summary {
   display: flex;
   align-items: center;
@@ -410,31 +410,8 @@
   font-size: 13.5px;
   line-height: 1.45;
 }
-.term label {
-  padding: 12px 33px 12px 7px;
-}
 .term span {
   overflow-wrap: anywhere;
-}
-.term input[type='checkbox'] {
-  width: 15px;
-  height: 15px;
-  margin: 0;
-  accent-color: var(--accent);
-  flex: none;
-}
-.term summary {
-  position: absolute;
-  right: 0;
-  top: 15px;
-  height: 32px;
-  width: 32px;
-  display: grid;
-  place-items: center;
-}
-.term summary:hover {
-  background: var(--hover);
-  border-radius: 6px;
 }
 .ai-review details[open] summary svg {
   transform: rotate(90deg);
@@ -442,19 +419,6 @@
 .ai-review details summary svg {
   transition: transform 0.23s var(--ease);
   color: var(--muted);
-}
-.term small {
-  font-weight: 400;
-  color: var(--muted);
-  font-size: 11px;
-  display: block;
-  margin-top: 3px;
-}
-.term details[open] {
-  padding: 0 6px 12px;
-}
-.term details textarea {
-  margin-top: 7px;
 }
 .ai-deck summary {
   padding: 14px 0;

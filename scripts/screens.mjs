@@ -38,6 +38,11 @@ const scenes = {
   ai: [1440, 900, '/app?panel=ai'],
   scan: [1440, 900, '/app?panel=ai'],
   scanDark: [1320, 840, '/app?panel=ai'],
+  scanPhone: [390, 844, '/app?panel=ai'],
+  scanOpen: [1290, 864, '/app?panel=ai'],
+  scanDone: [1440, 900, '/app?panel=ai'],
+  scanDoneDark: [1290, 865, '/app?panel=ai'],
+  scanDonePhone: [390, 844, '/app?panel=ai'],
   attach: [1360, 880, '/app?panel=ai'],
   quiz: [1370, 880, '/app?panel=ai'],
   quizPhone: [390, 844, '/app?panel=ai'],
@@ -457,7 +462,7 @@ try {
     }
     if (name.startsWith('scan')) {
       await page.getByText('Find connections', { exact: true }).click()
-      await page.getByLabel('AI instructions').fill('Fushimi Inari, Hōnen-in, Portra 400')
+      if (name === 'scanOpen') await page.getByLabel('AI instructions').fill('Hōnen-in, Portra 400')
       await page.getByText('Find keywords', { exact: true }).click()
       await page.locator('.term-list').waitFor({ timeout: 5000 })
       await page
@@ -465,6 +470,11 @@ try {
         .nth(name === 'scan' ? 2 : 1)
         .hover()
       await page.mouse.move(900, 170)
+      if (name === 'scanOpen') await page.locator('.term summary').first().click()
+      if (name.startsWith('scanDone')) {
+        await page.getByRole('button', { name: 'Link 4 notes' }).click()
+        await page.locator('.connected-list').waitFor({ timeout: 4000 })
+      }
     }
     if (name === 'recipe' || name === 'recipePhone') {
       await page.getByLabel('New note title').fill('Spaghetti al limone')

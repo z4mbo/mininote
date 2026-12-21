@@ -259,7 +259,7 @@
 .ai-review .term:hover {
   background: none;
 }
-.term.traced label,
+.term.traced summary,
 .term.traced small {
   color: var(--accent-fg);
 }
@@ -268,26 +268,46 @@
   background: var(--accent);
 }
 .term label {
-  padding: 12px 35px 12px 0;
-}
-.term label span {
+  position: absolute;
+  left: -6px;
+  top: 0;
   display: flex;
-  align-items: baseline;
-  gap: 6px 10px;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  flex: 1;
-}
-.term label small {
-  margin: 0;
-  white-space: nowrap;
-  font-size: 11.5px;
+  align-items: center;
+  justify-content: center;
+  height: 46px;
+  width: 29px;
+  cursor: pointer;
 }
 .term summary {
-  top: 6px;
+  padding: 11px 3px 11px 28px;
+  min-height: 46px;
+  list-style: none;
+  gap: 8px;
+}
+.term summary::-webkit-details-marker {
+  display: none;
+}
+.term summary svg {
+  flex: none;
+}
+.term summary span {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex: 1;
+  gap: 3px 9px;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.term summary small {
+  color: var(--secondary);
+  font-size: 11.5px;
+  font-weight: 410;
+  white-space: nowrap;
 }
 .ai-review .term details[open] {
-  padding: 4px 0 17px;
+  padding: 0 0 15px;
 }
 .ai-review .term details[open] > *:not(summary) {
   animation: arrive 0.24s var(--ease);
@@ -457,10 +477,12 @@
   .ai-sources .ai-context {
     max-width: calc(100% - 40px);
   }
+  .term label {
+    width: 36px;
+    left: -9px;
+  }
   .term summary {
-    width: 40px;
-    height: 40px;
-    top: 3px;
+    padding-left: 32px;
   }
 }
 @media (max-height: 740px) {

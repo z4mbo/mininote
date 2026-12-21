@@ -4,7 +4,7 @@ import { makeNote, type Note } from '../core/model'
 import { availablePath, cleanTitle, keyForPath, title, validatePath } from '../core/paths'
 import { phraseMask, wordPattern } from '../core/markdown'
 import { linkIndex, references, wikiPath } from '../core/links'
-import { deckText, line, noteRef, type Deck } from '../study/decks'
+import { deckText, noteRef, type Deck } from '../study/decks'
 
 const short = z.string().trim().min(1).max(190)
 const body = z.string().trim().min(1).max(32000)
@@ -26,7 +26,9 @@ const question = z
 const scan = z.object({ terms: z.array(keyword).min(1).max(12) })
 const cards = z.object({ cards: z.array(card).min(1).max(30) })
 const quiz = z.object({ cards: z.array(question).min(1).max(24) })
-export type Term = z.infer<typeof keyword>
+// Only the reviewer can set an anchor or bind to an existing file.
+// The model response schema deliberately strips these two fields.
+export type Term = z.infer<typeof keyword> & { anchor?: string; targetId?: string }
 export type Task = 'grammar' | 'ask' | 'create' | 'scan' | 'flashcards' | 'quiz'
 export type Output =
   | { kind: 'answer' | 'grammar'; text: string }
@@ -73,7 +75,7 @@ export function taskPrompt(task: Task, context: string, instruction: string, cou
       'Correct grammar, spelling, and punctuation. Preserve voice, language, meaning, proper names, Markdown formatting, YAML, code, checkboxes and all links. Return only the corrected passage, with no surrounding code block and no commentary.',
     create:
       'Write one useful, self-contained Markdown note from the request. Do not duplicate its title as a heading. Return one JSON object exactly shaped as {"title":"Short name","body":"Markdown body"}.',
-    scan: 'Identify 3–7 distinct concepts worth keeping from this text. Prioritize the requested keywords. For each, provide a precise, short page title and a useful self-contained Markdown draft of two to five sentences. Ground each draft in the material. Avoid inventing facts. Return only {"terms":[{"title":"Keyword or concept","body":"Draft note"}]}.',
+    scan: 'Identify 3–7 distinct concepts worth keeping from this text. Prioritize the requested keywords. Use a short phrase exactly as it appears in the source for each title. For each, provide a useful self-contained Markdown draft of two to five sentences. Ground each draft in the material. Avoid inventing facts. Return only {"terms":[{"title":"Keyword or concept","body":"Draft note"}]}.',
     flashcards:
       'Create ' +
       count +
@@ -144,6 +146,37 @@ export function safeName(s: string) {
   }
 }
 
+export function connectionIndex(source: Note, notes: Note[]) {
+  const resolve = linkIndex(notes)
+  const existing = references(source.text)
+  const linked = new Set(existing.map((ref) => resolve(ref.value, source.path, ref.kind)?.id))
+  const byTitle = new Map<string, Note[]>()
+  for (const n of notes) {
+    if (n.trashed) continue
+    const key = keyForPath(title(n.path))
+    const row = byTitle.get(key)
+    if (row) row.push(n)
+    else byTitle.set(key, [n])
+  }
+  function lookup(term: Term) {
+    const name = safeName(term.title)
+    const matches =
+      byTitle.get(keyForPath(term.title.trim())) ?? byTitle.get(keyForPath(name)) ?? []
+    const target = term.targetId
+      ? matches.find((n) => n.id === term.targetId)
+      : matches.length === 1
+        ? matches[0]
+        : undefined
+    // An ambiguous or removed destination must never turn into a new file.
+    const missing = !!term.targetId && !target
+    const ambiguous = matches.length > 1 && !target
+    const self = target?.id === source.id
+    const already = !!target && linked.has(target.id)
+    return { name, matches, target, missing, ambiguous, self, already }
+  }
+  return { resolve, existing, linked, lookup }
+}
+
 export function linkPlan(
   source: Note,
   notes: Note[],
@@ -151,27 +184,30 @@ export function linkPlan(
   directory = 'Connections',
   inline = true,
   range?: Passage | null,
+  indexData = connectionIndex(source, notes),
 ) {
-  const resolve = linkIndex(notes)
-  const existing = references(source.text)
-  const linked = new Set(existing.map((ref) => resolve(ref.value, source.path, ref.kind)?.id))
+  const { resolve, existing, lookup } = indexData
+  const linked = new Set(indexData.linked)
   const paths = notes.filter((n) => !n.trashed).map((n) => n.path)
   const added: Note[] = []
   const links: Note[] = []
   const seen = new Set<string>()
   const placements: { from: number; to: number; replacement: string }[] = []
   const lines: string[] = []
-  const targets: { name: string; target: Note; newFile: boolean }[] = []
+  const targets: { name: string; anchor: string; target: Note; newFile: boolean }[] = []
   const candidates =
     inline && range !== null
       ? phraseMask(source.text).replace(/^.*\|.*$/gm, (row) => '\0'.repeat(row.length))
       : ''
   for (const term of terms) {
-    const name = safeName(term.title)
+    const match = lookup(term)
+    if (match.ambiguous || match.missing || match.self || match.already || !term.title.trim())
+      continue
+    const { name } = match
     const key = keyForPath(name)
     if (seen.has(key)) continue
     seen.add(key)
-    let target = resolve(name, source.path)
+    let target = match.target
     const newFile = !target
     if (!target) {
       const path = availablePath(directory, name, paths)
@@ -182,7 +218,9 @@ export function linkPlan(
     if (linked.has(target.id) || target.id === source.id) continue
     links.push(target)
     linked.add(target.id)
-    targets.push({ name, target, newFile })
+    const raw = term.anchor?.trim()
+    const anchor = raw && raw.length <= 190 && !/[\[\]|\r\n]/.test(raw) ? raw : name
+    targets.push({ name, anchor, target, newFile })
   }
   // Resolve references against the finished plan, including new pages that
   // satisfy previously unresolved links. Index the vault once per proposal.
@@ -190,13 +228,13 @@ export function linkPlan(
   const fulfilled = new Set(
     added.length ? existing.map((ref) => index(ref.value, source.path, ref.kind)?.id) : [],
   )
-  for (const { name, target, newFile } of targets) {
+  for (const { name, anchor, target, newFile } of targets) {
     if (newFile && fulfilled.has(target.id)) continue
     const originalName = wikiPath(target.path)
     const path =
       index(originalName, source.path)?.id === target.id ? originalName : '/' + originalName
     let occurrence: RegExpExecArray | undefined
-    const pattern = wordPattern(name, true)
+    const pattern = wordPattern(anchor, true)
     if (range) pattern.lastIndex = range.from
     for (const m of candidates.matchAll(pattern)) {
       if (range && m.index >= range.to) break
@@ -240,84 +278,4 @@ export function saveDeckPlan(
   return makeNote(path, deckText(deck, source, sources))
 }
 
-const ignored = new Set(
-  'the and or a an this these those my for you your with be can do all any from our after would about that been just into when over time what every only how like between then while before where around under have there here each are should will her but not don some they start put take get keep write bring its make things more way day his she one them their out first also want using next '
-    .trim()
-    .split(' '),
-)
-export function localTerms(text: string, hint = '', notes: Note[] = [], current?: Note): Term[] {
-  const source = phraseMask(text.slice(0, 100000))
-    .replace(/\0+/g, ' ')
-    .replace(/^[-*>#\d. \t]*\[[ xX]\][ \t]*/gm, '')
-  const sentences: { body: string; heading: string }[] = []
-  let heading = ''
-  for (const row of source.split(/\n+|(?<=[.!?])\s+/)) {
-    const value = row.trim()
-    if (!value) continue
-    const head = /^#{1,4}[ \t]+(.+)$/.exec(value)
-    if (head) {
-      heading = head[1]
-      continue
-    }
-    const body = value.replace(/^[#> *-]+/, '')
-    if (!body) continue
-    sentences.push({ body, heading })
-    heading = ''
-  }
-  function exampleFor(term: string) {
-    const lower = term.toLowerCase()
-    return sentences.find((s) => s.body.toLowerCase().includes(lower))?.body ?? ''
-  }
-  const ranked = new Map<string, { name: string; rank: number; examples: Set<string> }>()
-  function add(name: string, rank: number, example: string) {
-    const cleaned = line(name).replace(/^[#,. -]+|[,. -]+$/g, '')
-    const key = keyForPath(cleaned)
-    if (cleaned.length < 3 || cleaned.length > 78 || ignored.has(key)) return
-    const existing = ranked.get(key)
-    if (existing) {
-      existing.rank += rank
-      if (example && existing.examples.size < 2) existing.examples.add(example)
-    } else ranked.set(key, { name: cleaned, rank, examples: new Set(example ? [example] : []) })
-  }
-  for (const h of hint.split(/[,;\n]/, 24)) {
-    const value = h.trim()
-    if (value) add(value, 1000000, exampleFor(value))
-  }
-  const lower = source.toLowerCase()
-  for (const note of notes) {
-    if (note.trashed || note.id === current?.id || note.path.startsWith('Templates/')) continue
-    const name = title(note.path)
-    if (
-      name.length >= 3 &&
-      name.length < 80 &&
-      lower.includes(name.toLowerCase()) &&
-      wordPattern(name).test(source)
-    ) {
-      add(name, 34, exampleFor(name))
-    }
-  }
-  for (const { body: sentence, heading } of sentences) {
-    if (heading) add(heading, 3, sentence)
-    for (const m of sentence.matchAll(
-      /\b\p{Lu}[\p{L}\d’'-]+(?:[ \t]+(?:\p{Lu}[\p{L}\d’'-]+|\d+)){0,3}/gu,
-    )) {
-      if (m.index > 0 || m[0].includes(' ')) add(m[0], m[0].includes(' ') ? 8 : 5, sentence)
-    }
-    for (const m of sentence.matchAll(/[\p{L}][\p{L}’'-]{3,}/gu)) add(m[0], 1, sentence)
-  }
-  if (heading) add(heading, 3, '')
-  const terms: Term[] = []
-  for (const value of [...ranked.values()].sort((a, b) => b.rank - a.rank)) {
-    if (terms.length >= 7) break
-    if (terms.some((t) => t.title.toLowerCase().includes(value.name.toLowerCase()))) continue
-    terms.push({
-      title: value.name.charAt(0).toUpperCase() + value.name.slice(1),
-      body:
-        [...value.examples]
-          .slice(0, 2)
-          .map((s) => '> ' + line(s))
-          .join('\n\n') || '## Notes\n',
-    })
-  }
-  return terms
-}
+export { localTerms } from './topics'

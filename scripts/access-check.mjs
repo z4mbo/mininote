@@ -39,6 +39,8 @@ const targets = {
   more: '/app',
   settings: '/app',
   covers: '/app',
+  scan: '/app?panel=ai',
+  scanDone: '/app?panel=ai',
 }
 const result = {}
 await mkdir('artifacts', { recursive: true })
@@ -61,6 +63,16 @@ try {
         const study = path.endsWith('panel=study')
         if (!study && !['home', 'guide', 'graph'].includes(name))
           await p.locator('.prose').first().waitFor()
+        if (name.startsWith('scan')) {
+          await p.getByText('Find connections', { exact: true }).click()
+          await p.getByText('Find keywords', { exact: true }).click()
+          await p.locator('.term-list').waitFor()
+          if (name === 'scan') await p.locator('.term summary').first().click()
+          else {
+            await p.getByRole('button', { name: 'Link 4 notes' }).click()
+            await p.locator('.connected-list').waitFor()
+          }
+        }
         if (name.startsWith('sync')) await showSync(p, name)
         if (path.endsWith('panel=calendar')) await p.locator('.calendar-agenda').waitFor()
         if (name === 'daily') await p.getByText('Write an entry').click()

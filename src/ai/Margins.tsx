@@ -30,7 +30,7 @@ export function Margins({
     layer.style.visibility = 'hidden'
     if (!editor || !scroll || !list) return
     const words = terms
-      .map((t) => t.title.trim())
+      .map((t) => (t.anchor || t.title).trim())
       .map((name) => (name && name.length <= 120 ? wordPattern(name) : null))
     const ranges = new Map<number, Range>()
     const highlight = 'highlights' in CSS && typeof Highlight !== 'undefined'

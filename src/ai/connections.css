@@ -1,0 +1,306 @@
+.connection-print {
+  width: min(100%, 306px, 36vh);
+  aspect-ratio: 320/116;
+  display: grid;
+  place-items: center;
+  position: relative;
+  color: var(--secondary);
+  pointer-events: none;
+  margin: 0 auto 13px;
+}
+.connection-print > svg {
+  grid-area: 1/1;
+  width: 100%;
+  height: 100%;
+}
+.connection-print > div,
+.linked-print {
+  grid-area: 1/1;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  width: 20%;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--sidebar);
+  box-shadow:
+    0 0 0 4px var(--canvas),
+    0 0 0 5px var(--line);
+  isolation: isolate;
+}
+.connection-print > div {
+  animation: seal-in 0.45s var(--ease);
+}
+.connection-print img,
+.linked-print img,
+.connection-print .bookplate,
+.linked-print .bookplate {
+  position: static;
+  inset: auto;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  padding: 0;
+  background: none;
+}
+.connection-print .wash-pigment,
+.linked-print .wash-pigment {
+  position: absolute;
+  inset: 0;
+}
+.connection-print > div,
+.linked-print {
+  position: relative;
+}
+.connection-print g {
+  color: var(--border);
+  transition: color 0.35s var(--ease);
+}
+.connection-print g.chosen {
+  color: var(--secondary);
+}
+.connection-print g.focus {
+  color: var(--accent-fg);
+}
+.connection-print g path {
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1;
+  opacity: 0.64;
+  stroke-dasharray: 1;
+  animation: ink-connect 0.62s calc(0.05s + var(--branch) * 42ms) var(--ease) backwards;
+}
+.connection-print g circle {
+  fill: currentColor;
+  transform-origin: center;
+  transform-box: fill-box;
+  animation: seal-in 0.52s calc(0.18s + var(--branch) * 42ms) var(--ease) backwards;
+  transition: transform 0.35s var(--ease);
+}
+.connection-print g:not(.chosen) circle,
+.connection-print .fresh circle {
+  fill: var(--canvas);
+  stroke: currentColor;
+  stroke-width: 1.55;
+}
+.connection-print g.focus circle {
+  transform: scale(1.17);
+  fill: currentColor;
+}
+.connection-print g circle.orbit {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 0.7;
+  opacity: 0;
+  transition: opacity 0.24s;
+}
+.connection-print g.focus circle.orbit {
+  opacity: 0.5;
+}
+.ai-connections .term details[open] .field {
+  width: calc(100% - 28px);
+  display: block;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline-offset: 3px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.ai-review.ai-connections .term details input.field {
+  font: 500 24px/1.26 var(--display);
+  letter-spacing: -0.035em;
+  padding: 6px 0 4px;
+  border-bottom: 1px solid var(--line);
+}
+.ai-review.ai-connections .term details textarea.field {
+  padding: 9px 0;
+  font: 400 14px/1.65 var(--sans);
+  color: var(--body);
+  min-height: 80px;
+  max-height: 330px;
+  field-sizing: content;
+}
+.ai-review.ai-connections .term details .field:focus-visible {
+  outline: 2px solid var(--accent-fg);
+  border-radius: 2px;
+}
+.ai-connections .term .term-choice {
+  width: 100%;
+  margin-bottom: 13px;
+  font-size: 13px;
+}
+.term .term-hint {
+  margin: 7px 0;
+  color: var(--secondary);
+  font-size: 12px;
+}
+.ai-connections .term .existing-term {
+  margin: 14px 0 0;
+  border-left: 1px solid var(--border);
+  padding-left: 13px;
+  overflow-wrap: anywhere;
+}
+.term .existing-term strong {
+  color: var(--ink);
+  font-weight: 550;
+  font-size: 13px;
+}
+.term .existing-term p {
+  font: 425 17px/1.38 var(--display);
+  margin: 7px 0;
+}
+.term .existing-term small {
+  color: var(--secondary);
+  font-size: 12px;
+}
+.add-term-button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--secondary);
+  font-size: 12px;
+  padding: 12px 0;
+  min-height: 44px;
+}
+.add-term-button:hover {
+  color: var(--accent-fg);
+}
+.add-term {
+  display: flex;
+  align-items: center;
+  margin: 11px 0;
+  gap: 2px;
+  width: 100%;
+}
+.add-term input.field {
+  min-width: 0;
+}
+.add-term button.button {
+  padding: 9px 5px;
+  font-size: 12.5px;
+}
+.ai-connections .ai-apply {
+  margin-top: 5px;
+}
+.ai-review.ai-connections {
+  padding-top: clamp(4px, 1.3vh, 16px);
+}
+.ai-connected {
+  padding: clamp(12px, 4vh, 74px) 0 28px;
+}
+.ai-connected > h3 {
+  outline: none;
+  text-align: center;
+}
+.ai-connected > p {
+  text-align: center;
+  text-wrap: balance;
+}
+.ai-connected > button {
+  width: 100%;
+  padding-block: 12px;
+  font-size: 13.5px;
+  margin-top: 8px;
+}
+.connected-list {
+  margin: 24px 0 18px;
+  border-top: 1px solid var(--line);
+}
+.connected-list button {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  font-weight: 530;
+  width: 100%;
+  font-size: 14px;
+  padding: 11px 2px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  animation: linked-in 0.42s calc(var(--order) * 44ms) var(--ease) backwards;
+}
+.connected-list button:hover,
+.connected-list button:focus-visible {
+  color: var(--accent-fg);
+}
+.connected-list button > svg {
+  color: var(--muted);
+  transition: transform 0.26s var(--ease);
+}
+.connected-list button:hover > svg {
+  transform: translate(1px, -2px);
+}
+.connected-list button > span:nth-child(2) {
+  min-width: 0;
+}
+.connected-list small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  font-weight: 410;
+  color: var(--secondary);
+  display: block;
+  margin-top: 3px;
+}
+.linked-print {
+  color: var(--print-tone);
+  --accent: var(--print-tone);
+  width: 41px;
+  border-radius: 4px;
+  box-shadow: none;
+  background: color-mix(in srgb, var(--print-tone) 10%, var(--canvas));
+}
+[data-theme='dark'] .linked-print {
+  color: color-mix(in srgb, var(--print-tone) 45%, white);
+  --accent: currentColor;
+}
+@keyframes seal-in {
+  from {
+    transform: scale(0.62);
+    opacity: 0;
+  }
+}
+@keyframes ink-connect {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes linked-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+@media (max-height: 730px) {
+  .connection-print {
+    width: 208px;
+    margin-bottom: 8px;
+  }
+}
+@media (max-height: 540px) {
+  .ai-review .connection-print {
+    display: none;
+  }
+}
+@media (max-width: 680px) {
+  .ai-connections .term .term-choice,
+  .ai-connections .term .field,
+  .ai-connections .add-term input.field {
+    font-size: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .connection-print *,
+  .connected-list button {
+    animation: none !important;
+    transition: none !important;
+  }
+}
