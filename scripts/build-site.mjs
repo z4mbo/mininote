@@ -1,4 +1,6 @@
 import { buildWorker } from './offline.mjs'
+import { siteImages } from '../src/landing/paintings.ts'
+import sharp from 'sharp'
 import { mkdir, readFile, writeFile, unlink } from 'node:fs/promises'
 import path from 'node:path'
 import { createElement } from 'react'
@@ -37,6 +39,13 @@ if (process.env.TAURI_ENV_PLATFORM) {
   const styles = client.css
     .map((file) => '<link rel="stylesheet" href="/' + file + '" />')
     .join('\n')
+  await mkdir(path.join(dist, 'site'), { recursive: true })
+  for (const { path: target, from, width } of siteImages) {
+    await sharp(path.join(dist, from))
+      .resize({ width, withoutEnlargement: true })
+      .webp({ quality: 82 })
+      .toFile(path.join(dist, target))
+  }
   await mkdir(path.join(dist, 'uses'), { recursive: true })
   await mkdir(path.join(dist, 'templates'), { recursive: true })
   for (const item of starters) await write('templates/' + item.slug + '.md', item.text)

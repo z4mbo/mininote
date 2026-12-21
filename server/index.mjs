@@ -69,7 +69,9 @@ export async function makeServer({ folder, hash, origins = [], webRoot = dist })
             ? 'uses/' + guide[1] + '.html'
             : path.slice(1)
       if (
-        !/^(?:(?:assets|downloads|art|uses|templates|social)\/)?[\w-][\w.-]*$/.test(relative) ||
+        !/^(?:(?:assets|downloads|art|site|uses|templates|social)\/)?[\w-][\w.-]*$/.test(
+          relative,
+        ) ||
         !mime[extname(relative)]
       )
         return end(404)

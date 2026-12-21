@@ -1,11 +1,17 @@
 import { defineConfig, type ViteDevServer, type PreviewServer } from 'vite'
 import react from '@vitejs/plugin-react'
 import { starterFor } from './src/core/starters.ts'
+import { siteImages } from './src/landing/paintings.ts'
 import wallpapers from './api/wallpapers.mjs'
 
 function developerApi(server: ViteDevServer | PreviewServer) {
   server.middlewares.use(async (req, res, next) => {
     const path = req.url?.split('?')[0]
+    // Website sizes are encoded at build time. Serve the original art in development.
+    if (path?.startsWith('/site/') && 'moduleGraph' in server) {
+      const painting = siteImages.find((item) => item.path === path)
+      if (painting) req.url = painting.from
+    }
     if (path && 'httpServer' in server && !('moduleGraph' in server)) {
       if (/^\/(?:app(?:\/|$)|s\/)/.test(path)) req.url = '/editor.html'
       else if (/^\/uses\/[a-z-]+\/?$/.test(path)) req.url = path.replace(/\/$/, '') + '.html'
@@ -65,7 +71,9 @@ export default defineConfig({
   server: {
     port: 1420,
     strictPort: true,
-    watch: { ignored: ['**/src-tauri/**', '**/server/data/**'] },
+    watch: {
+      ignored: ['**/src-tauri/**', '**/server/data/**', '**/artifacts/**', '**/test-results/**'],
+    },
   },
   build: {
     manifest: true,

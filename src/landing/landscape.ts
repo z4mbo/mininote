@@ -249,6 +249,21 @@ export function paintLandscape(canvas: HTMLCanvasElement, art: HTMLImageElement,
     if (isLake(x, y) && (event.type === 'pointerdown' || clock - lastRipple > 0.23))
       addRipple(x, y, event.type === 'pointerdown' ? 1.5 : 0.85)
   }
+  // Keep the sun and ferry in the same painting coordinates at both resolutions.
+  function sample(
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    dx: number,
+    dy: number,
+    dw = w,
+    dh = h,
+  ) {
+    const sw = art.naturalWidth / W,
+      sh = art.naturalHeight / H
+    if (sw && sh) c.drawImage(art, x * sw, y * sh, w * sw, h * sh, dx, dy, dw, dh)
+  }
   function paintSun(t: number) {
     const sx = 1597.8,
       sy = 347
@@ -269,7 +284,7 @@ export function paintLandscape(canvas: HTMLCanvasElement, art: HTMLImageElement,
     c.beginPath()
     c.arc(0, 0, 27.1, 0, tau)
     c.clip()
-    c.drawImage(art, sx - 28, sy - 28, 56, 56, -28, -28, 56, 56)
+    sample(sx - 28, sy - 28, 56, 56, -28, -28, 56, 56)
     c.globalCompositeOperation = 'source-atop'
     c.fillStyle = 'rgba(236,91,36,' + (0.11 + warmth * 0.21) + ')'
     c.fillRect(-28, -28, 56, 56)
@@ -325,12 +340,12 @@ export function paintLandscape(canvas: HTMLCanvasElement, art: HTMLImageElement,
     c.closePath()
     c.save()
     c.clip()
-    c.drawImage(art, 331, 625, 112, 48, -44, -41, 112, 48)
+    sample(331, 625, 112, 48, -44, -41, 112, 48)
     c.restore()
     c.globalAlpha = alpha * 0.48
     for (let k = 0; k < 16; k++) {
       const dx = sin(k * 0.58 + t * 2.9) * (1.6 + k * 0.17)
-      c.drawImage(art, 332, 673 + k * 1.36, 88, 1.42, -43 + dx, 7 + 1.38 * k, 88, 1.5)
+      sample(332, 673 + k * 1.36, 88, 1.42, -43 + dx, 7 + 1.38 * k, 88, 1.5)
     }
     c.lineWidth = 1.4
     c.strokeStyle = '#fffef9'

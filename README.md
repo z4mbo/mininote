@@ -5,7 +5,7 @@
 A quiet place to write, connect ideas and remember what you learn.<br>
 A local-first second brain in Markdown and LaTeX.
 
-[Open the web app](https://mininote.imbored.fun/app) · [Watch the tour](https://mininote.imbored.fun/) · [Download for desktop](https://github.com/z4mbo/mininote/releases) · [Host your own vault](server/README.md)
+[Open the web app](https://mininote.imbored.fun/app) · [Watch the tour](https://mininote.imbored.fun/#tour) · [Download for desktop](https://github.com/z4mbo/mininote/releases) · [Host your own vault](server/README.md)
 
 </div>
 

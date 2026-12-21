@@ -1,4 +1,5 @@
 import { ToolDock } from '../workspace/ToolDock'
+import { tourArt } from './paintings'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import {
   ArrowRight,
@@ -141,7 +142,7 @@ function Page({ scene }: { scene: Scene }) {
       <div className="work-area">
         <div className="document-scroll">
           <div className="note-cover wash-cover kyoto">
-            <img src="/kyoto.webp" alt="" />
+            <img {...tourArt} alt="" />
           </div>
           <div className="paper has-cover">
             <div className="note-title">Kyoto in spring</div>
@@ -286,7 +287,7 @@ function PondScene({ paused }: { paused: boolean }) {
           <div className="deck-start">
             <span className={'deck-print ' + (i ? 'sheet' : 'stack')}>
               <span>
-                <img src={coverUrl(i ? 'kyoto' : 'satta', true)} alt="" />
+                <img src={i ? '/site/spring.webp' : coverUrl('satta', true)} alt="" />
               </span>
             </span>
             <span className="deck-name">

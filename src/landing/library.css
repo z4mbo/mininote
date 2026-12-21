@@ -308,7 +308,7 @@
 .go-back:hover svg {
   transform: translateX(-4px);
 }
-.landing > .guide-nav {
+.landing > main:not(.reading) > .guide-nav {
   max-width: min(calc(100% - var(--edge) * 2), 1040px);
   margin: 0 auto;
 }
@@ -657,8 +657,18 @@
   .landing .guide-nav {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 5px 10px;
+    gap: 0 6px;
     font-size: 12.5px;
+    padding-block: 14px;
+  }
+  .guide-nav a {
+    padding-block: 13px;
+  }
+  .guide-nav a:nth-child(3n + 2) {
+    text-align: center;
+  }
+  .guide-nav a:nth-child(3n) {
+    text-align: right;
   }
   .landing .open-source {
     gap: 18px;

@@ -188,7 +188,11 @@ try {
       .waitFor({ timeout: 8000 })
     await page.evaluate(async () => {
       await document.fonts.ready
-      await Promise.all([...document.images].map((img) => img.decode().catch(() => {})))
+      await Promise.all(
+        [...document.images]
+          .filter((img) => img.loading !== 'lazy' || img.complete)
+          .map((img) => img.decode().catch(() => {})),
+      )
     })
     if (name.startsWith('sync')) await showSync(page, name)
     if (name.startsWith('calendar')) {
@@ -223,7 +227,11 @@ try {
         await page.getByLabel('Daily note template').selectOption('daily-journal')
       }
       await page.evaluate(async () => {
-        await Promise.all([...document.images].map((img) => img.decode().catch(() => {})))
+        await Promise.all(
+          [...document.images]
+            .filter((img) => img.loading !== 'lazy' || img.complete)
+            .map((img) => img.decode().catch(() => {})),
+        )
       })
     }
     if (name.startsWith('recall')) {

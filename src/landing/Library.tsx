@@ -40,7 +40,7 @@ export function Star() {
   )
 }
 
-function Cover({ item, i, full = false }: { item: Starter; i: number; full?: boolean }) {
+function Cover({ item, i, open = false }: { item: Starter; i: number; open?: boolean }) {
   return (
     <span aria-hidden="true" className="volume" style={{ '--cloth': item.tone } as CSSProperties}>
       <span className="binding">
@@ -50,8 +50,13 @@ function Cover({ item, i, full = false }: { item: Starter; i: number; full?: boo
       </span>
       <span className="jacket">
         <img
-          src={coverUrl(item.art)}
-          loading={full ? 'eager' : 'lazy'}
+          src={coverUrl(item.art, true)}
+          srcSet={
+            open ? coverUrl(item.art, true) + ' 400w, /site/' + item.art + '.webp 840w' : undefined
+          }
+          sizes="(max-width: 600px) 300px, 560px"
+          loading="lazy"
+          fetchPriority="low"
           alt=""
           decoding="async"
           draggable={false}
@@ -108,7 +113,7 @@ export function Library() {
               aria-pressed={i === active}
               onClick={() => pick(i)}
             >
-              <Cover item={item} i={i} />
+              <Cover item={item} i={i} open={i === active} />
             </button>
           ))}
         </div>
@@ -159,7 +164,7 @@ function ExamplePage({ item }: { item: Starter }) {
     <figure className="sample-page">
       <div className="sample-cover">
         <img
-          src={coverUrl(item.art)}
+          src={'/site/' + item.art + '.webp'}
           alt={artist.label + ' by ' + artist.artist}
           fetchPriority="high"
         />
@@ -229,7 +234,7 @@ export function Guide({ item }: { item: Starter }) {
         <article className="guide-body">
           <aside>
             <div className="chapter">
-              <Cover item={item} i={index} full />
+              <Cover item={item} i={index} open />
               <span>{item.label}</span>
               <StepLink href={launch(item)}>Open in Mininote</StepLink>
             </div>

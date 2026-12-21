@@ -93,6 +93,40 @@ try {
   console.log(
     'Public snapshot, editor, invite and workspace paths serve only the noindex app shell.',
   )
+  const phone = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 2,
+    reducedMotion: 'reduce',
+  })
+  const pictures = new Set()
+  phone.on('request', (req) => {
+    if (req.resourceType() === 'image') pictures.add(new URL(req.url()).pathname)
+  })
+  await phone.goto(base + '/')
+  const cover = phone.locator('#tour .note-cover img')
+  await cover.waitFor()
+  await phone.waitForFunction(() =>
+    ['.morning img', '#tour .note-cover img'].every(
+      (query) => document.querySelector(query)?.naturalWidth > 0,
+    ),
+  )
+  assert.equal(
+    await phone.locator('.morning img').evaluate((img) => new URL(img.currentSrc).pathname),
+    '/site/lake.webp',
+  )
+  assert.equal(await cover.evaluate((img) => new URL(img.currentSrc).pathname), '/site/spring.webp')
+  for (const name of [
+    '/hero.webp',
+    '/kyoto.webp',
+    ...starters.map((item) => '/art/' + item.art + '.webp'),
+  ])
+    assert.ok(!pictures.has(name), 'Unnecessary original image on a phone: ' + name)
+  assert.ok((await (await response('/site/lake.webp')).arrayBuffer()).byteLength < 60_000)
+  assert.ok((await (await response('/site/spring.webp')).arrayBuffer()).byteLength < 95_000)
+  await phone.close()
+  console.log(
+    'The mobile landscape and tour load under 155 KB combined, without downloading the originals.',
+  )
   const p = await browser.newPage({
     viewport: { width: 1280, height: 800 },
     reducedMotion: 'reduce',
@@ -107,8 +141,8 @@ try {
     if (/^https?:/.test(req.url()) && new URL(req.url()).origin !== base)
       remote.push(new URL(req.url()).origin)
   })
-  await p.goto(base + '/')
-  await p.locator('.prose').waitFor()
+  await p.goto(base + '/#tour')
+  await p.locator('#tour .prose').waitFor()
   await p.getByRole('button', { name: 'Download', exact: true }).first().click()
   const builds = p.locator('.download-row a')
   assert.equal(await builds.count(), 4)

@@ -25,6 +25,7 @@ import {
 } from 'lucide-react'
 import { Star, Library, OpenSource, GuideNav } from './Library'
 import { Atmosphere } from './Atmosphere'
+import { tourArt } from './paintings'
 import { Waitlist } from '../Waitlist'
 import { Brand, Dialog, IconButton } from '../ui'
 import { platform, releases, type Release } from './releases'
@@ -104,6 +105,20 @@ function Features() {
         </div>
       </div>
       <div className={'feature-art art-' + active} aria-hidden="true">
+        <picture>
+          <source
+            media="(max-width: 760px)"
+            srcSet={['/site/lake.webp', '/site/moonrise.webp', '/site/spring.webp'][active]}
+          />
+          <img
+            alt=""
+            className="feature-background"
+            loading="lazy"
+            decoding="async"
+            fetchPriority="low"
+            src={['/hero.webp', '/site/moonrise.webp', '/site/spring-wide.webp'][active]}
+          />
+        </picture>
         <div className="feature-mini" key={active}>
           {active === 0 ? (
             <>
@@ -267,7 +282,7 @@ function TourPoster() {
   return (
     <div className="demo-border" aria-hidden="true">
       <div className="demo-load tour-poster">
-        <img src="/kyoto.webp" width="1440" height="510" alt="" />
+        <img {...tourArt} alt="" />
         <span>Kyoto in spring</span>
         <p>
           The city is quietest just before sunrise. Start along the canal, when the only sound is
@@ -364,7 +379,7 @@ export default function Landing() {
               </button>
             </div>
           </div>
-          <div className="demo-wrap">
+          <div className="demo-wrap" id="tour">
             {tour ? (
               <Suspense fallback={<TourPoster />}>
                 <Example />

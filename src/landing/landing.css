@@ -459,22 +459,23 @@
   background: #e9e2d6;
   border-radius: 20px;
 }
-.feature-art:before {
-  content: '';
+.feature-background {
   position: absolute;
-  inset: 0;
+  left: 0;
+  bottom: 0;
   z-index: -1;
-  background: url('/hero.webp') left bottom/auto 112% no-repeat;
+  width: 100%;
+  height: 112%;
+  object-fit: cover;
+  object-position: left bottom;
   opacity: 0.86;
   transition: opacity 0.4s;
 }
-.feature-art.art-1:before {
-  background-image: url('/dusk.webp');
-  background-position: 27% center;
+.art-1 .feature-background {
+  object-position: 27% center;
 }
-.feature-art.art-2:before {
-  background-image: url('/kyoto.webp');
-  background-position: 72% center;
+.art-2 .feature-background {
+  object-position: 72% center;
 }
 .feature-mini {
   padding: 26px 30px;
@@ -727,7 +728,7 @@
 }
 @keyframes landscape-in {
   from {
-    opacity: 0;
+    opacity: 0.6;
   }
 }
 @keyframes up {
