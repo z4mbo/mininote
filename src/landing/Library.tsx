@@ -32,7 +32,7 @@ export function Star() {
       href={repo}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label="Star Mininote on GitHub"
+      aria-label="Star on GitHub · Mininote"
     >
       <MarkGithubIcon size={17} />
       <span>Star on GitHub</span>
@@ -165,9 +165,9 @@ function ExamplePage({ item }: { item: Starter }) {
         />
       </div>
       <div className="sample-content">
-        <h3>{guide.example}</h3>
+        <h2>{guide.example}</h2>
         {guide.sample.map((line, i) => {
-          if (line.startsWith('## ')) return <h4 key={i}>{line.slice(3)}</h4>
+          if (line.startsWith('## ')) return <h3 key={i}>{line.slice(3)}</h3>
           const body = line.replace(/^- /, '').split(/\{\{(.+?)\}\}/g)
           return (
             <p key={i} className={line.startsWith('- ') ? 'sample-todo' : ''}>

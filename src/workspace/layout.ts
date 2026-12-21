@@ -23,7 +23,7 @@ export type Dot = SimulationNodeDatum & {
   x: number
   y: number
   radius: number
-  caption: string
+
   w: number
 }
 export type Edge = SimulationLinkDatum<Dot> & { source: Dot; target: Dot; bend?: number }
@@ -35,15 +35,6 @@ type Config = {
   current?: string
   focus?: string
   candidates?: Note[]
-}
-function caption(name: string, length: number) {
-  if (name.length <= length) return name
-  const suffix = name.match(/ · (?:Quiz|Flashcards)$/)?.[0] ?? ''
-  const start = [...name]
-    .slice(0, Math.max(4, length - 1 - suffix.length))
-    .join('')
-    .trimEnd()
-  return start + '…' + suffix
 }
 export function layout(graph: NoteGraph, config: Config) {
   const { width, height, current, focus, candidates, tags } = config
@@ -82,11 +73,9 @@ export function layout(graph: NoteGraph, config: Config) {
         ? 15
         : Math.min(14, (dense ? 3 : crowded ? 4 : 6) + Math.sqrt(degree) * 1.6)
     const name = title(n.path)
-    const label = caption(name, portrait ? (crowded ? 16 : 21) : 26)
     return {
       id: n.id,
       name,
-      caption: label,
       tag: false,
       folder: dirname(n.path),
       degree,
@@ -98,7 +87,7 @@ export function layout(graph: NoteGraph, config: Config) {
         radius + 8,
         Math.min(
           portrait ? (crowded ? 42 : 58) : 95,
-          label.length * (hot ? 4.6 : portrait ? 3 : 3.6) + 6,
+          name.length * (hot ? 4.6 : portrait ? 3 : 3.6) + 6,
         ),
       ),
     }
@@ -118,7 +107,6 @@ export function layout(graph: NoteGraph, config: Config) {
       const node: Dot = {
         id: '#' + tag,
         name: '#' + tag,
-        caption: caption('#' + tag, 16),
         tag: true,
         degree: linked.length,
         radius: 5,

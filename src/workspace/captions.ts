@@ -69,7 +69,7 @@ export function captions(nodes: Dot[], p: Projection) {
     const max = Math.min(p.width - 16, origin ? 260 : small ? 139 : 204)
     const w = Math.min(
       max / 2,
-      Math.ceil(measure(n.caption, origin, small, n.tag) * 0.5) + (origin ? 5 : 6),
+      Math.ceil(measure(n.name, origin, small, n.tag) * 0.5) + (origin ? 5 : 6),
     )
     const offset = r + h + (origin ? 12 : small ? 5 : 7)
     const left = Math.max(w + 4, Math.min(p.width - w - 4, x))

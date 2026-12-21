@@ -17,6 +17,7 @@
     "test:server": "node --test tests/server.node.mjs",
     "test:scale": "node scripts/scale-check.mjs && node scripts/scale-check.mjs --flat",
     "test:site": "node scripts/site-check.mjs",
+    "test:access": "node scripts/access-check.mjs && node scripts/access-check.mjs --phone",
     "test:sync": "node scripts/sync-check.mjs",
     "test:latex": "node scripts/typeset-check.mjs --download",
     "check": "tsc --noEmit",

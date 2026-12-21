@@ -325,27 +325,27 @@ export default function Landing() {
   )
   return (
     <div className="landing">
-      <div className="intro" id="top">
-        <Atmosphere />
-        <header className="land-head">
-          <a href="#top" aria-label="Mininote home">
-            <Brand />
-          </a>
-          <nav aria-label="Website">{links}</nav>
-          <div>
-            <Star />
-            <a href="/app" className="open-app">
-              Open app <ArrowUpRight size={15} />
+      <main>
+        <div className="intro" id="top">
+          <Atmosphere />
+          <header className="land-head">
+            <a href="#top" aria-label="Mininote home">
+              <Brand />
             </a>
-            <IconButton
-              className="mobile-menu"
-              icon={Menu}
-              label="Open navigation"
-              onClick={() => setModal('menu')}
-            />
-          </div>
-        </header>
-        <main>
+            <nav aria-label="Website">{links}</nav>
+            <div>
+              <Star />
+              <a href="/app" className="open-app">
+                Open app <ArrowUpRight size={15} />
+              </a>
+              <IconButton
+                className="mobile-menu"
+                icon={Menu}
+                label="Open navigation"
+                onClick={() => setModal('menu')}
+              />
+            </div>
+          </header>
           <div className="hero-copy">
             <h1>
               A quiet place to <em>think.</em>
@@ -373,41 +373,41 @@ export default function Landing() {
               <TourPoster />
             )}
           </div>
-        </main>
-      </div>
-      <Library />
-      <Features />
-      <OpenSource />
-      <Pricing join={() => setModal('waitlist')} />
-      <section className="section faq reveal" id="faq">
-        <h2>
-          A few <em>questions.</em>
-        </h2>
-        <div>
-          {questions.map(([question, answer]) => (
-            <details key={question} name="faq">
-              <summary>
-                {question}
-                <Plus size={18} />
-              </summary>
-              <p>{answer}</p>
-            </details>
-          ))}
         </div>
-      </section>
-      <section className="closing">
-        <Atmosphere evening />
-        <div className="closing-copy">
-          <Brand />
+        <Library />
+        <Features />
+        <OpenSource />
+        <Pricing join={() => setModal('waitlist')} />
+        <section className="section faq reveal" id="faq">
           <h2>
-            Start with a <em>blank page.</em>
+            A few <em>questions.</em>
           </h2>
-          <a href="/app?new=1" className="button primary">
-            Start writing <ArrowRight />
-          </a>
-        </div>
-      </section>
-      <GuideNav />
+          <div>
+            {questions.map(([question, answer]) => (
+              <details key={question} name="faq">
+                <summary>
+                  {question}
+                  <Plus size={18} />
+                </summary>
+                <p>{answer}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+        <section className="closing">
+          <Atmosphere evening />
+          <div className="closing-copy">
+            <Brand />
+            <h2>
+              Start with a <em>blank page.</em>
+            </h2>
+            <a href="/app?new=1" className="button primary">
+              Start writing <ArrowRight />
+            </a>
+          </div>
+        </section>
+        <GuideNav />
+      </main>
       <footer className="land-foot">
         <a href="#top">
           <Brand />
@@ -451,9 +451,9 @@ export default function Landing() {
               removes browser-only notes. Export a copy first.
             </p>
             <p>
-              Sync is optional. Your sync server can read file names, Markdown, LaTeX documents and
-              cover images. This device remembers the key for automatic sync until you disconnect.
-              Keep it private.
+              Sync is optional. Your sync server can read file names, notes, synced images and study
+              progress. This device remembers the key for automatic sync until you disconnect. Keep
+              it private.
             </p>
             <p>
               Sharing is optional. Public links show a copy of one note to anyone who has the link,
@@ -465,6 +465,11 @@ export default function Landing() {
               AI runs only on request. Check the selected context before sending it to a provider.
               The Wallhaven tab sends search terms through a server and loads thumbnails from
               Wallhaven. Personal uploads stay here unless you enable sync.
+            </p>
+            <p>
+              The optional LaTeX download fetches the engine and included packages from Siglum.
+              Compiling a PDF happens on this device. Mininote sends no source text or file names to
+              Siglum.
             </p>
             <p>
               The early access form saves your email and sign-up date for an invitation. Payments

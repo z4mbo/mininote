@@ -801,7 +801,12 @@ export default function Workspace({ book }: { book: Notebook }) {
           />
         </Suspense>
       )}
-      <div className="work-area" style={graph || hasStudy ? { display: 'none' } : undefined}>
+      <div
+        role="main"
+        className="work-area"
+        style={graph || hasStudy ? { display: 'none' } : undefined}
+      >
+        {note && <h1 className="sr-only">{title(note.path)}</h1>}
         <ToolDock
           actions={{
             notes: toggleSidebar,

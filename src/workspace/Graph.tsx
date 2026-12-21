@@ -633,7 +633,7 @@ export function Graph({ notes, current, open, close, suggest, link, write }: Gra
                         maxWidth: display.max,
                       }}
                     >
-                      {n.caption}
+                      {n.name}
                     </span>
                   )}
                 </button>

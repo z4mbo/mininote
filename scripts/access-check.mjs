@@ -1,0 +1,93 @@
+import { chromium } from '@playwright/test'
+import { AxeBuilder } from '@axe-core/playwright'
+import { preview } from 'vite'
+import { mkdir, writeFile } from 'node:fs/promises'
+const host = await preview({
+  preview: { host: '127.0.0.1', port: 4386, strictPort: true },
+  logLevel: 'error',
+})
+const base = host.resolvedUrls.local[0]
+const browser = await chromium.launch()
+const targets = {
+  home: '/',
+  guide: '/uses/second-brain',
+  editor: '/app',
+  compose: '/app?new=1',
+  recipe: '/app?new=1&template=recipe-book',
+  ai: '/app?panel=ai',
+  notes: '/app?panel=notes',
+  search: '/app',
+  study: '/app?panel=study',
+  graph: '/app?panel=graph',
+  sync: '/app?panel=sync',
+  recall: '/app',
+  more: '/app',
+  settings: '/app',
+  covers: '/app',
+}
+const result = {}
+await mkdir('artifacts', { recursive: true })
+const phone = process.argv.includes('--phone')
+const checks = process.argv.slice(2).filter((n) => n !== '--phone')
+try {
+  for (const theme of ['light', 'dark']) {
+    const ctx = await browser.newContext({
+      reducedMotion: 'reduce',
+      colorScheme: theme,
+      viewport: phone ? { width: 390, height: 844 } : { width: 1290, height: 840 },
+      serviceWorkers: 'block',
+    })
+    for (const [name, path] of Object.entries(targets)) {
+      if (checks.length && !checks.includes(name)) continue
+      const p = await ctx.newPage()
+      p.setDefaultTimeout(2800)
+      try {
+        await p.goto(new URL(path, base).href)
+        if (!['home', 'guide', 'graph', 'study'].includes(name))
+          await p.locator('.prose').first().waitFor()
+        if (name === 'graph') await p.locator('.graph-canvas').waitFor()
+        if (name === 'study') await p.locator('.study-view').waitFor()
+        if (name === 'search') await p.keyboard.press('Control+k')
+        if (name === 'recall') {
+          await p.keyboard.press('Control+Shift+j')
+          await p.getByLabel('Ask your vault', { exact: true }).fill('Kyoto camera')
+          await p.keyboard.press('Enter')
+        }
+        if (name === 'more') await p.locator('.writing-dock .menu-anchor button').first().click()
+        if (name === 'settings') await p.keyboard.press('Control+,')
+        if (name === 'covers') await p.locator('.note-cover').first().click()
+        await p.evaluate(() => document.fonts.ready)
+        await p.waitForTimeout(100)
+        const findings = await new AxeBuilder({ page: p })
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
+          .analyze()
+        const list = findings.violations.map((v) => ({
+          id: v.id,
+          impact: v.impact,
+          count: v.nodes.length,
+          items: v.nodes.map((n) => [
+            n.target.join(','),
+            n.html.slice(0, 95),
+            n.failureSummary?.slice(0, 210),
+          ]),
+        }))
+        result[theme + '-' + name] = list
+        if (list.length) process.exitCode = 1
+        console.log(theme, name, list.map((v) => v.id + '(' + v.count + ')').join(' ') || 'pass')
+      } catch (e) {
+        process.exitCode = 1
+        console.log(name, e.message.slice(0, 158))
+      } finally {
+        await p.close()
+      }
+    }
+    await ctx.close()
+  }
+  await writeFile(
+    phone ? 'artifacts/access-phone.json' : 'artifacts/access-report.json',
+    JSON.stringify(result, null, 2),
+  )
+} finally {
+  await browser.close()
+  await host.close()
+}

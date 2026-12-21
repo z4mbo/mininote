@@ -99,7 +99,7 @@ export function Recall({
         type(query)
         show({ question: query, found, selected: found.slice(0, 3).map((e) => e.note.id) })
         field.current?.blur()
-        root.current?.closest('.ai-scroll')?.scrollTo(0, 0)
+        root.current?.querySelector('.recall-reading')?.scrollTo(0, 0)
       }
     } catch (error) {
       if (!controller.signal.aborted) warn(message(error))
@@ -153,7 +153,7 @@ export function Recall({
     edit('')
     show()
     field.current?.focus({ preventScroll: true })
-    root.current?.closest('.ai-scroll')?.scrollTo(0, 0)
+    root.current?.querySelector('.recall-reading')?.scrollTo(0, 0)
   }
   return (
     <div ref={root} className={'recall-page' + (results ? ' ready' : '')}>

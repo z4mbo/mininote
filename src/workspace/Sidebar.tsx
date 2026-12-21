@@ -287,7 +287,6 @@ export function Sidebar({
                   type="button"
                   className="side-row folder-row"
                   data-nav
-                  aria-label={basename(folder)}
                   aria-expanded={!isClosed}
                   onClick={() => toggle(folder)}
                   title={folder}
@@ -346,10 +345,10 @@ export function Sidebar({
         <IconButton icon={X} label="Close notes" onClick={collapse} size={16} />
       </div>
       <div className="side-actions">
-        <button className="library-find" onClick={() => show('search')} aria-label="Search">
+        <button className="library-find" onClick={() => show('search')}>
           <Search size={16} />
           <span>Find a note</span>
-          <kbd>{mod}K</kbd>
+          <kbd aria-hidden="true">{mod}K</kbd>
         </button>
         <div className="quick-create">
           <button onClick={() => create()}>
