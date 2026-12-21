@@ -711,7 +711,7 @@
 .download-row summary {
   cursor: pointer;
 }
-.reveal {
+.landing.enhanced .reveal:not(.visible) {
   opacity: 0;
   transform: translateY(25px);
   transition:
@@ -719,6 +719,9 @@
     transform 0.69s var(--ease);
 }
 .reveal.visible {
+  transition:
+    opacity 0.55s ease,
+    transform 0.69s var(--ease);
   opacity: 1;
   transform: none;
 }

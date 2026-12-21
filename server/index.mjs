@@ -13,6 +13,9 @@ const mime = {
   '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json',
+  '.txt': 'text/plain; charset=utf-8',
+  '.xml': 'application/xml; charset=utf-8',
+  '.md': 'text/markdown; charset=utf-8',
   '.webmanifest': 'application/manifest+json',
   '.webp': 'image/webp',
   '.png': 'image/png',
@@ -54,10 +57,18 @@ export async function makeServer({ folder, hash, origins = [], webRoot = dist })
       if (path.startsWith('/api/')) return await handler(req, res)
       if (!['GET', 'HEAD'].includes(req.method)) return end(405)
       const privateRoute = path === '/app' || path.startsWith('/app/') || path.startsWith('/s/')
-      if (privateRoute) res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive')
-      const relative = path === '/' || privateRoute ? 'index.html' : path.slice(1)
+      if (privateRoute || path === '/editor.html')
+        res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive')
+      const guide = path.match(/^\/uses\/([a-z-]+)\/?$/)
+      const relative = privateRoute
+        ? 'editor.html'
+        : path === '/'
+          ? 'index.html'
+          : guide
+            ? 'uses/' + guide[1] + '.html'
+            : path.slice(1)
       if (
-        !/^(?:(?:assets|downloads|art)\/)?[\w-][\w.-]*$/.test(relative) ||
+        !/^(?:(?:assets|downloads|art|uses|templates|social)\/)?[\w-][\w.-]*$/.test(relative) ||
         !mime[extname(relative)]
       )
         return end(404)

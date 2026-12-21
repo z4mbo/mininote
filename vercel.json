@@ -6,15 +6,19 @@
   "rewrites": [
     {
       "source": "/app",
-      "destination": "/index.html"
+      "destination": "/editor.html"
     },
     {
       "source": "/app/:path*",
-      "destination": "/index.html"
+      "destination": "/editor.html"
     },
     {
       "source": "/s/:path*",
-      "destination": "/index.html"
+      "destination": "/editor.html"
+    },
+    {
+      "source": "/uses/:slug([a-z-]+)",
+      "destination": "/uses/:slug.html"
     }
   ],
   "headers": [
@@ -72,6 +76,28 @@
         {
           "key": "X-Robots-Tag",
           "value": "noindex, nofollow, noarchive"
+        }
+      ]
+    },
+    {
+      "source": "/:slug(editor\\.html|app)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, noarchive"
+        }
+      ]
+    },
+    {
+      "source": "/templates/:path*",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "text/markdown; charset=utf-8"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
         }
       ]
     }

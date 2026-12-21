@@ -150,23 +150,16 @@
   transform-origin: center bottom;
 }
 
-.demo .tour-companion > .ink-symbol {
-  width: 39px;
-  color: var(--accent-fg);
-}
-
 .demo .tour-companion {
   width: 33%;
-  margin: 12px 12px 12px 0;
   align-self: stretch;
-  border-radius: 18px;
   padding: 22px;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  background: #fffdf9;
-  border: 1px solid var(--line);
-  box-shadow: 0 8px 26px #331f0b0c;
+  background: var(--canvas);
+  flex: none;
+  border-left: 1px solid var(--line);
   animation: side-in 0.55s var(--ease);
 }
 .tour-companion > div:first-child,
@@ -186,9 +179,29 @@
   margin-left: auto;
   color: var(--secondary);
 }
-.tour-companion > .ink-symbol {
-  margin: 36px 0 13px;
-  animation: rotate 9s linear infinite;
+.tour-companion > div:first-child .ink-symbol.thinking {
+  width: 21px;
+}
+.tour-companion h3 {
+  margin-top: 42px;
+}
+.tour-save {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin-bottom: 13px;
+  font-size: 12px;
+  color: var(--secondary);
+}
+.tour-save span {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 9px;
+  border-radius: 7px;
+  background: var(--sidebar);
+  color: var(--ink);
 }
 .tour-companion h3,
 .tour-sheet h3 {
@@ -226,14 +239,41 @@
   background: #fce7df;
   color: #ae4b29;
 }
-.tour-book ins,
-.tour-book.tour-ai mark {
+.tour-book ins {
   background: #e2edda;
   color: var(--body);
   text-decoration: none;
   border-radius: 4px;
   padding: 2px 3px;
   animation: tour-highlight 0.7s 0.3s both;
+}
+.demo.frame-scan .tour-list mark {
+  background: var(--tint);
+  color: var(--accent-fg);
+  animation: tour-highlight 0.55s 0.45s both;
+}
+.demo.frame-scan .tour-list > div:last-child mark {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.demo-thread {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  color: var(--accent);
+}
+.demo-thread path {
+  animation: sketch 0.77s 1.53s both var(--ease);
+}
+@keyframes sketch {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
 }
 @keyframes tour-highlight {
   from {
@@ -372,6 +412,125 @@
   width: 40px;
   background: var(--border);
 }
+.tour-samples {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 7px;
+  margin: 6px 0;
+}
+.tour-samples img {
+  display: block;
+  width: 100%;
+  height: 46px;
+  object-fit: cover;
+  border-radius: 4px;
+}
+.tour-shared {
+  background: var(--canvas);
+  width: 100%;
+  animation: arrive 0.4s var(--ease);
+}
+.tour-room,
+.tour-room > span,
+.tour-room > div,
+.tour-room i {
+  display: flex;
+  align-items: center;
+}
+.tour-room {
+  gap: 9px;
+  padding: 19px 24px;
+  font-size: 14px;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.tour-room > span {
+  gap: 7px;
+  margin-left: 12px;
+  color: var(--secondary);
+}
+.tour-room > div {
+  margin-left: auto;
+  margin-right: 5px;
+}
+.tour-room i {
+  font: 550 12px/1 var(--sans);
+  width: 30px;
+  height: 30px;
+  border-radius: 100%;
+  background: #ae4f32;
+  color: #fff;
+  justify-content: center;
+  box-shadow: 0 0 0 2px var(--canvas);
+}
+.tour-room i + i {
+  margin-left: -3px;
+  background: #277b71;
+  animation: open 0.45s 0.2s both var(--ease);
+}
+.tour-shared-page {
+  width: min(590px, 86%);
+  margin: 0 auto;
+  padding-top: 51px;
+  font-size: 17px;
+  color: var(--body);
+}
+.tour-shared-page > strong {
+  font: 485 clamp(40px, 5.5cqw, 58px)/1.07 var(--display);
+  letter-spacing: -0.047em;
+  color: var(--ink);
+}
+.tour-shared-page p {
+  margin: 18px 0 0;
+  line-height: 1.55;
+}
+.tour-shared-page h3 {
+  margin: 39px 0 20px;
+  font-size: 1.22em;
+  letter-spacing: -0.036em;
+  font-weight: 595;
+  color: var(--ink);
+}
+.tour-selection,
+.tour-cursor {
+  position: relative;
+  padding-right: 2px;
+}
+.tour-selection {
+  --peer: #ae4f32;
+  background: #ae4f3220;
+  border-right: 2px solid var(--peer);
+  animation: tour-highlight 0.36s 0.4s both;
+}
+.tour-cursor {
+  --peer: #277b71;
+  border-left: 2px solid var(--peer);
+  animation: fade 0.2s 0.55s both;
+}
+.tour-cursor b,
+.tour-selection b {
+  position: absolute;
+  font: 520 11px/1.3 var(--sans);
+  letter-spacing: 0;
+  border-radius: 5px 5px 5px 0;
+  bottom: 100%;
+  left: -2px;
+  padding: 3px 7px;
+  background: var(--peer);
+  color: white;
+  animation: fade 0.24s 0.55s both;
+}
+.tour-selection b {
+  left: auto;
+  right: -2px;
+  border-radius: 5px 5px 0 5px;
+}
+.tour-cursor b {
+  bottom: auto;
+  top: 100%;
+  padding-inline: 6px;
+  border-radius: 0 5px 5px 5px;
+}
 .tour-caption {
   display: flex;
   align-items: center;
@@ -440,9 +599,7 @@
   .demo .tour-book .paper {
     width: calc(100% - 62px);
   }
-  .demo .tour-companion > .ink-symbol {
-    margin-top: 18px;
-  }
+
   .demo .tour-choice {
     padding-block: 9px;
   }
@@ -453,15 +610,23 @@
     inset: 0 0 0 auto;
     width: min(86%, 323px);
     margin: 10px;
+    border-radius: 13px;
+    border: 1px solid var(--line);
     overflow: hidden;
+  }
+  .demo .demo-thread {
+    display: none;
+  }
+  .demo .tour-companion h3 {
+    margin-top: 25px;
+  }
+  .demo .tour-save {
+    margin-bottom: 0;
   }
   .demo .tour-ai .work-area {
     filter: blur(3px) brightness(0.91);
   }
-  .demo .tour-companion > .ink-symbol {
-    width: 29px;
-    margin: 15px 0 9px;
-  }
+
   .demo .tour-companion p {
     margin-bottom: 7px;
   }
@@ -474,6 +639,51 @@
   }
   .demo .tour-book .paper {
     width: calc(100% - 44px);
+  }
+  .demo:is(.frame-blocks, .frame-links) .tour-book .wash-cover {
+    height: 94px;
+    margin-bottom: -37px;
+  }
+  .demo:is(.frame-blocks, .frame-links) .tour-book .document-scroll {
+    mask-image: none;
+  }
+  .demo .tour-book .tour-link {
+    margin-top: 16px;
+  }
+  .demo .tour-book .tour-suggest {
+    top: auto;
+    bottom: calc(100% + 3px);
+    padding: 10px;
+  }
+  .demo .tour-book .tour-slash .mini-commands > div {
+    padding-block: 5px;
+  }
+  .tour-book .tour-slash .mini-commands {
+    margin-top: 0;
+  }
+  .demo .tour-sheet {
+    padding: 20px;
+  }
+  .demo .tour-shared-page {
+    padding-top: 37px;
+    font-size: 15px;
+  }
+  .demo .tour-room > span {
+    display: none;
+  }
+  .demo .tour-room {
+    font-size: 12px;
+    padding: 12px 15px;
+  }
+  .demo .tour-room i {
+    width: 25px;
+    height: 25px;
+  }
+  .demo .tour-shared-page > strong {
+    font-size: 33px;
+  }
+  .demo .tour-shared-page h3 {
+    margin: 22px 0 12px;
   }
   .demo .tour-book .prose h2 {
     font-size: 18px;

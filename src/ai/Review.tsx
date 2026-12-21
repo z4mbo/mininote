@@ -2,7 +2,10 @@ import { useMemo, useState } from 'react'
 import { diffWordsWithSpace } from 'diff'
 import { Check, ChevronRight, Copy, FilePlus2, GraduationCap, Link2, Waypoints } from 'lucide-react'
 import type { Note } from '../core/model'
-import { foldersOf, join, title } from '../core/paths'
+import { title } from '../core/paths'
+import { foldersFor } from '../core/templates'
+import { ReviewCards } from '../study/ReviewCards'
+import { Margins } from './Margins'
 import { linkIndex } from '../core/links'
 import { message, type Notebook } from '../core/store'
 import { linkPlan, saveDeckPlan, safeName, type Output } from './tasks'
@@ -24,6 +27,7 @@ type Props = {
   study: (id: string) => void
   graph: () => void
   repeat: () => void
+  followUp: (answer: string) => void
 }
 export function Changes({ before, after }: { before: string; after: string }) {
   const parts = useMemo(
@@ -45,36 +49,17 @@ export function Changes({ before, after }: { before: string; after: string }) {
   )
 }
 
-export function DeckPreview({ deck }: { deck: Deck }) {
-  return (
-    <div className="ai-deck">
-      {deck.cards.map((c, i) => (
-        <details key={i} open={i === 0}>
-          <summary>
-            <b>{String(i + 1).padStart(2, '0')}</b>
-            {c.question}
-            <ChevronRight size={14} />
-          </summary>
-          {'answer' in c ? (
-            <p>{c.answer}</p>
-          ) : (
-            <>
-              {c.choices.map((choice, j) => (
-                <p key={j} className={j === c.correct ? 'correct' : ''}>
-                  {String.fromCharCode(65 + j)}. {choice}
-                  {c.correct === j && <Check size={14} />}
-                </p>
-              ))}
-              <p>{c.explanation}</p>
-            </>
-          )}
-        </details>
-      ))}
-    </div>
-  )
-}
-
-export function Review({ book, review, close, notify, open, study, graph, repeat }: Props) {
+export function Review({
+  book,
+  review,
+  close,
+  notify,
+  open,
+  study,
+  graph,
+  repeat,
+  followUp,
+}: Props) {
   const { notes, vault } = book.state()
   const { source, context, output: o } = review
   const [error, setError] = useState('')
@@ -87,24 +72,59 @@ export function Review({ book, review, close, notify, open, study, graph, repeat
       ? o.title
       : safeName(review.instruction.slice(0, 70) || title(source.path) + ' · Notes'),
   )
-  const [directory, setDirectory] = useState(vault.defaultFolder ?? '')
+  const [directory, setDirectory] = useState(
+    o.kind === 'scan'
+      ? (vault.defaultFolder ?? 'Connections')
+      : o.kind === 'flashcards' || o.kind === 'quiz'
+        ? 'Study'
+        : (vault.defaultFolder ?? ''),
+  )
+  const [inline, setInline] = useState(true)
+  const [focused, focus] = useState(0)
+  const folders = Array.from(
+    new Set([
+      ...foldersFor(vault, notes),
+      ...(o.kind === 'scan' ? ['Connections'] : []),
+      directory,
+    ]),
+  )
+  const folder = (
+    <label className="ai-directory">
+      <span>Save to</span>
+      <select value={directory} onChange={(e) => setDirectory(e.target.value)}>
+        {folders.map((p) => (
+          <option key={p} value={p}>
+            {p || vault.name + ' · root'}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
   const [done, setDone] = useState('')
   const [terms, setTerms] = useState(o.kind === 'scan' ? o.terms : [])
   const [selected, setSelected] = useState(() => terms.map((_, i) => i < 4))
   const resolve = useMemo(() => linkIndex(notes), [notes])
-  const plan =
-    o.kind === 'scan'
-      ? linkPlan(
-          source,
-          notes,
-          terms.filter((t, i) => selected[i] && t.title.trim() && t.body.trim()),
-        )
-      : null
+  const plan = useMemo(
+    () =>
+      o.kind === 'scan'
+        ? linkPlan(
+            source,
+            notes,
+            terms.filter((t, i) => selected[i] && t.title.trim() && t.body.trim()),
+            directory,
+            inline,
+          )
+        : null,
+    [o, source, notes, terms, selected, directory, inline],
+  )
   const current = notes.find((n) => n.id === source.id && !n.trashed)
   const changed = current?.text !== source.text || current?.path !== source.path
   const index = source.text.indexOf(context)
   const exact = index >= 0 && source.text.lastIndexOf(context) === index
-  const deck = o.kind === 'flashcards' || o.kind === 'quiz' ? o : null
+  const [deck, updateDeck] = useState<Deck | null>(
+    o.kind === 'flashcards' || o.kind === 'quiz' ? o : null,
+  )
+  const [editingCard, editCard] = useState(false)
   function apply() {
     setError('')
     try {
@@ -132,11 +152,11 @@ export function Review({ book, review, close, notify, open, study, graph, repeat
             ' saved',
         )
       } else if (deck) {
-        const n = saveDeckPlan(source, notes, deck)
+        const n = saveDeckPlan(source, notes, deck, directory)
         book.addNotes([n])
         close()
         study(n.id)
-        notify('Saved in Study')
+        notify('Saved in ' + (directory || vault.name))
       } else {
         const id = book.create(directory, safeName(name) + '.md', draft)
         open(id)
@@ -162,7 +182,11 @@ export function Review({ book, review, close, notify, open, study, graph, repeat
           <Waypoints size={24} />
         </span>
         <h3>{done}</h3>
-        <p>Your new links are at the end of the note.</p>
+        <p>
+          {plan?.inline
+            ? 'Matched words now open their notes.'
+            : 'Open the graph to see your new links.'}
+        </p>
         <button
           className="button primary"
           onClick={() => {
@@ -179,6 +203,7 @@ export function Review({ book, review, close, notify, open, study, graph, repeat
     )
   const saveAs = o.kind === 'answer' || o.kind === 'create'
   const disabled =
+    editingCard ||
     (o.kind === 'grammar' && (draft === context || !exact || changed)) ||
     (plan && (!plan.links.length || changed)) ||
     (!deck && !plan && (!draft.trim() || (saveAs && !name.trim())))
@@ -189,14 +214,28 @@ export function Review({ book, review, close, notify, open, study, graph, repeat
           <h3>Connect ideas</h3>
           <p>
             {review.local ? 'Excerpts found on this device.' : 'Drafts from your AI provider.'}{' '}
-            Choose what to link. New pages go in Connections.
+            Select an idea to link it. Expand a row to edit the draft.
           </p>
+          {folder}
+          <label className="placement">
+            <input type="checkbox" checked={inline} onChange={(e) => setInline(e.target.checked)} />
+            Link words in the text
+          </label>
+          {!changed && inline && <Margins terms={terms} selected={selected} focus={focused} />}
           <div className="term-list">
             {terms.map((term, i) => {
               const target = resolve(safeName(term.title), source.path)
               const exists = target && target.id === source.id
               return (
-                <div className={'term ' + (selected[i] ? 'checked' : '')} key={i}>
+                <div
+                  data-term={i}
+                  onMouseEnter={() => focus(i)}
+                  onFocus={() => focus(i)}
+                  className={
+                    'term ' + (selected[i] ? 'checked ' : '') + (focused === i ? 'traced' : '')
+                  }
+                  key={i}
+                >
                   <label>
                     <input
                       type="checkbox"
@@ -245,6 +284,12 @@ export function Review({ book, review, close, notify, open, study, graph, repeat
               )
             })}
           </div>
+          {plan.links.length > 0 && (
+            <p className="link-summary">
+              {plan.inline > 0 ? plan.inline + ' in the text' : ' '}
+              {plan.appended > 0 ? (plan.inline ? ' · ' : '') + plan.appended + ' at the end' : ''}
+            </p>
+          )}
           {!!selected.some(Boolean) && !plan.links.length && (
             <p>No new links to add. Try different keywords.</p>
           )}
@@ -254,8 +299,14 @@ export function Review({ book, review, close, notify, open, study, graph, repeat
           <h3>
             {deck.cards.length} {deck.kind === 'flashcards' ? 'flashcards' : 'questions'}
           </h3>
-          <p>Review the answers before saving. You can edit the Markdown file in Study later.</p>
-          <DeckPreview deck={deck} />
+          <p>
+            {review.local
+              ? 'Fill in the missing words from your notes.'
+              : 'Check each answer against the source.'}{' '}
+            Your set will also appear in Study.
+          </p>
+          {folder}
+          <ReviewCards deck={deck} change={updateDeck} editing={editCard} />
         </>
       ) : (
         <>
@@ -274,19 +325,7 @@ export function Review({ book, review, close, notify, open, study, graph, repeat
                 Title
                 <input value={name} onChange={(e) => setName(e.target.value)} />
               </label>
-              <label>
-                Save to
-                <select value={directory} onChange={(e) => setDirectory(e.target.value)}>
-                  <option value="">{vault.name}</option>
-                  {foldersOf([
-                    ...notes.filter((n) => !n.trashed).map((n) => n.path),
-                    ...vault.folders.map((p) => join(p, '_')),
-                    join(directory, '_'),
-                  ]).map((p) => (
-                    <option key={p}>{p}</option>
-                  ))}
-                </select>
-              </label>
+              {folder}
             </div>
           )}
           {editing ? (
@@ -306,6 +345,9 @@ export function Review({ book, review, close, notify, open, study, graph, repeat
             <button onClick={() => setEditing(!editing)}>
               {editing ? 'Review' : 'Edit draft'}
             </button>
+            {o.kind === 'answer' && (
+              <button onClick={() => followUp(draft)}>Ask a follow-up</button>
+            )}
             <button onClick={copy}>
               <Copy size={13} />
               Copy

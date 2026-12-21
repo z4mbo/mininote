@@ -1,16 +1,9 @@
 import type { exchange } from '../sync/client'
+import { renamedReferences } from './links'
 import { imagePath } from './assets'
 import { storage } from './db'
 import { canPick, chooseFolder, desktop, openDisk } from './disk'
-import {
-  dirty,
-  makeNote,
-  resolveNote,
-  type Disk,
-  type Note,
-  type Snapshot,
-  type Vault,
-} from './model'
+import { dirty, makeNote, type Disk, type Note, type Snapshot, type Vault } from './model'
 import {
   assertText,
   availablePath,
@@ -362,7 +355,32 @@ export class Notebook {
       throw new Error('Rename to an intermediate filename before changing case.')
     if (this.paths(n.id).some((p) => keyForPath(p) === keyForPath(path)))
       throw new Error('A note with that name already exists here.')
-    this.change(n.id, { path, modified: Date.now() })
+    const { notes, vault, active, rev } = this.snapshot
+    const keepLinks = vault.updateLinks ?? vault.kind === 'browser'
+    const updates = keepLinks ? renamedReferences(notes, n, path) : new Map<string, string>()
+    if (!updates.size) {
+      this.change(n.id, { path, modified: Date.now() })
+      return
+    }
+    const now = Date.now()
+    const changed: Note[] = []
+    for (const text of updates.values()) assertText(text)
+    const next = notes.map((item) => {
+      if (item.id !== n.id && !updates.has(item.id)) return item
+      if (!this.demo) this.track(storage.checkpoint(item, true))
+      const updated = {
+        ...item,
+        path: item.id === n.id ? path : item.path,
+        text: updates.get(item.id) ?? item.text,
+        modified: now,
+      }
+      changed.push(updated)
+      return updated
+    })
+    this.replace(next, changed, active, rev + Number(!!active && updates.has(active)))
+  }
+  setLinkUpdates(updateLinks: boolean) {
+    this.updateVault({ updateLinks })
   }
   async addFolder(name: string) {
     const path = validatePath(name.trim(), true)
@@ -481,10 +499,5 @@ export class Notebook {
       throw new Error('Finish moving the file to the trash first.')
     if (!this.demo) await storage.forgetNote(this.snapshot.vault.id, n.id)
     this.notify({ notes: this.snapshot.notes.filter((item) => item.id !== n.id) })
-  }
-  follow = (value: string) => {
-    const n = resolveNote(this.snapshot.notes, value)
-    if (n) this.select(n.id)
-    else this.create('', cleanTitle(value))
   }
 }

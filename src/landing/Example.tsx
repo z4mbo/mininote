@@ -17,10 +17,14 @@ import {
   Monitor,
   Pause,
   Play,
-  Sparkles,
+  Users,
+  UserRoundPlus,
   Type,
   X,
 } from 'lucide-react'
+import { thread } from '../core/thread'
+import { starters } from '../core/starters'
+import { coverUrl } from '../core/catalog'
 import { Ink } from '../ai/Ink'
 import { starterNotes } from '../core/starter'
 import { makeNote } from '../core/model'
@@ -41,6 +45,7 @@ const frames = [
   ['card', 'Make flashcards from your notes', 3600],
   ['quiz', 'Check what you remember', 3300],
   ['template', 'Start again with your own template', 3000],
+  ['together', 'Write together in a shared workspace', 4200],
   ['sync', 'Take your files to another device', 3600],
 ] as const
 const total = frames.reduce((n, f) => n + f[2], 0)
@@ -52,6 +57,79 @@ const linked = sample.concat(
 )
 const blank = () => {}
 type Scene = (typeof frames)[number][0]
+
+function Tracing() {
+  const node = useRef<SVGSVGElement>(null)
+  useEffect(() => {
+    const el = node.current!
+    const root = el.closest('.tour-book')!
+    let frame = 0
+    function measure() {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => {
+        const origin = el.getBoundingClientRect()
+        const source = root.querySelectorAll('mark')[2].getBoundingClientRect()
+        const target = root.querySelectorAll('.tour-choice')[2].getBoundingClientRect()
+        const x = source.right - origin.left + 1,
+          y = source.bottom - origin.top + 3
+        const x2 = target.left - origin.left - 8,
+          y2 = target.top + target.height / 2 - origin.top
+        el.querySelector('path')!.setAttribute('d', thread(x, y, x2, y2, x2 - 14))
+      })
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(root)
+    root.addEventListener('animationend', measure)
+    return () => {
+      cancelAnimationFrame(frame)
+      observer.disconnect()
+      root.removeEventListener('animationend', measure)
+    }
+  }, [])
+  return (
+    <svg ref={node} className="demo-thread">
+      <path stroke="currentColor" fill="none" pathLength={1} strokeDasharray={1} />
+    </svg>
+  )
+}
+
+function SharedPage() {
+  return (
+    <div className="tour-shared">
+      <div className="tour-room">
+        <Users size={16} />
+        Spring trip <ChevronDown size={14} />
+        <span>
+          Kyoto in spring <ChevronDown size={14} />
+        </span>
+        <div>
+          <i>A</i>
+          <i>M</i>
+        </div>
+        <UserRoundPlus size={16} /> Invite
+      </div>
+      <div className="tour-shared-page">
+        <strong>Kyoto in spring</strong>
+        <p>Let’s leave a little room in the day for getting lost.</p>
+        <h3>A slow morning</h3>
+        <p>Catch the first train to Fushimi Inari.</p>
+        <p>
+          Walk the{' '}
+          <span className="tour-selection">
+            Philosopher’s Path<b>Alex</b>
+          </span>
+        </p>
+        <p>
+          <span data-typewriter="Meet at the tea house at ten."></span>
+          <span className="tour-cursor">
+            <b>Mina</b>
+          </span>
+        </p>
+      </div>
+    </div>
+  )
+}
 
 function Page({ scene }: { scene: Scene }) {
   const ai = scene === 'scan' || scene === 'edit'
@@ -137,11 +215,10 @@ function Page({ scene }: { scene: Scene }) {
       {ai && (
         <div className="tour-companion" key={scene}>
           <div>
-            <Sparkles size={16} />
+            <Ink busy />
             Mininote AI
             <X size={15} />
           </div>
-          <Ink busy />
           {scene === 'edit' ? (
             <>
               <h3>Suggested edits</h3>
@@ -158,6 +235,12 @@ function Page({ scene }: { scene: Scene }) {
             <>
               <h3>Connect ideas</h3>
               <p>Three places worth a page of their own.</p>
+              <div className="tour-save">
+                Save to{' '}
+                <span>
+                  Connections <ChevronDown size={13} />
+                </span>
+              </div>
               {keywords.map((k, i) => (
                 <div key={k} className="tour-choice" style={{ '--i': i } as CSSProperties}>
                   <Check size={16} />
@@ -176,6 +259,7 @@ function Page({ scene }: { scene: Scene }) {
           )}
         </div>
       )}
+      {scene === 'scan' && <Tracing />}
     </div>
   )
 }
@@ -277,6 +361,11 @@ function Sheet({ sync }: { sync: boolean }) {
             Template <span>City guide</span>
             <ChevronDown size={14} />
           </div>
+          <div className="tour-samples">
+            {starters.map((item) => (
+              <img alt="" key={item.slug} src={coverUrl(item.art, true)} />
+            ))}
+          </div>
           <span className="button primary">
             Create note <ArrowRight />
           </span>
@@ -332,7 +421,13 @@ export default function Example() {
         const field = host.current?.querySelector<HTMLElement>('[data-typewriter]')
         const text = field?.dataset.typewriter
         if (field && text) {
-          const n = Math.max(0, Math.floor((now - 270) / (text.length > 22 ? 51 : 112)))
+          const n = Math.max(
+            0,
+            Math.floor(
+              (now - (frames[i][0] === 'together' ? 640 : 270)) /
+                (frames[i][0] === 'together' ? 83 : text.length > 22 ? 51 : 112),
+            ),
+          )
           const printed = text.slice(0, n)
           if (field.textContent !== printed) field.textContent = printed
         }
@@ -353,6 +448,8 @@ export default function Example() {
         <div className={'workspace demo frame-' + scene} data-scene={scene}>
           {scene === 'graph' ? (
             <Graph current={linked[0]} notes={linked} open={blank} close={blank} />
+          ) : scene === 'together' ? (
+            <SharedPage />
           ) : scene === 'card' || scene === 'quiz' ? (
             <Cards quiz={scene === 'quiz'} key={scene} />
           ) : (

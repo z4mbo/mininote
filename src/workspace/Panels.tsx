@@ -351,6 +351,18 @@ export function Panels(props: Props) {
             onChange={(e) => update({ spellcheck: e.target.checked })}
           />
         </label>
+        <label
+          className="preference"
+          title="Update matching links inside other notes in this vault. Originals are saved in version history."
+        >
+          <span>Update links on rename or move</span>
+          <input
+            type="checkbox"
+            role="switch"
+            checked={vault.updateLinks ?? vault.kind === 'browser'}
+            onChange={(e) => book.setLinkUpdates(e.target.checked)}
+          />
+        </label>
         <hr />
         <Action icon={FolderOpen} onClick={() => show(book.demo ? 'demo' : 'vaults')}>
           Manage vaults

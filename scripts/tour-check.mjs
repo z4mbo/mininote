@@ -26,13 +26,18 @@ try {
         'card',
         'quiz',
         'template',
+        'together',
         'sync',
         'write',
       ]) {
         await page.locator('[data-scene="' + frame + '"]').waitFor({ timeout: 38000 })
-        await page.waitForTimeout(['scan', 'card', 'quiz', 'sync'].includes(frame) ? 2450 : 1360)
+        await page.waitForTimeout(
+          ['scan', 'together', 'card', 'quiz', 'sync'].includes(frame) ? 2450 : 1360,
+        )
         await target.screenshot({ path: 'artifacts/screens/tour-' + width + '-' + frame + '.png' })
-        console.log(width, frame, await page.locator('[data-scene]').getAttribute('data-scene'))
+        if ((await page.locator('[data-scene]').getAttribute('data-scene')) !== frame)
+          throw Error('Tour skipped ' + frame)
+        console.log(width, frame, 'ok')
       }
       await page.close()
     }),

@@ -1,0 +1,151 @@
+import { chromium, webkit } from '@playwright/test'
+import { makeServer, generateKey } from '../server/index.mjs'
+import { digest } from '../server/protocol.mjs'
+import { mkdtemp, rm } from 'node:fs/promises'
+import os from 'node:os'
+import { join } from 'node:path'
+import { once } from 'node:events'
+import assert from 'node:assert/strict'
+import { starters } from '../src/core/starters.ts'
+
+const prod = 'https://mininote.imbored.fun'
+const external = process.argv.includes('--live')
+const dir = external ? null : await mkdtemp(join(os.tmpdir(), 'mininote-site-'))
+const server = external ? null : await makeServer({ folder: dir, hash: digest(generateKey()) })
+if (server) {
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+}
+const base = external ? prod : 'http://127.0.0.1:' + server.address().port
+const browser = await (process.env.WEBKIT ? webkit : chromium).launch()
+const errors = []
+async function response(path) {
+  const r = await fetch(base + path, { signal: AbortSignal.timeout(18000), redirect: 'manual' })
+  assert.equal(r.status, 200, path + ' status ' + r.status)
+  return r
+}
+try {
+  const expected = ['/', ...starters.map((item) => '/uses/' + item.slug)]
+  const xml = await (await response('/sitemap.xml')).text()
+  const robots = await (await response('/robots.txt')).text()
+  assert.ok(robots.includes(prod + '/sitemap.xml'))
+  assert.deepEqual(
+    [...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]),
+    expected.map((path) => prod + path),
+  )
+  const titles = new Set(),
+    summary = new Set()
+  const staticPage = await browser.newPage({
+    javaScriptEnabled: false,
+    viewport: { width: 375, height: 812 },
+  })
+  for (const path of expected) {
+    const res = await staticPage.goto(base + path, { waitUntil: 'domcontentloaded' })
+    assert.equal(res.status(), 200)
+    assert.ok(!res.headers()['x-robots-tag']?.includes('noindex'))
+    const title = await staticPage.title()
+    assert.ok(title.includes('Mininote'))
+    titles.add(title)
+    const meta = await staticPage.locator('meta[name=description]').getAttribute('content')
+    assert.ok(meta?.length >= 70)
+    summary.add(meta)
+    assert.equal(await staticPage.locator('link[rel=canonical]').getAttribute('href'), prod + path)
+    assert.equal(
+      await staticPage.locator('meta[property="og:url"]').getAttribute('content'),
+      prod + path,
+    )
+    const imageURL = await staticPage.locator('meta[property="og:image"]').getAttribute('content')
+    assert.ok(
+      (await response(new URL(imageURL).pathname)).headers
+        .get('content-type')
+        ?.startsWith('image/'),
+    )
+    const json = JSON.parse(
+      await staticPage.locator('script[type="application/ld+json"]').textContent(),
+    )
+    assert.equal(json['@context'], 'https://schema.org')
+    assert.equal(await staticPage.locator('h1').count(), 1)
+    assert.ok(await staticPage.locator('h1').isVisible())
+    if (path === '/') {
+      for (const url of expected.slice(1))
+        assert.ok((await staticPage.locator('a[href="' + url + '"]').count()) > 0, url)
+    } else {
+      const item = starters.find((item) => path.endsWith(item.slug))
+      assert.ok((await staticPage.locator('article').innerText()).length > 650)
+      assert.equal(await (await response('/templates/' + item.slug + '.md')).text(), item.text)
+    }
+  }
+  assert.equal(titles.size, expected.length)
+  assert.equal(summary.size, expected.length)
+  await staticPage.close()
+  console.log(
+    'Static HTML, descriptions, structured data, canonical URLs, images and template downloads verified for all',
+    titles.size,
+    'public pages.',
+  )
+  for (const url of ['/app', '/app/shared', '/app/join', '/s/example']) {
+    const res = await response(url),
+      html = await res.text()
+    assert.match(res.headers.get('x-robots-tag') ?? '', /noindex/)
+    assert.match(html, /name="robots" content="noindex/)
+    assert.doesNotMatch(html, /rel="canonical"|application\/ld\+json|class="landing"/)
+  }
+  console.log(
+    'Public snapshot, editor, invite and workspace paths serve only the noindex app shell.',
+  )
+  const p = await browser.newPage({
+    viewport: { width: 1280, height: 800 },
+    reducedMotion: 'reduce',
+  })
+  p.setDefaultTimeout(7500)
+  p.on('pageerror', (err) => errors.push(err.message))
+  p.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text().slice(0, 200))
+  })
+  const remote = []
+  p.on('request', (req) => {
+    if (/^https?:/.test(req.url()) && new URL(req.url()).origin !== base)
+      remote.push(new URL(req.url()).origin)
+  })
+  await p.goto(base + '/')
+  await p.locator('.prose').waitFor()
+  await p.getByRole('button', { name: 'Download', exact: true }).first().click()
+  const builds = p.locator('.download-row a')
+  assert.equal(await builds.count(), 4)
+  for (const a of await builds.all())
+    assert.match(
+      await a.getAttribute('href'),
+      /^https:\/\/github.com\/z4mbo\/mininote\/releases\/download\/v/,
+    )
+  await p.keyboard.press('Escape')
+  for (const [i, item] of starters.entries()) {
+    const width = [320, 390, 540, 768, 1024, 1440][i]
+    await p.setViewportSize({ width, height: 820 })
+    await p.getByRole('button', { name: item.name, exact: true }).click()
+    const guide = p.locator('.leaf-actions a').last()
+    assert.equal(await guide.getAttribute('href'), '/uses/' + item.slug)
+    assert.ok(await p.evaluate(() => document.body.scrollWidth <= innerWidth))
+    await guide.click()
+    await p.locator('article').waitFor()
+    assert.ok(await p.evaluate(() => document.body.scrollWidth <= innerWidth))
+    await p.locator('.guide-actions a').first().click()
+    await p.locator('.compose').waitFor()
+    assert.equal(await p.locator('#template').inputValue(), item.slug)
+    assert.equal(await p.locator('.pattern-strip [aria-pressed=true]').textContent(), item.short)
+    assert.ok(await p.evaluate(() => document.body.scrollWidth <= innerWidth))
+    await p.keyboard.press('Escape')
+    await p.goto(base + '/#templates')
+    await p.locator('.prose').waitFor()
+  }
+  assert.deepEqual(errors, [])
+  assert.deepEqual(remote, [])
+  console.log(
+    'Verified the six paths from the bookshelf to New note on 320–1440px screens. No automatic third-party requests.',
+  )
+} finally {
+  await browser.close()
+  if (server) {
+    await new Promise((r) => server.close(r))
+    await rm(dir, { recursive: true, force: true })
+  }
+}

@@ -12,6 +12,7 @@ import {
   Layers3,
   Lightbulb,
   MessageCircle,
+  Plus,
   ScanText,
   Settings2,
   Sparkles,
@@ -33,7 +34,11 @@ import { chatApps, complete, currentConnection, providers } from './providers'
 import { actions, localTerms, parseOutput, taskPrompt, type Task } from './tasks'
 import { Review, type ReviewState } from './Review'
 import { Ink } from './Ink'
+import { Attachments } from './Attachments'
+import { intent, additionalContext } from './intent'
+import { practiceFromText } from './practice'
 import './assistant.css'
+import './margins.css'
 
 type Props = WorkspaceActions & {
   note: Note
@@ -80,10 +85,32 @@ export function Assistant({
   const abort = useRef<AbortController | null>(null)
   const scroll = useRef<HTMLDivElement>(null)
   const field = useRef<HTMLTextAreaElement>(null)
-  const chosen = task ?? 'ask'
-  const context = scope === 'selection' ? selection : scope === 'note' ? note.text : ''
+
+  const [extras, attach] = useState<string[]>([])
+  const [picking, setPicking] = useState(false)
+  const [prior, setPrior] = useState<{ question: string; answer: string }>()
+  const [dismissed, dismiss] = useState(false)
+  const requested = !task && !dismissed && input ? intent(input) : undefined
+  const inferred =
+    (requested === 'scan' && isTex(note.path)) ||
+    (scope === 'none' && requested !== 'create') ||
+    (extras.length > 0 && (requested === 'grammar' || requested === 'scan'))
+      ? undefined
+      : requested
+  const chosen = task ?? inferred ?? 'ask'
+  const practice = chosen === 'flashcards' || chosen === 'quiz'
+  const multi = practice || chosen === 'ask' || chosen === 'create'
+  const attached = multi
+    ? book.state().notes.filter((n) => !n.trashed && extras.includes(n.id) && n.id !== note.id)
+    : []
+  const primary = scope === 'selection' ? selection : scope === 'note' ? note.text : ''
+  const context = additionalContext(
+    primary,
+    attached.map((n) => ({ name: title(n.path), text: n.text })),
+    prior,
+  )
   const p = config && providers[config.provider]
-  const local = !config && task === 'scan'
+  const local = !config && (chosen === 'scan' || practice)
   useEffect(
     () => () => {
       abort.current?.abort()
@@ -97,6 +124,9 @@ export function Assistant({
   }, [task, result, manual])
   function choose(action?: Task) {
     pick(action)
+    dismiss(false)
+    setPrior(undefined)
+    if (action === 'grammar' || action === 'scan') attach([])
     write('')
     review(undefined)
     paste(undefined)
@@ -131,7 +161,18 @@ export function Assistant({
       return
     }
     if (offline || local) {
-      const terms = localTerms(context, instruction)
+      const hint = inferred ? '' : instruction
+      if (chosen === 'flashcards' || chosen === 'quiz') {
+        try {
+          const source = [primary, ...attached.map((n) => n.text)].join('\n\n')
+          const cards = practiceFromText(chosen, source, hint, amount)
+          review({ source: note, output: cards, context, instruction, local: true })
+        } catch (e) {
+          warn(message(e))
+        }
+        return
+      }
+      const terms = localTerms(context, hint, book.state().notes, note)
       if (!terms.length) {
         warn('Add more text or suggest a few keywords to look for.')
         return
@@ -191,7 +232,7 @@ export function Assistant({
         {(task || result || manual) && !busy ? (
           <IconButton icon={ArrowLeft} label="All AI actions" onClick={() => choose()} />
         ) : (
-          <Sparkles size={16} />
+          <Ink />
         )}
         <strong>Mininote AI</strong>
         <IconButton
@@ -229,6 +270,10 @@ export function Assistant({
             graph={graph}
             close={close}
             notify={notify}
+            followUp={(answer) => {
+              choose('ask')
+              setPrior({ question: result.instruction, answer })
+            }}
             repeat={() => {
               review(undefined)
               warn('')
@@ -293,16 +338,19 @@ export function Assistant({
           </div>
         ) : (
           <>
-            <div className="ai-welcome" key={chosen}>
-              <Ink />
-              <h3>{task ? action.name : 'What’s on your mind?'}</h3>
-              <p>
-                {task
-                  ? action.hint
-                  : selection
-                    ? 'Work with your selection or the whole note.'
-                    : 'Ask about this note, or start with an action.'}
-              </p>
+            <div className="ai-welcome" key={task}>
+              <h3>
+                {prior
+                  ? 'Go a little deeper'
+                  : task
+                    ? action.name
+                    : selection
+                      ? 'Work with this passage'
+                      : 'Ask about your notes'}
+              </h3>
+              {task && (
+                <p>{prior ? 'Your previous question and reply are attached.' : action.hint}</p>
+              )}
             </div>
             <form
               className="ai-form"
@@ -312,7 +360,7 @@ export function Assistant({
               }}
             >
               <div className="ai-composer">
-                <div className="ai-row">
+                <div className="ai-row ai-sources">
                   <label className="ai-context">
                     {scope === 'selection' ? <TextSelect size={14} /> : <FileText size={14} />}
                     <span>
@@ -335,15 +383,58 @@ export function Assistant({
                       )}
                     </select>
                   </label>
+                  {attached.map((n) => (
+                    <button
+                      type="button"
+                      className="ai-context"
+                      title={n.path}
+                      aria-label={'Remove ' + title(n.path)}
+                      key={n.id}
+                      onClick={() => attach(extras.filter((id) => id !== n.id))}
+                    >
+                      <FileText size={13} />
+                      <span>{title(n.path)}</span>
+                      <X size={12} />
+                    </button>
+                  ))}
+                  {prior && (
+                    <button
+                      type="button"
+                      className="ai-context"
+                      aria-label="Remove previous exchange"
+                      onClick={() => setPrior(undefined)}
+                    >
+                      <MessageCircle size={13} />
+                      Previous exchange
+                      <X size={12} />
+                    </button>
+                  )}
+                  {multi && (
+                    <IconButton
+                      size={15}
+                      icon={Plus}
+                      label="Attach notes"
+                      onClick={() => setPicking(true)}
+                    />
+                  )}
                 </div>
                 <textarea
                   ref={field}
                   aria-label="AI instructions"
                   value={input}
                   rows={3}
-                  onChange={(e) => write(e.target.value)}
+                  onChange={(e) => {
+                    write(e.target.value)
+                    if (!e.target.value) dismiss(false)
+                  }}
                   maxLength={4000}
-                  placeholder={task ? action.placeholder : 'Ask anything…'}
+                  placeholder={
+                    prior
+                      ? 'Ask a follow-up…'
+                      : task
+                        ? action.placeholder
+                        : 'Ask a question or describe a task…'
+                  }
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                       e.preventDefault()
@@ -361,7 +452,7 @@ export function Assistant({
                     {p ? p.name : local ? 'On this device' : 'Connect AI'}
                     <ChevronDown size={13} />
                   </button>
-                  {(!task || chosen === 'ask') && (
+                  {chosen === 'ask' && (
                     <IconButton
                       className="send"
                       size={16}
@@ -373,11 +464,22 @@ export function Assistant({
                   )}
                 </div>
               </div>
-              {task && task !== 'ask' && (
+              {inferred && (
+                <button
+                  type="button"
+                  className="ai-intent"
+                  onClick={() => dismiss(true)}
+                  title="Ask as a question instead"
+                >
+                  {action.name}
+                  <X size={13} />
+                </button>
+              )}
+              {chosen !== 'ask' && (
                 <>
-                  {(task === 'flashcards' || task === 'quiz') && (
+                  {practice && (
                     <label className="ai-count">
-                      Number of {task === 'quiz' ? 'questions' : 'cards'}
+                      {local ? 'Maximum' : 'Number of'} {chosen === 'quiz' ? 'questions' : 'cards'}
                       <select value={amount} onChange={(e) => count(Number(e.target.value))}>
                         {[3, 5, 8, 10, 15].map((n) => (
                           <option key={n}>{n}</option>
@@ -388,22 +490,26 @@ export function Assistant({
                   <button type="submit" className="button primary" disabled={disabled}>
                     {local ? <ScanText /> : <Sparkles />}
                     {local
-                      ? 'Find keywords'
+                      ? practice
+                        ? 'Create practice set'
+                        : 'Find keywords'
                       : !p
                         ? 'Choose AI connection'
                         : p.protocol === 'handoff'
                           ? 'Prepare prompt'
                           : action.name}
                   </button>
-                  {task === 'scan' && config && (
+                  {(chosen === 'scan' || practice) && config && (
                     <button type="button" className="ai-link" onClick={() => void run(true)}>
-                      Find keywords locally instead
+                      {practice
+                        ? 'Make a fill-in-the-blank set locally'
+                        : 'Find keywords locally instead'}
                     </button>
                   )}
                 </>
               )}
             </form>
-            {!task && (
+            {!task && !inferred && (
               <div className="ai-actions">
                 {(Object.keys(actions) as Task[])
                   .filter((key) => key !== 'ask' && !(isTex(note.path) && key === 'scan'))
@@ -417,14 +523,17 @@ export function Assistant({
                         onClick={() => choose(key)}
                       >
                         <Icon size={17} />
-                        <span>{actions[key].name}</span>
+                        <span>
+                          <b>{actions[key].name}</b>
+                          <small>{actions[key].hint}</small>
+                        </span>
                         <ChevronRight size={14} />
                       </button>
                     )
                   })}
               </div>
             )}
-            {task && context && (
+            {(task || inferred || attached.length > 0) && context && (
               <details className="context-preview">
                 <summary>
                   Review attached text · {context.length.toLocaleString()} characters
@@ -434,7 +543,9 @@ export function Assistant({
             )}
             <p className="ai-explain">
               {local
-                ? 'Local search finds keywords and creates drafts from excerpts. Connect AI to generate new explanations.'
+                ? practice
+                  ? 'Practice locally by filling in missing words from your notes. Connect AI for original questions.'
+                  : 'Local search uses excerpts. Connect AI to draft explanations for each idea.'
                 : p
                   ? p.protocol === 'handoff'
                     ? 'You’ll choose what to paste into your chat.'
@@ -443,7 +554,9 @@ export function Assistant({
                       : 'Only the attached text and instructions go to ' +
                         p.name +
                         ' when you submit. Review the result before saving.'
-                  : 'Choose an AI provider or try Find connections locally. Nothing is sent automatically.'}
+                  : task || inferred
+                    ? 'Connect a model to send a request. You can review each change before saving.'
+                    : 'Try connections, flashcards and quizzes on this device. Connect a model for more.'}
             </p>
           </>
         )}
@@ -458,6 +571,15 @@ export function Assistant({
           <span>Toggle assistant</span>
           <kbd>{mod}J</kbd>
         </div>
+      )}
+      {picking && (
+        <Attachments
+          notes={book.state().notes}
+          current={note.id}
+          linked={extras}
+          attach={attach}
+          close={() => setPicking(false)}
+        />
       )}
       {settings && (
         <ConnectionDialog

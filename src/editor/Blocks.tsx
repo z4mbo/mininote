@@ -36,6 +36,7 @@ import { sourceWriter } from './preserve'
 import { editorExtensions, unpack } from './extensions'
 import type { Note } from '../core/model'
 import { title } from '../core/paths'
+import { wikiPath } from '../core/links'
 import './editor.css'
 
 type Props = {
@@ -158,7 +159,10 @@ export function Blocks({
         const anchor = element.closest('a')
         if (anchor) {
           event.preventDefault()
-          void external(anchor.href).catch(latest.current.error)
+          const href = anchor.getAttribute('href') ?? ''
+          if (/^(?![a-z][a-z0-9+.-]*:|\/\/)[^?#]+\.(?:md|tex)(?:#.*)?$/i.test(href))
+            latest.current.follow(href)
+          else void external(anchor.href).catch(latest.current.error)
           return true
         }
         return false
@@ -219,7 +223,7 @@ export function Blocks({
               ed
                 .chain()
                 .focus()
-                .insertContent({ type: 'text', text: '[[' + n.path.replace(/\.md$/i, '') + ']]' })
+                .insertContent({ type: 'text', text: '[[' + wikiPath(n.path) + ']]' })
                 .run(),
           }))
       : [

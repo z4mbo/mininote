@@ -16,6 +16,7 @@ import { title } from '../core/paths'
 import { IconButton } from '../ui'
 import { Ink } from '../ai/Ink'
 import { Artwork } from './Covers'
+import { captions, radius as projectedRadius } from './captions'
 import { layout, limit, line, type Dot } from './layout'
 import './graph.css'
 
@@ -230,22 +231,16 @@ export function Graph({ notes, current, open, close, suggest }: GraphProps) {
 
   const shown = nodes.filter((n) => !n.tag).length
   const links = edges.filter((e) => !e.target.tag).length
-  const displayTitle = new Set<string>()
-  const boxes: { x: number; y: number; w: number }[] = []
-  const score = (n: Dot) =>
-    n.id === selected ? 10000 : n.id === current?.id ? 5000 : adjacent.has(n.id) ? 1000 : n.degree
-  const scaled = (n: Dot) => n.radius * Math.max(0.63, Math.min(1.45, Math.sqrt(zoom)))
-  for (const n of [...nodes].sort((a, b) => score(b) - score(a))) {
-    const box = { x: n.x * zoom, y: n.y * zoom + scaled(n) + 16, w: n.w }
-    if (
-      n.id !== selected &&
-      ((graph.dense && zoom < 1.6 && score(n) < 4) ||
-        boxes.some((p) => Math.abs(p.y - box.y) < 23 && Math.abs(p.x - box.x) < p.w + box.w))
-    )
-      continue
-    displayTitle.add(n.id)
-    boxes.push(box)
-  }
+  const labels = captions(nodes, {
+    ...size,
+    centerX,
+    centerY,
+    zoom,
+    current: current?.id,
+    selected,
+    adjacent,
+    dense: graph.dense,
+  })
   return (
     <section className="graph-view" aria-label="Graph view">
       <div className="map-header">
@@ -367,11 +362,11 @@ export function Graph({ notes, current, open, close, suggest }: GraphProps) {
                 !adjacent.has(n.id) &&
                 !(text && matches.includes(n))
               const origin = current?.id === n.id
-              const radius = scaled(n)
+              const radius = projectedRadius(n, zoom)
               const art = n.note?.cover && (origin || !graph.compact) ? n.note.cover : undefined
               const x = centerX + n.x * zoom,
                 y = centerY + n.y * zoom
-              const display = displayTitle.has(n.id)
+              const display = labels.get(n.id)
               return (
                 <button
                   type="button"
@@ -417,7 +412,19 @@ export function Graph({ notes, current, open, close, suggest }: GraphProps) {
                       <Hash size={11} />
                     ) : null}
                   </span>
-                  {display && <span className="map-name">{n.caption}</span>}
+                  {display && (
+                    <span
+                      className="map-name"
+                      style={{
+                        left: 'calc(50% + ' + display.left + 'px)',
+                        top: 'calc(50% + ' + display.top + 'px)',
+                        transform: 'translate(-50%,-50%)',
+                        maxWidth: display.max,
+                      }}
+                    >
+                      {n.caption}
+                    </span>
+                  )}
                 </button>
               )
             })}

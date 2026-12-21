@@ -23,12 +23,12 @@ import {
   Type,
   X,
 } from 'lucide-react'
-import { MarkGithubIcon } from '@primer/octicons-react'
+import { Star, Library, OpenSource, GuideNav } from './Library'
 import { Atmosphere } from './Atmosphere'
 import { Waitlist } from '../Waitlist'
 import { Brand, Dialog, IconButton } from '../ui'
 import { platform, releases, type Release } from './releases'
-import './landing.css'
+// Styles are bundled at the page entry for the browser.
 
 const Example = lazy(() => import('./Example'))
 
@@ -43,7 +43,15 @@ const questions = [
   ],
   [
     'Can I write equations?',
-    'Yes. Use $ for inline math and $ for display equations in Markdown. You can also create a separate .tex document from the file format menu.',
+    'Yes. Use $ for inline math and $$ for display equations in Markdown. You can also create a separate .tex document from the file format menu.',
+  ],
+  [
+    'Can I share just one note?',
+    'Yes. In the web app, use Share to publish a read-only snapshot. Anyone with the link can read it until you revoke it. Updates are manual. For live editing, invite people into a separate shared workspace using a passkey. Your personal vault stays separate.',
+  ],
+  [
+    'Do I need AI to use Mininote?',
+    'No. Notes, links, search and the graph work without a model. You can also find keywords or make fill-in-the-blank quizzes locally. For AI tasks, choose the text and provider first. API usage is billed separately by your provider.',
   ],
   [
     'Can I write offline?',
@@ -67,8 +75,8 @@ function Features() {
       'Type / to add a heading, checklist, quote or table. Drag a block into place, or switch to Markdown and write directly.',
     ],
     [
-      'Connect your ideas',
-      'Type [[ to link a note. Follow backlinks to see what led you here, or jump between pages with quick search.',
+      'Explore your graph',
+      'Type [[ to link a note. Follow backlinks, trace connections in Graph or ask AI to turn key ideas into linked drafts. Review each word before you save.',
     ],
     [
       'Keep the files',
@@ -255,12 +263,30 @@ function Downloads({ close, release }: { close: () => void; release?: Release })
   )
 }
 
-export default function Landing() {
-  const [modal, setModal] = useState<'download' | 'privacy' | 'menu' | 'waitlist' | null>(
-    new URLSearchParams(location.search).has('waitlist') ? 'waitlist' : null,
+function TourPoster() {
+  return (
+    <div className="demo-border" aria-hidden="true">
+      <div className="demo-load tour-poster">
+        <img src="/kyoto.webp" width="1440" height="510" alt="" />
+        <span>Kyoto in spring</span>
+        <p>
+          The city is quietest just before sunrise. Start along the canal, when the only sound is
+          water moving beneath the bridges.
+        </p>
+      </div>
+    </div>
   )
+}
+
+export default function Landing() {
+  const [modal, setModal] = useState<'download' | 'privacy' | 'menu' | 'waitlist' | null>(null)
+  const [tour, prepare] = useState(false)
   const [release, setRelease] = useState<Release>()
   useEffect(() => {
+    const params = new URLSearchParams(location.search)
+    if (params.has('waitlist')) setModal('waitlist')
+    if (params.has('download')) setModal('download')
+    prepare(true)
     void releases().then(setRelease)
     const observer = new IntersectionObserver(
       (entries) => {
@@ -272,6 +298,7 @@ export default function Landing() {
       },
       { rootMargin: '0px 0px -30px 0px' },
     )
+    document.querySelector('.landing')?.classList.add('enhanced')
     document.querySelectorAll('.reveal').forEach((el) => observer.observe(el))
     if (location.hash)
       requestAnimationFrame(() => document.getElementById(location.hash.slice(1))?.scrollIntoView())
@@ -283,6 +310,9 @@ export default function Landing() {
     <>
       <a href="#features" onClick={close}>
         Features
+      </a>
+      <a href="#templates" onClick={close}>
+        Templates
       </a>
       <button onClick={download}>Download</button>
       <a href="#pricing" onClick={close}>
@@ -303,16 +333,7 @@ export default function Landing() {
           </a>
           <nav aria-label="Website">{links}</nav>
           <div>
-            <a
-              className="github-star"
-              href="https://github.com/z4mbo/mininote"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Star Mininote on GitHub"
-            >
-              <MarkGithubIcon size={17} />
-              <span>Star on GitHub</span>
-            </a>
+            <Star />
             <a href="/app" className="open-app">
               Open app <ArrowUpRight size={15} />
             </a>
@@ -330,9 +351,9 @@ export default function Landing() {
               A quiet place to <em>think.</em>
             </h1>
             <p>
-              Local Markdown notes with a little help from AI.
+              A second brain in plain Markdown.
               <br />
-              Connect ideas, refine a draft, or make flashcards.
+              Link your notes, study with AI and keep your files.
             </p>
             <div className="hero-buttons">
               <a className="button primary" href="/app">
@@ -344,21 +365,19 @@ export default function Landing() {
             </div>
           </div>
           <div className="demo-wrap">
-            <Suspense
-              fallback={
-                <div className="demo-border">
-                  <div className="demo-load">
-                    <Brand />
-                  </div>
-                </div>
-              }
-            >
-              <Example />
-            </Suspense>
+            {tour ? (
+              <Suspense fallback={<TourPoster />}>
+                <Example />
+              </Suspense>
+            ) : (
+              <TourPoster />
+            )}
           </div>
         </main>
       </div>
+      <Library />
       <Features />
+      <OpenSource />
       <Pricing join={() => setModal('waitlist')} />
       <section className="section faq reveal" id="faq">
         <h2>
@@ -388,6 +407,7 @@ export default function Landing() {
           </a>
         </div>
       </section>
+      <GuideNav />
       <footer className="land-foot">
         <a href="#top">
           <Brand />
@@ -432,12 +452,19 @@ export default function Landing() {
             </p>
             <p>
               Sync is optional. Your sync server can read file names, Markdown, LaTeX documents and
-              cover images. This device remembers the key until you disconnect. Keep it private.
+              cover images. This device remembers the key for automatic sync until you disconnect.
+              Keep it private.
+            </p>
+            <p>
+              Sharing is optional. Public links show a copy of one note to anyone who has the link,
+              including the text of any links inside it. Revoking a link stops future access. People
+              may have saved copies. Shared workspaces store pages, collaborator names and live
+              edits separately from your personal vault.
             </p>
             <p>
               AI runs only on request. Check the selected context before sending it to a provider.
-              Searches and image requests on the Wallhaven tab contact Wallhaven. Personal uploads
-              stay here unless you enable sync.
+              The Wallhaven tab sends search terms through a server and loads thumbnails from
+              Wallhaven. Personal uploads stay here unless you enable sync.
             </p>
             <p>
               The early access form saves your email and sign-up date for an invitation. Payments

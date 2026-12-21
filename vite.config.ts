@@ -1,10 +1,24 @@
 import { defineConfig, type ViteDevServer, type PreviewServer } from 'vite'
 import react from '@vitejs/plugin-react'
+import { starterFor } from './src/core/starters'
 import wallpapers from './api/wallpapers.mjs'
 
 function developerApi(server: ViteDevServer | PreviewServer) {
   server.middlewares.use(async (req, res, next) => {
     const path = req.url?.split('?')[0]
+    if (path && 'httpServer' in server && !('moduleGraph' in server)) {
+      if (/^\/(?:app(?:\/|$)|s\/)/.test(path)) req.url = '/editor.html'
+      else if (/^\/uses\/[a-z-]+\/?$/.test(path)) req.url = path.replace(/\/$/, '') + '.html'
+    }
+    const match = path?.match(/^\/templates\/([a-z-]+)\.md$/)
+    if (match) {
+      const item = starterFor(match[1])
+      if (item) {
+        res.setHeader('content-type', 'text/markdown; charset=utf-8')
+        res.end(item.text)
+        return
+      }
+    }
     if (path === '/api/wallpapers') {
       await wallpapers(req, res).catch(next)
       return
@@ -52,5 +66,5 @@ export default defineConfig({
     strictPort: true,
     watch: { ignored: ['**/src-tauri/**', '**/server/data/**'] },
   },
-  build: { target: ['es2022', 'safari16.4'], chunkSizeWarningLimit: 700 },
+  build: { manifest: true, target: ['es2022', 'safari16.4'], chunkSizeWarningLimit: 700 },
 })

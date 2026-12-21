@@ -1,0 +1,35 @@
+[Unit]
+Description=Mininote private Markdown vault and web app
+After=network.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+User=mininote
+StateDirectory=mininote
+StateDirectoryMode=0700
+WorkingDirectory=/opt/mininote/current
+Environment=NODE_ENV=production
+Environment=MININOTE_VAULT_DIR=/var/lib/mininote/vault
+Environment=MININOTE_KEY_FILE=/var/lib/mininote/sync.key
+EnvironmentFile=/etc/mininote/origin.conf
+ExecStart=/opt/mininote/current/runtime/bin/node server/index.mjs
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+LimitNOFILE=8192
+
+[Install]
+WantedBy=multi-user.target

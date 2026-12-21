@@ -22,11 +22,15 @@ import {
   templatesOf,
 } from '../core/templates'
 import { message } from '../core/store'
-import type { Note } from '../core/model'
+import { makeNote, type Note } from '../core/model'
+import { starters, starterFor } from '../core/starters'
+import { coverUrl } from '../core/catalog'
 import type { WorkspaceActions } from './types'
 import './compose.css'
 type Props = WorkspaceActions & {
   destination?: string
+  proposed?: string
+  preset?: string
   created: (id: string, untitled: boolean) => void
   source?: Note
   saveTemplate: boolean
@@ -38,6 +42,8 @@ export function NewNote({
   open,
   notify,
   destination,
+  proposed = '',
+  preset,
   created,
   source,
   saveTemplate,
@@ -47,24 +53,44 @@ export function NewNote({
   const [mode, setMode] = useState<'create' | 'manage' | 'template'>(
     saveTemplate ? 'template' : manage ? 'manage' : 'create',
   )
-  const [name, setName] = useState(saveTemplate && source ? title(source.path) : '')
+  const [name, setName] = useState(saveTemplate && source ? title(source.path) : proposed)
   const [pattern, setPattern] = useState(saveTemplate && source ? source.text : '')
   const [tex, changeFormat] = useState(!!(saveTemplate && source && isTex(source.path)))
   const [folder, setFolder] = useState(destination ?? vault.defaultFolder ?? '')
   const [custom, setCustom] = useState(false)
   const [remember, makeDefault] = useState(false)
-  const [template, choose] = useState('')
+  const [template, choose] = useState(preset ?? '')
+  const [art, illustrate] = useState(true)
+  const [copiedCover, setCopiedCover] = useState<string>()
   const [vars, update] = useState<Record<string, string>>({})
   const [error, warn] = useState('')
   const [confirm, remove] = useState<string>()
   const templates = templatesOf(notes)
-  const selected = templates.find((n) => n.id === template)
+  const starter = starterFor(template)
+  const customTemplate = templates.find((n) => n.id === template)
+  const selected =
+    mode !== 'create'
+      ? undefined
+      : starter
+        ? { path: starter.label + '.md', text: starter.text, cover: starter.art, coverY: undefined }
+        : customTemplate
+  const hint = starter ? fillTemplate(starter.title, '', folder, {}) : ''
+  function chooseTemplate(value: string) {
+    choose(value)
+    update({})
+    warn('')
+    illustrate(true)
+    if (value) changeFormat(false)
+  }
   const values = templateFields(selected?.text ?? '')
   const folders = foldersFor(vault, notes)
+  if (destination && !folders.includes(destination)) folders.push(destination)
   const format = selected ? extension(selected.path) : tex || isTex(name) ? '.tex' : '.md'
   const close = () => show(null)
   const target = mode === 'template' ? 'Templates' : folder.trim()
-  const base = cleanTitle(name.replace(/\.(md|tex)$/i, '').trim())
+  const base = cleanTitle(
+    (name.trim() || (mode === 'create' ? hint : '')).replace(/\.(md|tex)$/i, '').trim(),
+  )
   function submit() {
     warn('')
     try {
@@ -84,7 +110,21 @@ export function NewNote({
             : format === '.tex'
               ? beginArticle(finalName)
               : ''
-      const id = book.create(target, finalName + format, text)
+      const artwork =
+        mode === 'template'
+          ? saveTemplate
+            ? source
+            : { cover: copiedCover, coverY: undefined }
+          : art
+            ? selected
+            : undefined
+      const next = makeNote(
+        path,
+        text,
+        artwork?.cover ? { cover: artwork.cover, coverY: artwork.coverY } : {},
+      )
+      book.addNotes([next])
+      const id = next.id
       if (mode === 'template') {
         if (!saveTemplate) open(id)
         else {
@@ -96,13 +136,15 @@ export function NewNote({
         return
       }
       if (remember) book.setDefaultFolder(target)
-      created(id, !name.trim())
+      created(id, !name.trim() && !hint)
     } catch (e) {
       warn(message(e))
     }
   }
   function newTemplate() {
     setName('')
+    chooseTemplate('')
+    setCopiedCover(undefined)
     setPattern('')
     changeFormat(false)
     warn('')
@@ -150,7 +192,7 @@ export function NewNote({
                       <button
                         className="button quiet"
                         onClick={() => {
-                          choose(n.id)
+                          chooseTemplate(n.id)
                           setMode('create')
                         }}
                       >
@@ -244,7 +286,7 @@ export function NewNote({
           <input
             aria-label="New note title"
             data-focus
-            placeholder="Untitled"
+            placeholder={hint || 'Untitled'}
             maxLength={136}
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -321,39 +363,99 @@ export function NewNote({
                 newTemplate()
                 return
               }
-              choose(e.target.value)
-              update({})
+              chooseTemplate(e.target.value)
             }}
           >
             <option value="">{format === '.tex' ? 'LaTeX article' : 'Blank page'}</option>
-            {templates.map((n) => (
-              <option key={n.id} value={n.id}>
-                {title(n.path)}
-              </option>
-            ))}
+            {templates.length > 0 && (
+              <optgroup label="My templates">
+                {templates.map((n) => (
+                  <option key={n.id} value={n.id}>
+                    {title(n.path)}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            <optgroup label="Mininote">
+              {starters.map((item) => (
+                <option key={item.slug} value={item.slug}>
+                  {item.label}
+                </option>
+              ))}
+            </optgroup>
             <option value="new">+ Create template…</option>
           </select>
           <IconButton icon={Plus} label="Create template" onClick={newTemplate} />
         </div>
-        {values.map((v) => (
-          <label key={v}>
-            {v}
-            <input
-              required
-              maxLength={400}
-              value={Object.hasOwn(vars, v) ? vars[v] : ''}
-              onChange={(e) => update({ ...vars, [v]: e.target.value })}
-            />
-          </label>
-        ))}
+        {format !== '.tex' && (
+          <div className="pattern-strip" role="group" aria-label="Starter templates">
+            {starters.map((item) => (
+              <button
+                type="button"
+                key={item.slug}
+                aria-pressed={starter === item}
+                title={item.hint}
+                onClick={() => chooseTemplate(starter === item ? '' : item.slug)}
+              >
+                <img src={coverUrl(item.art, true)} alt="" />
+                <span>{item.short}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        {values.length > 0 && (
+          <div
+            className={'pattern-vars ' + (starter?.slug === 'recipe-book' ? 'paired' : '')}
+            key={template}
+          >
+            {values.map((v) => (
+              <label key={v}>
+                {v}
+                <input
+                  required
+                  maxLength={400}
+                  value={Object.hasOwn(vars, v) ? vars[v] : ''}
+                  onChange={(e) => update({ ...vars, [v]: e.target.value })}
+                />
+              </label>
+            ))}
+          </div>
+        )}
         {selected && (
-          <details className="template-preview">
-            <summary>
-              <FileText size={14} />
-              Preview <ChevronDown size={13} />
-            </summary>
-            <pre>{fillTemplate(selected.text, base, folder, vars)}</pre>
-          </details>
+          <div className="pattern-info">
+            {selected.cover && (
+              <label className="pattern-cover">
+                <input
+                  type="checkbox"
+                  checked={art}
+                  onChange={(e) => illustrate(e.target.checked)}
+                />
+                Include cover
+              </label>
+            )}
+            <details className="template-preview">
+              <summary>
+                <FileText size={14} />
+                Preview <ChevronDown size={13} />
+              </summary>
+              <pre>{fillTemplate(selected.text, base, folder, vars)}</pre>
+              {starter && (
+                <button
+                  className="pattern-duplicate"
+                  type="button"
+                  onClick={() => {
+                    setPattern(starter.text)
+                    setName(starter.label)
+                    setCopiedCover(art ? starter.art : undefined)
+                    setMode('template')
+                  }}
+                >
+                  <LayoutTemplate size={14} />
+                  Customize this template
+                </button>
+              )}
+            </details>
+          </div>
         )}
         {errorLine}
         <div className="form-end">

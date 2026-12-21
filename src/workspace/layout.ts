@@ -37,11 +37,25 @@ type Config = {
   search?: string
 }
 function caption(name: string, length: number) {
-  return name.length > length ? name.slice(0, length - 1).trimEnd() + '…' : name
+  if (name.length <= length) return name
+  const suffix = name.match(/ · (?:Quiz|Flashcards)$/)?.[0] ?? ''
+  const start = [...name]
+    .slice(0, Math.max(4, length - 1 - suffix.length))
+    .join('')
+    .trimEnd()
+  return start + '…' + suffix
 }
 export function layout(graph: ReturnType<typeof graphData>, config: Config) {
   const { width, height, current, focus, search, tags } = config
   const portrait = width < 570
+  if (!width || !height)
+    return {
+      nodes: [] as Dot[],
+      edges: [] as Edge[],
+      total: graph.live.length,
+      compact: false,
+      dense: false,
+    }
   const subset = graph.live.filter(
     (n) => !focus || n.id === focus || graph.neighbors.get(focus)?.has(n.id),
   )
@@ -56,6 +70,7 @@ export function layout(graph: ReturnType<typeof graphData>, config: Config) {
   }
   live.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
   const compact = live.length > 42 || (width * height) / live.length < 9500
+  const crowded = portrait && compact
   const dense = live.length > 120
   const nodes = live.map<Dot>((n) => {
     const degree = graph.neighbors.get(n.id)?.size ?? 0
@@ -71,9 +86,9 @@ export function layout(graph: ReturnType<typeof graphData>, config: Config) {
           : 24
       : hot
         ? 15
-        : Math.min(14, (dense ? 3 : 6) + Math.sqrt(degree) * 1.6)
+        : Math.min(14, (dense ? 3 : crowded ? 4 : 6) + Math.sqrt(degree) * 1.6)
     const name = title(n.path)
-    const label = caption(name, portrait ? 17 : 24)
+    const label = caption(name, portrait ? (crowded ? 16 : 21) : 26)
     return {
       id: n.id,
       name,
@@ -87,7 +102,10 @@ export function layout(graph: ReturnType<typeof graphData>, config: Config) {
       y: NaN,
       w: Math.max(
         radius + 8,
-        Math.min(portrait ? 54 : 92, label.length * (hot ? 4.6 : portrait ? 3 : 3.6) + 6),
+        Math.min(
+          portrait ? (crowded ? 42 : 58) : 95,
+          label.length * (hot ? 4.6 : portrait ? 3 : 3.6) + 6,
+        ),
       ),
     }
   })
@@ -177,7 +195,7 @@ export function layout(graph: ReturnType<typeof graphData>, config: Config) {
           const dx = a.x - b.x,
             dy = a.y - b.y
           const overlapX = a.w + b.w + (portrait ? 5 : 21) - Math.abs(dx)
-          const overlapY = a.radius + b.radius + (portrait ? 33 : 47) - Math.abs(dy)
+          const overlapY = a.radius + b.radius + (crowded ? 26 : portrait ? 33 : 47) - Math.abs(dy)
           if (overlapX <= 0 || overlapY <= 0) continue
           const pushX = overlapX < overlapY ? (dx < 0 ? -1 : 1) * overlapX * 0.55 : 0
           const pushY = overlapX >= overlapY ? (dy < 0 ? -1 : 1) * overlapY * 0.55 : 0

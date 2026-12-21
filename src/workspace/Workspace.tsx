@@ -43,14 +43,16 @@ import {
   X,
 } from 'lucide-react'
 import { ToolDock } from './ToolDock'
+import { starterFor } from '../core/starters'
 import { parseDeck } from '../study/decks'
 import type { Task } from '../ai/tasks'
 import { Blocks } from '../editor/Blocks'
 import { sourceRecommended } from '../editor/extensions'
 import { desktop } from '../core/disk'
-import { linksIn, resolveNote, wordsIn, type Note } from '../core/model'
+import { linkIndex, linkTargets } from '../core/links'
+import { wordsIn, type Note } from '../core/model'
 import { message, Notebook } from '../core/store'
-import { title, isTex } from '../core/paths'
+import { title, isTex, dirname, basename, cleanTitle } from '../core/paths'
 import { exportNote, exportVault } from '../core/transfer'
 import { Action, IconButton, Mark, Popover, external, mod, usePreference } from '../ui'
 import { Sidebar } from './Sidebar'
@@ -114,11 +116,12 @@ function Outline({
   wrapper: React.RefObject<HTMLDivElement | null>
 }) {
   const headings = [...note.text.matchAll(/^(#{1,6})\s+(.+)$/gm)]
+  const resolve = linkIndex(notes)
   const incoming = notes.filter(
     (n) =>
       !n.trashed &&
       n.id !== note.id &&
-      linksIn(n.text).some((value) => resolveNote(notes, value)?.id === note.id),
+      linkTargets(n.text).some((value) => resolve(value, n.path)?.id === note.id),
   )
   function jump(i: number) {
     const container = wrapper.current!
@@ -179,6 +182,8 @@ export default function Workspace({ book }: { book: Notebook }) {
   const [focus, setFocus] = useState(false)
   const [menu, setMenu] = useState(false)
   const [destination, setDestination] = useState<string>()
+  const [proposed, suggestName] = useState('')
+  const [starter, setStarter] = useState<string>()
   const [panel, setPanel] = useState<Panel | null>(null)
   const [toast, setToast] = useState('')
   const [sourceOverride, setSourceOverride] = useState<{ id: string; enabled: boolean } | null>(
@@ -281,7 +286,43 @@ export default function Workspace({ book }: { book: Notebook }) {
     book.select(id)
     navigate()
   }
-  function create(path?: string) {
+  function follow(value: string) {
+    const target = linkIndex(notes)(value, note?.path)
+    const [, heading] = value.split('#')
+    if (target) {
+      open(target.id)
+      if (heading) {
+        let key = heading.trim()
+        try {
+          key = decodeURIComponent(key)
+        } catch {
+          /* literal title */
+        }
+        requestAnimationFrame(() => {
+          const element = Array.from(
+            paper.current?.querySelectorAll('.prose :is(h1,h2,h3,h4,h5,h6)') ?? [],
+          ).find((h) => h.textContent.trim().toLowerCase() === key.toLowerCase())
+          element?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+        })
+      }
+      return
+    }
+    let path = value.split('#')[0].trim()
+    try {
+      path = decodeURIComponent(path)
+    } catch {
+      /* use literal text */
+    }
+    if (!path) return
+    const folder = dirname(path).replace(/^\/+|\/+$/g, '')
+    create(
+      folder && !folder.split('/').some((s) => s.startsWith('.')) ? folder : undefined,
+      cleanTitle(basename(path)),
+    )
+  }
+  function create(path?: string, proposal = '', preset?: string) {
+    setStarter(preset)
+    suggestName(proposal)
     setDestination(path)
     show('newNote')
   }
@@ -502,7 +543,7 @@ export default function Workspace({ book }: { book: Notebook }) {
   useEffect(() => {
     if (demo) return
     const params = new URLSearchParams(location.search)
-    if (params.get('new') === '1') create()
+    if (params.get('new') === '1') create(undefined, '', starterFor(params.get('template'))?.slug)
     if (params.get('panel') === 'share' && note) show('share')
     if (params.get('panel') === 'sync') show('sync')
     if (params.get('panel') === 'graph') setGraph(true)
@@ -933,10 +974,7 @@ export default function Workspace({ book }: { book: Notebook }) {
                     readImage={(path) => book.picture(path, note.path)}
                     askAI={() => askAI()}
                     error={(e) => notify(message(e))}
-                    follow={(value) => {
-                      book.follow(value)
-                      navigate()
-                    }}
+                    follow={follow}
                   />
                 )}
               </article>
@@ -1008,6 +1046,8 @@ export default function Workspace({ book }: { book: Notebook }) {
           key={panel}
           {...actions}
           destination={destination}
+          proposed={panel === 'newNote' ? proposed : ''}
+          preset={panel === 'newNote' ? starter : undefined}
           created={created}
           source={note}
           manage={panel === 'templates'}

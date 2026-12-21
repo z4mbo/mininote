@@ -1,7 +1,8 @@
 import { z } from 'zod'
 import { makeNote, type Note } from '../core/model'
 import { availablePath, cleanTitle, keyForPath, title, validatePath } from '../core/paths'
-import { linkIndex, linkTargets } from '../core/links'
+import { phraseMask, wordPattern } from '../core/markdown'
+import { linkIndex, linkTargets, wikiPath } from '../core/links'
 import { deckText, line, noteRef, type Deck } from '../study/decks'
 
 const short = z.string().trim().min(1).max(190)
@@ -142,13 +143,23 @@ export function safeName(s: string) {
   }
 }
 
-export function linkPlan(source: Note, notes: Note[], terms: Term[]) {
+export function linkPlan(
+  source: Note,
+  notes: Note[],
+  terms: Term[],
+  directory = 'Connections',
+  inline = true,
+) {
   const resolve = linkIndex(notes)
-  const linked = new Set(linkTargets(source.text).map((s) => resolve(s, source.path)?.id))
+  const existing = linkTargets(source.text)
+  const linked = new Set(existing.map((value) => resolve(value, source.path)?.id))
   const paths = notes.filter((n) => !n.trashed).map((n) => n.path)
   const added: Note[] = []
   const links: Note[] = []
   const seen = new Set<string>()
+  const placements: { from: number; to: number; replacement: string }[] = []
+  const lines: string[] = []
+  const candidates = inline ? phraseMask(source.text) : ''
   for (const term of terms) {
     const name = safeName(term.title)
     const key = keyForPath(name)
@@ -156,26 +167,52 @@ export function linkPlan(source: Note, notes: Note[], terms: Term[]) {
     seen.add(key)
     let target = resolve(name, source.path)
     if (!target) {
-      const path = availablePath('Connections', name, paths)
+      const path = availablePath(directory, name, paths)
       target = makeNote(path, term.body.trim() + '\n\nFrom ' + noteRef(source) + '\n')
       paths.push(path)
       added.push(target)
     }
-    if (!linked.has(target.id) && target.id !== source.id) links.push(target)
+    if (linked.has(target.id) || target.id === source.id) continue
+    links.push(target)
+    linked.add(target.id)
+    const originalName = wikiPath(target.path)
+    const index = linkIndex(added.length ? [...notes, ...added] : notes)
+    if (added.includes(target) && existing.some((s) => index(s, source.path)?.id === target.id))
+      continue
+    const path =
+      index(originalName, source.path)?.id === target.id ? originalName : '/' + originalName
+    let occurrence: RegExpExecArray | undefined
+    for (const m of candidates.matchAll(wordPattern(name, true))) {
+      if (placements.some((p) => m.index < p.to && m.index + m[0].length > p.from)) continue
+      const start = source.text.lastIndexOf('\n', m.index - 1) + 1
+      const next = source.text.indexOf('\n', m.index)
+      if (source.text.slice(start, next === -1 ? undefined : next).includes('|')) continue
+      occurrence = m
+      break
+    }
+    if (occurrence) {
+      const label = occurrence[0]
+      placements.push({
+        from: occurrence.index,
+        to: occurrence.index + label.length,
+        replacement: '[[' + path + (path === label ? '' : '|' + label) + ']]',
+      })
+    } else lines.push('- [[' + path + (path === name ? '' : '|' + name) + ']]')
   }
-  const lines = links.map((n) => '- ' + noteRef(n))
-  const eol = source.text.includes('\r\n') ? '\r\n' : '\n'
-  const updated = lines.length
-    ? source.text +
-      (source.text.endsWith('\n') ? eol : eol + eol) +
-      ['## Connections', '', ...lines, ''].join(eol)
-    : source.text
-  return { added, links, updated }
+  let updated = source.text
+  for (const edit of placements.sort((a, b) => b.from - a.from))
+    updated = updated.slice(0, edit.from) + edit.replacement + updated.slice(edit.to)
+  if (lines.length) {
+    const eol = updated.includes('\r\n') ? '\r\n' : '\n'
+    updated +=
+      (updated.endsWith('\n') ? eol : eol + eol) + ['## Connections', '', ...lines, ''].join(eol)
+  }
+  return { added, links, updated, inline: placements.length, appended: lines.length }
 }
-export function saveDeckPlan(source: Note, notes: Note[], deck: Deck) {
+export function saveDeckPlan(source: Note, notes: Note[], deck: Deck, directory = 'Study') {
   const suffix = deck.kind === 'quiz' ? 'Quiz' : 'Flashcards'
   const path = availablePath(
-    'Study',
+    directory,
     title(source.path).slice(0, 120) + ' · ' + suffix,
     notes.filter((n) => !n.trashed).map((n) => n.path),
   )
@@ -187,12 +224,10 @@ const ignored = new Set(
     .trim()
     .split(' '),
 )
-export function localTerms(text: string, hint = ''): Term[] {
-  const source = text
-    .replace(/^---\r?\n[\s\S]*?\n---\r?\n/, '')
-    .replace(/^\x60{3}[\s\S]*?^\x60{3}/gm, '')
-    .replace(/\[\[([^\]]+)\]\]/g, '$1')
-    .replace(/^[-*>#\d.\s]*\[[ xX]\]\s*/gm, '')
+export function localTerms(text: string, hint = '', notes: Note[] = [], current?: Note): Term[] {
+  const source = phraseMask(text.slice(0, 100000))
+    .replace(/\0+/g, ' ')
+    .replace(/^[-*>#\d. \t]*\[[ xX]\][ \t]*/gm, '')
   const sentences = source
     .split(/\n+|(?<=[.!?])\s+/)
     .map((s) => s.trim().replace(/^[#> *-]+/, ''))
@@ -212,6 +247,19 @@ export function localTerms(text: string, hint = ''): Term[] {
     const value = h.trim()
     if (value)
       add(value, 100, sentences.find((s) => s.toLowerCase().includes(value.toLowerCase())) ?? '')
+  }
+  const lower = source.toLowerCase()
+  for (const note of notes) {
+    if (note.trashed || note.id === current?.id || note.path.startsWith('Templates/')) continue
+    const name = title(note.path)
+    if (
+      name.length >= 3 &&
+      name.length < 80 &&
+      lower.includes(name.toLowerCase()) &&
+      wordPattern(name).test(source)
+    ) {
+      add(name, 34, sentences.find((s) => s.toLowerCase().includes(name.toLowerCase())) ?? '')
+    }
   }
   for (const sentence of sentences) {
     for (const m of sentence.matchAll(

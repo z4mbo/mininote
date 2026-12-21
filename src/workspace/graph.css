@@ -202,7 +202,9 @@
 }
 .map-name {
   position: absolute;
-  top: calc(50% + var(--dot) / 2 + 7px);
+  width: max-content;
+  text-overflow: ellipsis;
+  overflow: hidden;
   white-space: nowrap;
   display: block;
   font: 480 13px/1.15 var(--sans);
@@ -275,7 +277,6 @@
   font: 515 23px/1.1 var(--display);
   letter-spacing: -0.04em;
   color: var(--ink);
-  top: calc(50% + var(--dot) / 2 + 13px);
 }
 .map-dot.is-tag .map-seed {
   color: var(--muted);
@@ -466,7 +467,6 @@
   }
   .map-name {
     font-size: 11.5px;
-    top: calc(50% + var(--dot) / 2 + 5px);
   }
   .map-dot.origin .map-name {
     font-size: 17px;

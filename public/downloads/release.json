@@ -1,1 +1,37 @@
-{"version":"0.1.0","builds":[]}
+{
+  "version": "0.1.0",
+  "builds": [
+    {
+      "name": "macOS",
+      "detail": "Apple silicon & Intel",
+      "file": "Mininote-0.1.0-macos-universal.dmg",
+      "sha256": "41235f7d230cf1c1272c086087b612fca490d4ed5c803d5ee824e046648cdc91",
+      "size": 26293648,
+      "os": "macOS"
+    },
+    {
+      "name": "Windows",
+      "detail": "x64 · Installer",
+      "file": "Mininote-0.1.0-windows-x64.exe",
+      "sha256": "bb9555d1260914490a1b121fc70c2eb9063ebe59418c54b133759b7189f17a95",
+      "size": 12470627,
+      "os": "Windows"
+    },
+    {
+      "name": "Linux",
+      "detail": "x64 · AppImage",
+      "file": "Mininote-0.1.0-linux-x86_64.AppImage",
+      "sha256": "f25da9463fa14cc6a61263d2b34ade972b34454683599c0d122920a6eaa5b7af",
+      "size": 92518904,
+      "os": "Linux"
+    },
+    {
+      "name": "Linux",
+      "detail": "x64 · Debian & Ubuntu",
+      "file": "Mininote-0.1.0-linux-amd64.deb",
+      "sha256": "cbb1af17fc08bca452800e00a171293f2a7c8ee68f2d32bced34b2f507a42fa4",
+      "size": 13791170,
+      "os": "Linux"
+    }
+  ]
+}

@@ -39,21 +39,21 @@ export const providers: Record<ProviderId, Provider> = {
   },
   google: {
     name: 'Google · Gemini',
-    model: 'gemini-3.5-flash',
+    model: 'gemini-3.8-flash',
     endpoint: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
     protocol: 'chat',
     console: 'https://aistudio.google.com/apikey',
   },
   xai: {
     name: 'xAI · Grok',
-    model: 'grok-4.6',
+    model: 'grok-4.7',
     endpoint: 'https://api.x.ai/v1/responses',
     protocol: 'responses',
     console: 'https://console.x.ai/',
   },
   moonshot: {
     name: 'Moonshot · Kimi',
-    model: 'kimi-k2.5',
+    model: 'kimi-k3',
     endpoint: 'https://api.moonshot.ai/v1/chat/completions',
     protocol: 'chat',
     console: 'https://platform.moonshot.ai/console/api-keys',
@@ -184,9 +184,7 @@ export function statusError(status: number) {
 }
 interface BrowserModel {
   availability(): Promise<string>
-  create(options: {
-    signal: AbortSignal
-  }): Promise<{
+  create(options: { signal: AbortSignal }): Promise<{
     prompt: (prompt: string, options: { signal: AbortSignal }) => Promise<string>
     destroy: () => void
   }>

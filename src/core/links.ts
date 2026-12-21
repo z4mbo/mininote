@@ -1,5 +1,6 @@
 import type { Note } from './model'
-import { dirname, join, keyForPath, title } from './paths'
+import { proseMask } from './markdown'
+import { basename, dirname, isTex, join, keyForPath, title } from './paths'
 
 export function linkIndex(notes: Note[]) {
   const full = new Map<string, Note>()
@@ -18,7 +19,11 @@ export function linkIndex(notes: Note[]) {
       /* literal % in a title */
     }
     const key = keyForPath(name.replace(/\.md$/i, ''))
-    const path = join(dirname(source), key).split('/')
+    if (!key)
+      return value.trim().startsWith('#')
+        ? full.get(keyForPath(source.replace(/\.md$/i, '')))
+        : undefined
+    const path = (key.startsWith('/') ? key : join(dirname(source), key)).split('/')
     const resolved: string[] = []
     for (const part of path) {
       if (part === '..') resolved.pop()
@@ -28,25 +33,87 @@ export function linkIndex(notes: Note[]) {
   }
 }
 
+type Ref = { from: number; to: number; value: string; kind: 'wiki' | 'md' }
+const wiki = /(?<![!\\])\[\[([^\[\]\n|\0]+?)(?:\|[^\]\n\0]+)?\]\]/g
+const md =
+  /(?<![!\\])\[[^\]\n\0]*\]\(<?([^):\n\0]+?\.(?:md|tex))(?:#[^)\s>]*)?>?(?:\s+"[^"]*")?\)/gi
+export function references(text: string): Ref[] {
+  const clean = proseMask(text)
+  const refs: Ref[] = []
+  for (const match of clean.matchAll(wiki)) {
+    const value = match[1].split('#')[0].trim()
+    if (!value) continue
+    const from = match.index + 2 + match[1].indexOf(value)
+    refs.push({ from, to: from + value.length, value, kind: 'wiki' })
+  }
+  for (const match of clean.matchAll(md)) {
+    const value = match[1]
+    if (/^\/\//.test(value)) continue
+    const from = match.index + match[0].indexOf(value, match[0].indexOf('](') + 2)
+    refs.push({ from, to: from + value.length, value, kind: 'md' })
+  }
+  return refs
+}
 export function linkTargets(text: string) {
-  const clean = text
-    .replace(/^(?:\x60{3}|~{3})[^\n]*\n[\s\S]*?^(?:\x60{3}|~{3})[ \t]*$/gm, '')
-    .replace(/\x60[^\x60\n]*\x60/g, '')
-  const wiki = [...clean.matchAll(/(?<!!)\[\[([^\[\]\n|]+?)(?:\|[^\]\n]+)?\]\]/g)].map((m) =>
-    m[1].trim(),
-  )
-  const md = [
-    ...clean.matchAll(/(?<!!)\[[^\]\n]*\]\(<?([^):\n]+?\.md)(?:#[^)\s>]*)?>?(?:\s+"[^"]*")?\)/gi),
-  ].map((m) => m[1])
-  return [...new Set([...wiki, ...md])]
+  return [...new Set(references(text).map((r) => r.value))]
 }
 export function localTags(text: string) {
   return [
     ...new Set(
-      [...text.matchAll(/(?:^|\s)#([\p{L}\d][\p{L}\d/_-]*)/gu)].map((m) => m[1].toLowerCase()),
+      [...proseMask(text).matchAll(/(?:^|\s)#([\p{L}\d][\p{L}\d/_-]*)/gu)].map((m) =>
+        m[1].toLowerCase(),
+      ),
     ),
   ]
 }
+function relativePath(from: string, to: string) {
+  const dir = dirname(from).split('/').filter(Boolean)
+  const path = to.split('/')
+  while (dir.length && path.length > 1 && keyForPath(dir[0]) === keyForPath(path[0])) {
+    dir.shift()
+    path.shift()
+  }
+  return '../'.repeat(dir.length) + path.join('/')
+}
+export function wikiPath(path: string) {
+  return path.replace(/\.md$/i, '').replace(/[%#|\[\]]/g, (c) => encodeURIComponent(c))
+}
+export function renamedReferences(notes: Note[], moved: Note, nextPath: string) {
+  const before = linkIndex(notes)
+  const after = linkIndex(notes.map((n) => (n.id === moved.id ? { ...n, path: nextPath } : n)))
+  const changes = new Map<string, string>()
+  for (const source of notes) {
+    if (source.trashed || isTex(source.path) || !source.text.includes('[')) continue
+    const sourcePath = source.id === moved.id ? nextPath : source.path
+    let text = source.text
+    for (const ref of references(text).sort((a, b) => b.from - a.from)) {
+      const target = before(ref.value, source.path)
+      if (!target || (target.id !== moved.id && source.id !== moved.id)) continue
+      if (after(ref.value, sourcePath)?.id === target.id) continue
+      const path = target.id === moved.id ? nextPath : target.path
+      let value: string
+      if (ref.kind === 'md') {
+        const segments = relativePath(sourcePath, path).split('/')
+        value = segments
+          .map((s) => encodeURIComponent(s).replaceAll('(', '%28').replaceAll(')', '%29'))
+          .join('/')
+      } else {
+        const simple = wikiPath(basename(path))
+        value =
+          !ref.value.includes('/') && after(simple, sourcePath)?.id === target.id
+            ? simple
+            : wikiPath(path)
+        if (after(value, sourcePath)?.id !== target.id) value = '/' + wikiPath(path)
+        if (/\.md$/i.test(ref.value) && !isTex(path)) value += '.md'
+      }
+      if (after(value, sourcePath)?.id === target.id)
+        text = text.slice(0, ref.from) + value + text.slice(ref.to)
+    }
+    if (source.text !== text) changes.set(source.id, text)
+  }
+  return changes
+}
+
 export function graphData(notes: Note[]) {
   const live = notes.filter((n) => !n.trashed)
   const resolve = linkIndex(live)

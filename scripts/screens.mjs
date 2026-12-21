@@ -18,13 +18,34 @@ const scenes = {
   smallEvening: [390, 705, '/'],
   breeze: [390, 840, '/'],
   home: [1440, 920, '/'],
+  library: [1440, 820, '/'],
+  shelf: [1290, 790, '/'],
+  shelfPhone: [390, 844, '/'],
+  shelfSmall: [320, 740, '/'],
+  openSource: [1320, 840, '/'],
+  brain: [1360, 850, '/uses/second-brain'],
+  brainPhone: [390, 844, '/uses/second-brain'],
+  recipeGuide: [1440, 910, '/uses/recipe-book'],
+  recipeGuidePhone: [390, 844, '/uses/recipe-book'],
+  reading: [1310, 890, '/uses/book-notes'],
+  diary: [1340, 850, '/uses/daily-journal'],
+  lesson: [1200, 820, '/uses/study-notes'],
+  guidesFull: [1160, 810, '/uses/daily-notes'],
   small: [1280, 800, '/'],
   phone: [390, 844, '/'],
   tablet: [820, 1030, '/'],
   ai: [1440, 900, '/app?panel=ai'],
   scan: [1440, 900, '/app?panel=ai'],
+  scanDark: [1320, 840, '/app?panel=ai'],
+  attach: [1360, 880, '/app?panel=ai'],
+  quiz: [1370, 880, '/app?panel=ai'],
+  quizPhone: [390, 844, '/app?panel=ai'],
   aiPhone: [390, 844, '/app?panel=ai'],
   compose: [1250, 850, '/app?new=1'],
+  recipe: [1290, 900, '/app?new=1&template=recipe-book'],
+  recipePhone: [390, 844, '/app?new=1&template=recipe-book'],
+  entry: [1280, 820, '/app?new=1&template=daily-journal'],
+  bookPhone: [390, 844, '/app?new=1&template=book-notes'],
   notes: [1360, 852, '/app?panel=notes'],
   study: [1440, 910, '/app?panel=study'],
   studyCard: [1320, 870, '/app?panel=study'],
@@ -68,17 +89,40 @@ try {
     await page.goto(new URL(path, base).href)
     await page
       .locator(
-        name.startsWith('graph')
-          ? '.graph-canvas'
-          : name.startsWith('study')
-            ? '.study-view'
-            : '.prose',
+        path.startsWith('/uses/')
+          ? '.guide-intro'
+          : name.startsWith('graph')
+            ? '.graph-canvas'
+            : name.startsWith('study')
+              ? '.study-view'
+              : '.prose',
       )
       .waitFor({ timeout: 8000 })
     await page.evaluate(async () => {
       await document.fonts.ready
       await Promise.all([...document.images].map((img) => img.decode().catch(() => {})))
     })
+    if (name.startsWith('shelf') || name === 'library' || name === 'openSource') {
+      await page
+        .locator(name === 'openSource' ? '.open-source' : '.library')
+        .evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+      if (name.startsWith('shelf'))
+        await page
+          .getByRole('button', { name: name === 'shelf' ? 'Journal' : 'Recipes', exact: true })
+          .click()
+      await page.mouse.move(1, 1)
+      await page.waitForTimeout(320)
+      if (name !== 'openSource')
+        await page
+          .locator('.library h2')
+          .evaluate((el) =>
+            window.scrollBy({
+              top: el.getBoundingClientRect().top - Math.round(innerHeight * 0.135),
+              behavior: 'instant',
+            }),
+          )
+      await page.waitForTimeout(240)
+    }
     if (['ai', 'aiPhone', 'scan'].includes(name)) await page.locator('.ai-actions').waitFor()
     if (['coverStudio', 'museum', 'museumPhone', 'wave', 'wash'].includes(name)) {
       await page.getByLabel('Choose a cover').first().click()
@@ -98,11 +142,32 @@ try {
     if (name === 'graphTags') await page.getByRole('button', { name: 'Tags', exact: true }).click()
     if (name === 'graphNearby') await page.getByRole('button', { name: 'This note' }).click()
     if (name.startsWith('more')) await page.getByLabel('Note options').click()
-    if (name === 'scan') {
+    if (name === 'attach') {
+      await page.getByLabel('Attach notes').click()
+      await page.locator('.attach-notes button').nth(1).click()
+      await page.locator('.attach-notes button').nth(2).click()
+    }
+    if (name.startsWith('quiz')) {
+      await page.getByText('Generate a quiz', { exact: true }).click()
+      await page.getByText('Create practice set', { exact: true }).click()
+      await page.locator('.ai-deck').waitFor({ timeout: 5000 })
+    }
+    if (name.startsWith('scan')) {
       await page.getByText('Find connections', { exact: true }).click()
       await page.getByLabel('AI instructions').fill('Fushimi Inari, Hōnen-in, Portra 400')
       await page.getByText('Find keywords', { exact: true }).click()
-      await page.locator('.term-list').waitFor()
+      await page.locator('.term-list').waitFor({ timeout: 5000 })
+      await page
+        .locator('.term')
+        .nth(name === 'scan' ? 2 : 1)
+        .hover()
+      await page.mouse.move(900, 170)
+    }
+    if (name === 'recipe' || name === 'recipePhone') {
+      await page.getByLabel('New note title').fill('Spaghetti al limone')
+      await page.getByLabel('Servings', { exact: true }).fill('2')
+      await page.getByLabel('Time needed', { exact: true }).fill('15 min')
+      await page.getByLabel('New note title').focus()
     }
     if (name.startsWith('study')) await page.locator('.study-library').waitFor()
     if (name === 'studyCard')
@@ -138,7 +203,7 @@ try {
       })
     await page.screenshot({
       path: 'artifacts/screens/' + name + '.png',
-      fullPage: name === 'full',
+      fullPage: name === 'full' || name === 'guidesFull',
       animations: 'disabled',
     })
     console.log(

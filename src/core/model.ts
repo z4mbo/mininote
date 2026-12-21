@@ -1,4 +1,4 @@
-import { basename, keyForPath, title } from './paths'
+import { basename } from './paths'
 
 export interface FileRecord {
   path: string
@@ -23,6 +23,7 @@ export interface Vault {
   nativePath?: string
   selected?: string
   defaultFolder?: string
+  updateLinks?: boolean
   connection?: { id: string; origin: string; mode: 'cloud' | 'self' }
 }
 export type Snapshot = {
@@ -66,19 +67,7 @@ export function noteFromFile(file: FileRecord): Note {
 export function dirty(n: Note) {
   return n.trashed ? !!n.disk : !n.disk || n.path !== n.disk.path || n.text !== n.disk.text
 }
-export function resolveNote(notes: Note[], value: string) {
-  const key = keyForPath(value.trim().replace(/\.md$/i, ''))
-  const live = notes.filter((n) => !n.trashed)
-  const exact = live.find((n) => keyForPath(n.path.replace(/\.md$/i, '')) === key)
-  if (exact) return exact
-  const hits = live.filter((n) => keyForPath(title(n.path)) === key)
-  return hits.length === 1 ? hits[0] : undefined
-}
-
 export const linkPattern = /\[\[([^\[\]\n|]+?)(?:\|([^\]\n]+))?\]\]/g
-export function linksIn(text: string) {
-  return [...text.matchAll(linkPattern)].map((m) => m[1].trim())
-}
 export function wordsIn(text: string) {
   return text.match(/[\p{L}\p{N}]+(?:['’_-][\p{L}\p{N}]+)*/gu)?.length ?? 0
 }
