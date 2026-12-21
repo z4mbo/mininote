@@ -46,6 +46,11 @@ const scenes = {
   recipePhone: [390, 844, '/app?new=1&template=recipe-book'],
   entry: [1280, 820, '/app?new=1&template=daily-journal'],
   bookPhone: [390, 844, '/app?new=1&template=book-notes'],
+  vault: [1140, 770, '/app?panel=notes'],
+  vaultPhone: [390, 844, '/app?panel=notes'],
+  vaultDark: [1070, 770, '/app?panel=notes'],
+  vaultFiles: [1030, 740, '/app?panel=notes'],
+  vaultCloud: [390, 844, '/app?panel=notes'],
   notes: [1360, 852, '/app?panel=notes'],
   notesPhone: [390, 844, '/app?panel=notes'],
   tagsDark: [1280, 790, '/app?panel=notes'],
@@ -111,6 +116,14 @@ try {
       await document.fonts.ready
       await Promise.all([...document.images].map((img) => img.decode().catch(() => {})))
     })
+    if (name.startsWith('vault')) {
+      await page.locator('.vault-switch').click()
+      await page.mouse.move(1, 1)
+      if (name === 'vaultFiles') await page.getByRole('button', { name: 'Import & backup' }).click()
+      if (name === 'vaultCloud')
+        await page.getByRole('button', { name: 'Cloud', exact: true }).click()
+      await page.mouse.move(1, 1)
+    }
     if (name === 'pinned') await page.getByLabel('Pin notes').click()
     if (name === 'tagsDark') {
       await page.getByRole('button', { name: 'Tags', exact: true }).click()
@@ -131,22 +144,6 @@ try {
       await page
         .locator(name === 'openSource' ? '.open-source' : '.library')
         .evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
-      if (name === 'pinned') await page.getByLabel('Pin notes').click()
-      if (name === 'tagsDark') {
-        await page.getByRole('button', { name: 'Tags', exact: true }).click()
-        await page.locator('.tag-row').filter({ hasText: 'travel' }).click()
-      }
-      if (name === 'recentPhone')
-        await page.getByRole('button', { name: 'Recent', exact: true }).click()
-      if (name.startsWith('find')) {
-        await page.keyboard.press('Control+k')
-        if (name === 'findFilters')
-          await page.getByRole('button', { name: 'Search filters', exact: true }).click()
-        else if (name !== 'findRecent')
-          await page
-            .getByLabel('Search notes')
-            .fill(name === 'findDark' ? 'in:Travel #japan' : 'camera')
-      }
       if (name.startsWith('shelf'))
         await page
           .getByRole('button', { name: name === 'shelf' ? 'Journal' : 'Recipes', exact: true })

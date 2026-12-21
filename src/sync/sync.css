@@ -1,14 +1,12 @@
 .sync-dialog {
   width: 472px;
 }
-.sync-modes,
-.vault-scopes {
+.sync-modes {
   margin: 0 0 14px;
   padding: 4px;
   border-radius: 12px;
 }
-.sync-modes button,
-.vault-scopes button {
+.sync-modes button {
   display: inline-flex;
   gap: 7px;
   align-items: center;
@@ -20,8 +18,7 @@
   border-radius: 9px;
   color: var(--secondary);
 }
-.sync-modes button[aria-pressed='true'],
-.vault-scopes button[aria-pressed='true'] {
+.sync-modes button[aria-pressed='true'] {
   color: var(--ink);
 }
 .sync-route {
@@ -156,18 +153,6 @@
 .sync-line svg {
   width: 16px;
   height: 16px;
-}
-.vault-scopes {
-  margin-bottom: 10px;
-}
-.vault-empty {
-  padding: 15px 6px;
-  text-align: center;
-  font-size: 13px;
-  color: var(--secondary);
-}
-.vault-empty .button {
-  margin-top: 11px;
 }
 @media (max-width: 440px) {
   .sync-dialog .form-end {

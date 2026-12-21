@@ -97,7 +97,8 @@ function Source({
       defaultValue={note.text}
       onChange={(e: ChangeEvent<HTMLTextAreaElement>) => {
         resize()
-        edit(e.target.value)
+        const value = e.target.value
+        edit(note.text.includes('\r\n') ? value.replaceAll('\n', '\r\n') : value)
       }}
       placeholder={isTex(note.path) ? 'Write LaTeX…' : 'Write Markdown…'}
       spellCheck={!isTex(note.path) && spellcheck}
@@ -172,6 +173,7 @@ export default function Workspace({ book }: { book: Notebook }) {
   const state = useSyncExternalStore(book.subscribe, book.state)
   const { vault, notes, active, rev, busy, error, warning, isDetached } = state
   const demo = book.demo
+  useEffect(() => book.watchTabs(), [book])
   const sync = useSync(book, vault)
   const note = notes.find((n) => n.id === active && !n.trashed)
   const [graph, setGraph] = useState(false)
@@ -449,6 +451,17 @@ export default function Workspace({ book }: { book: Notebook }) {
   useEffect(() => {
     paper.current?.querySelector('.prose')?.setAttribute('spellcheck', String(prefs.spellcheck))
   }, [active, prefs.spellcheck, source])
+  useEffect(() => {
+    if (demo || desktop || (!error && !busy)) return
+    const confirm = (event: BeforeUnloadEvent) => {
+      const state = book.state()
+      if (!state.busy && !state.error) return
+      event.preventDefault()
+      event.returnValue = true
+    }
+    window.addEventListener('beforeunload', confirm)
+    return () => window.removeEventListener('beforeunload', confirm)
+  }, [book, busy, error, demo])
   useEffect(() => {
     if (demo) return
     const hide = () => {
@@ -884,6 +897,11 @@ export default function Workspace({ book }: { book: Notebook }) {
               {error ||
                 (isDetached ? 'Folder disconnected. Edits are saved in the local cache.' : warning)}
             </span>
+            {error && !isDetached && vault.kind === 'browser' && (
+              <button disabled={busy} onClick={() => void book.retrySave()}>
+                Retry save
+              </button>
+            )}
             {(isDetached || error) && (
               <button
                 onClick={() =>
@@ -891,7 +909,7 @@ export default function Workspace({ book }: { book: Notebook }) {
                     isDetached
                       ? book.reconnect()
                       : vault.kind === 'browser'
-                        ? exportVault(notes, vault.name)
+                        ? exportVault(book)
                         : book.refresh(),
                   )
                 }

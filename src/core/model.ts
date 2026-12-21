@@ -17,6 +17,7 @@ export interface Vault {
   name: string
   kind: 'browser' | 'folder' | 'desktop'
   folders: string[]
+  assets?: string[]
   handle?: FileSystemDirectoryHandle
   nativePath?: string
   selected?: string

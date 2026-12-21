@@ -214,7 +214,7 @@ export async function exchange(
   await many(covers, async (id) => {
     const hash = id.slice(4)
     if (known.has(hash) && last?.data === remote.data && !changed) return
-    const saved = await storage.get<Blob>(id)
+    const saved = await storage.image(id)
     if (!saved) {
       if (!known.has(hash))
         throw new Error('A custom cover is missing. Choose it again to resume sync.')

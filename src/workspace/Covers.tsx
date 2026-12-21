@@ -37,7 +37,7 @@ export function Artwork({ id, thumb = false, y }: { id: string; thumb?: boolean;
     let active = true,
       url = ''
     void storage
-      .get<Blob>(id)
+      .image(id)
       .then((blob) => {
         if (!active || !blob) return
         url = URL.createObjectURL(blob)

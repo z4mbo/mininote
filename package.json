@@ -13,7 +13,11 @@
     "desktop": "tauri dev",
     "desktop:build": "tauri build",
     "test": "vitest run",
-    "test:e2e": "playwright test",
+    "test:e2e": "npm run build && playwright test",
+    "test:server": "node --test tests/server.node.mjs",
+    "test:scale": "node scripts/scale-check.mjs && node scripts/scale-check.mjs --flat",
+    "test:site": "node scripts/site-check.mjs",
+    "test:sync": "node scripts/sync-check.mjs",
     "check": "tsc --noEmit",
     "server": "node server/index.mjs",
     "format": "prettier --write src server tests"

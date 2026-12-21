@@ -20,7 +20,7 @@ import type { Note } from '../core/model'
 import { title } from '../core/paths'
 import { message } from '../core/store'
 import {
-  cardId,
+  progressId as idFor,
   deckText,
   delayLabel,
   parseDeck,
@@ -28,7 +28,6 @@ import {
   type Card,
   type Deck,
   type Grade,
-  type Question,
   type RecordBook,
 } from './decks'
 import type { Task } from '../ai/tasks'
@@ -43,7 +42,6 @@ type Props = WorkspaceActions & {
   source?: Note
 }
 const grades: Grade[] = ['again', 'hard', 'good', 'easy']
-const idFor = (id: string, card: Card | Question) => JSON.stringify([id, cardId(card)])
 function dueList({ deck, note }: Entry, progress: RecordBook) {
   const now = Date.now()
   return deck.cards

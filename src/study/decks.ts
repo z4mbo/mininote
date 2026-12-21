@@ -45,6 +45,8 @@ export function cardId(card: Card | Question) {
     'answer' in card ? card.answer : card.choices[card.correct],
   ])
 }
+export const progressId = (note: string, card: Card | Question) =>
+  JSON.stringify([note, cardId(card)])
 export function line(value: string) {
   return value
     .trim()

@@ -26,7 +26,7 @@ type Props = WorkspaceActions & {
   start?: Mode
   separate?: boolean
 }
-function Route({ cloud, active }: { cloud: boolean; active: boolean }) {
+export function SyncRoute({ cloud, active }: { cloud: boolean; active: boolean }) {
   const Target = cloud ? Cloud : Server
   return (
     <div className={'sync-route' + (active ? ' live' : '')} aria-hidden="true">
@@ -112,7 +112,7 @@ export function SyncDialog({ book, show, notify, sync, start, separate = false }
           </button>
         </div>
       )}
-      <Route cloud={cloud} active={state.phase === 'working' || pending} />
+      <SyncRoute cloud={cloud} active={state.phase === 'working' || pending} />
       {current ? (
         <div className="form sync-status">
           <h3>{vault.name}</h3>

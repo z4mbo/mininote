@@ -17,6 +17,21 @@
   text-align: left;
   container-type: inline-size;
 }
+
+.offline-info {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  line-height: 1.55;
+  font-size: 12px;
+  margin: 9px 9px 0;
+  color: var(--secondary);
+}
+.offline-info button {
+  font-weight: 550;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 .sidebar {
   flex: none;
   width: var(--rail);
@@ -379,7 +394,6 @@
   padding: 10px 15px;
   animation: fade 0.16s ease;
 }
-.vault-list button,
 .trash-row {
   display: flex;
   align-items: center;
@@ -389,14 +403,6 @@
   border-radius: 11px;
   width: 100%;
 }
-.vault-list button.active,
-.vault-list button:hover {
-  background: var(--hover);
-}
-.vault-list button > svg {
-  color: var(--muted);
-}
-.vault-list button > div,
 .trash-row > div {
   flex: 1;
   min-width: 0;
@@ -407,7 +413,6 @@
 .dialog strong {
   font-weight: 550;
 }
-.vault-list small,
 .trash-row small {
   display: block;
   font-size: 12px;
@@ -416,16 +421,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   overflow: hidden;
-}
-.vault-list {
-  max-height: 28dvh;
-  overflow: auto;
-}
-.vault-options {
-  margin: 10px -2px;
-  padding: 8px 0;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
 }
 .dialog .explain {
   margin-top: 13px;

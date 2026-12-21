@@ -1,3 +1,4 @@
+import type { Notebook } from './store'
 import { desktop } from './disk'
 import { makeNote, type Note } from './model'
 import {
@@ -29,16 +30,10 @@ export function exportNote(n: Note) {
     isTex(n.path) ? 'application/x-tex' : 'text/markdown',
   )
 }
-export async function exportVault(notes: Note[], name: string) {
-  const { zip, strToU8 } = await import('fflate')
-  const files = Object.fromEntries(
-    notes.filter((n) => !n.trashed).map((n) => [validatePath(n.path), strToU8(n.text)]),
-  )
-  if (!Object.keys(files).length) throw new Error('This vault has no notes to export.')
-  const bytes = await new Promise<Uint8Array>((resolve, reject) =>
-    zip(files, { level: 6 }, (error, result) => (error ? reject(error) : resolve(result))),
-  )
-  return save(cleanTitle(name) + '.zip', bytes, 'application/zip')
+export async function exportVault(book: Notebook) {
+  const { makeArchive } = await import('./backup')
+  const name = cleanTitle(book.state().vault.name)
+  return save(name + '.zip', await makeArchive(book), 'application/zip')
 }
 export async function importMarkdown(files: File[]) {
   const notes: Note[] = []

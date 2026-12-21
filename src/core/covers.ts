@@ -15,8 +15,9 @@ export async function checksum(bytes: ArrayBuffer) {
 }
 export async function saveCover(blob: Blob) {
   if (blob.size > 2097152) throw new Error('Try a smaller picture.')
-  const id = 'pic-' + (await checksum(await blob.arrayBuffer()))
-  await storage.set(id, blob)
+  const bytes = await blob.arrayBuffer()
+  const id = 'pic-' + (await checksum(bytes))
+  await storage.set(id, bytes)
   return id
 }
 export async function uploadCover(file: File) {

@@ -9,6 +9,13 @@
       "destination": "/editor.html"
     },
     {
+      "source": "/vault-worker.js",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-cache, must-revalidate" },
+        { "key": "X-Robots-Tag", "value": "noindex" }
+      ]
+    },
+    {
       "source": "/app/:path*",
       "destination": "/editor.html"
     },

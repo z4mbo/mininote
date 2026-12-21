@@ -20,12 +20,70 @@ const db = openDB<Database>('mininote', 1, {
 function keys(id: string) {
   return IDBKeyRange.bound([id, ''], [id, '\uffff'])
 }
+export type Shelf = { vault: Vault; notes: Note[]; generation: number }
+const versionKey = (id: string) => 'revision:' + id
 export const storage = {
   async vaults() {
     return (await db).getAll('vaults')
   },
-  async vault(vault: Vault) {
-    await (await db).put('vaults', vault)
+  // A second tab opening during first launch must see the same notebook.
+  async initialize(vault: Vault, notes: Note[], first = false, extras?: Map<string, unknown>) {
+    const tx = (await db).transaction(['vaults', 'notes', 'settings'], 'readwrite')
+    const vaults = tx.objectStore('vaults')
+    const existing = first ? (await vaults.getAll(undefined, 1))[0] : await vaults.get(vault.id)
+    if (!existing) {
+      await Promise.all([
+        tx.done,
+        vaults.add(vault),
+        ...notes.map((note) => tx.objectStore('notes').add(note, [vault.id, note.id])),
+        ...Array.from(extras ?? [], ([key, value]) => tx.objectStore('settings').put(value, key)),
+      ])
+    } else await tx.done
+    return existing ?? vault
+  },
+  async shelf(id: string, known?: number): Promise<Shelf | undefined> {
+    const tx = (await db).transaction(['vaults', 'notes', 'settings'], 'readonly')
+    const generation = Number((await tx.objectStore('settings').get(versionKey(id))) ?? 0)
+    if (generation === known) return
+    const [vault, notes] = await Promise.all([
+      tx.objectStore('vaults').get(id),
+      tx.objectStore('notes').getAll(keys(id)),
+    ])
+    if (!vault) throw Error('This vault no longer exists.')
+    await tx.done
+    return { vault, notes, generation }
+  },
+  // Check and write in *one* IndexedDB transaction. Broadcast messages can
+  // be delayed when a tab is asleep, so they are not the source of truth.
+  async commit(expected: number, vault: Vault, changed: Note[], deleted: string[]) {
+    const id = vault.id
+    const tx = (await db).transaction(['vaults', 'notes', 'settings', 'versions'], 'readwrite')
+    const settings = tx.objectStore('settings')
+    const generation = Number((await settings.get(versionKey(id))) ?? 0)
+    if (generation !== expected) {
+      await tx.done
+      return false
+    }
+    const notes = tx.objectStore('notes')
+    const versions = tx.objectStore('versions')
+    await Promise.all([
+      tx.done,
+      ...changed.map((n) => notes.put(n, [id, n.id])),
+      ...deleted.map((key) => notes.delete([id, key])),
+      ...deleted.map(async (key) => {
+        const old = await versions.index('note').getAllKeys(key)
+        await Promise.all(old.map((version) => versions.delete(version)))
+      }),
+      tx.objectStore('vaults').put(vault),
+      settings.put(generation + 1, versionKey(id)),
+    ])
+    return true
+  },
+  // WebKit can reject Blob values in a private IndexedDB store. Persist the
+  // underlying buffer and keep reading older vaults with Blob records.
+  async image(key: string, type = 'image/webp') {
+    const value = await storage.get<ArrayBuffer | Blob>(key)
+    return value instanceof ArrayBuffer ? new Blob([value], { type }) : value
   },
   async get<T>(name: string) {
     return (await (await db).get('settings', name)) as T | undefined
@@ -35,15 +93,6 @@ export const storage = {
   },
   async remove(key: string) {
     await (await db).delete('settings', key)
-  },
-  async entries(id: string) {
-    return (await db).getAll('notes', keys(id))
-  },
-  async save(id: string, notes: Note[]) {
-    if (!notes.length) return
-    const tx = (await db).transaction('notes', 'readwrite')
-    for (const n of notes) void tx.store.put(n, [id, n.id])
-    await tx.done
   },
   async history(id: string) {
     return (await (await db).getAllFromIndex('versions', 'note', id)).sort(
@@ -56,16 +105,11 @@ export const storage = {
     const all = (await tx.store.index('note').getAll(n.id)).sort((a, b) => b.time - a.time)
     const time = Date.now()
     if (all[0]?.text !== n.text && (force || !all.length || time - all[0].time > 300000)) {
-      void tx.store.put({ id: crypto.randomUUID(), note: n.id, text: n.text, time, path: n.path })
-      for (const old of all.slice(19)) void tx.store.delete(old.id)
-    }
-    await tx.done
-  },
-  async forgetNote(vault: string, note: string) {
-    const tx = (await db).transaction(['notes', 'versions'], 'readwrite')
-    void tx.objectStore('notes').delete([vault, note])
-    const versions = tx.objectStore('versions')
-    for (const key of await versions.index('note').getAllKeys(note)) void versions.delete(key)
-    await tx.done
+      await Promise.all([
+        tx.done,
+        tx.store.put({ id: crypto.randomUUID(), note: n.id, text: n.text, time, path: n.path }),
+        ...all.slice(19).map((old) => tx.store.delete(old.id)),
+      ])
+    } else await tx.done
   },
 }

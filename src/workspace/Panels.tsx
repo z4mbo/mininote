@@ -1,24 +1,18 @@
+import { Offline } from './Offline'
 import { Covers } from './Covers'
-import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { useEffect, useState } from 'react'
 import {
   Archive,
   ArrowRight,
   Check,
-  ChevronRight,
   Cloud,
-  Download,
-  FileUp,
   Folder,
   FolderOpen,
-  HardDrive,
   History,
   Keyboard,
   LayoutTemplate,
   Monitor,
   Moon,
-  Server,
-  Plus,
-  RefreshCw,
   RotateCcw,
   Sun,
   Trash2,
@@ -26,10 +20,10 @@ import {
 } from 'lucide-react'
 import { Action, Dialog, IconButton, mod } from '../ui'
 import { storage } from '../core/db'
-import { canPick, desktop } from '../core/disk'
+import { desktop } from '../core/disk'
 import type { Note, Version } from '../core/model'
 import { dirname, foldersOf, join, title } from '../core/paths'
-import { exportVault, importMarkdown } from '../core/transfer'
+import { Vaults } from './Vaults'
 import { message } from '../core/store'
 import { Search } from './Search'
 import type { Panel, Preferences, WorkspaceActions } from './types'
@@ -68,16 +62,13 @@ function versionDate(time: number) {
 
 export function Panels(props: Props) {
   const { panel, note, book, show, notify, open, safe, prefs, update, switchSource } = props
-  const { vault, vaults, notes, isDetached } = book.state()
+  const { vault, notes } = book.state()
   const [name, setName] = useState('')
   const [confirm, setConfirm] = useState<string>()
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
-  const [scope, setScope] = useState<'local' | 'cloud' | 'self'>(vault.connection?.mode ?? 'local')
-  const visible = vaults.filter((v) => (v.connection?.mode ?? 'local') === scope)
   const [versions, setVersions] = useState<Version[]>([])
   const [selected, setSelected] = useState<Version>()
-  const file = useRef<HTMLInputElement>(null)
   useEffect(() => {
     if (panel === 'history' && note && !book.demo)
       void storage
@@ -102,16 +93,6 @@ export function Panels(props: Props) {
     } finally {
       setPending(false)
     }
-  }
-  async function readFiles(e: ChangeEvent<HTMLInputElement>) {
-    const files = [...(e.target.files ?? [])]
-    if (!files.length) return
-    await submit(async () => {
-      const imported = await importMarkdown(files)
-      book.addNotes(imported)
-      notify('Imported ' + imported.length + (imported.length === 1 ? ' note' : ' notes'))
-    })
-    e.target.value = ''
   }
   const alert = error && (
     <div role="alert" className="small danger">
@@ -179,116 +160,7 @@ export function Panels(props: Props) {
       </Dialog>
     )
   }
-  if (panel === 'vaults')
-    return (
-      <Dialog title="Your vaults" close={close} className="vault-dialog">
-        <div className="segments vault-scopes">
-          {(['local', 'self', 'cloud'] as const).map((s) => (
-            <button type="button" key={s} onClick={() => setScope(s)} aria-pressed={scope === s}>
-              {s === 'local' ? 'Local' : s === 'self' ? 'Server' : 'Cloud'}
-            </button>
-          ))}
-        </div>
-        <div className="vault-list">
-          {visible.map((v) => (
-            <button
-              type="button"
-              key={v.id}
-              className={v.id === vault.id ? 'active' : ''}
-              disabled={pending}
-              onClick={() => submit(() => book.switchVault(v.id))}
-            >
-              {v.connection?.mode === 'cloud' ? (
-                <Cloud size={19} />
-              ) : v.connection?.mode === 'self' ? (
-                <Server size={19} />
-              ) : v.kind === 'browser' ? (
-                <HardDrive size={19} />
-              ) : (
-                <FolderOpen size={19} />
-              )}
-              <div>
-                <strong>{v.name}</strong>
-                <small>
-                  {v.connection?.origin ??
-                    v.nativePath ??
-                    (v.kind === 'folder'
-                      ? 'Local folder'
-                      : desktop
-                        ? 'App storage'
-                        : 'This browser')}
-                </small>
-              </div>
-              {v.id === vault.id ? <Check size={16} /> : <ChevronRight size={16} />}
-            </button>
-          ))}
-          {!visible.length && (
-            <p className="vault-empty">
-              {scope === 'cloud'
-                ? 'No cloud vaults on this device.'
-                : scope === 'self'
-                  ? 'Connect a private server to open a vault here.'
-                  : 'Open a folder or create a local vault.'}
-            </p>
-          )}
-        </div>
-        {scope !== 'local' && (
-          <Action
-            icon={scope === 'cloud' ? Cloud : Server}
-            onClick={() => show(scope === 'cloud' ? 'openCloud' : 'openServer')}
-          >
-            {scope === 'cloud' ? 'Open Mininote Cloud' : 'Connect a server'}
-          </Action>
-        )}
-        <div className="vault-options">
-          {canPick && (
-            <Action icon={FolderOpen} disabled={pending} onClick={() => submit(() => book.pick())}>
-              Open folder
-            </Action>
-          )}
-          {vault.kind !== 'browser' && (
-            <Action
-              icon={RefreshCw}
-              disabled={pending}
-              onClick={() => submit(() => (isDetached ? book.reconnect() : book.refresh()))}
-            >
-              {isDetached ? 'Reconnect folder' : 'Refresh from disk'}
-            </Action>
-          )}
-          <Action icon={Plus} onClick={() => show('newVault')}>
-            Create local vault
-          </Action>
-          <Action icon={FileUp} onClick={() => file.current?.click()}>
-            Import Markdown or LaTeX
-          </Action>
-          <input
-            type="file"
-            ref={file}
-            hidden
-            accept=".md,.tex,text/markdown,application/x-tex"
-            multiple
-            onChange={readFiles}
-          />
-          <Action
-            icon={Download}
-            disabled={pending}
-            onClick={() => submit(() => exportVault(notes, vault.name))}
-          >
-            Export vault as ZIP
-          </Action>
-          <Action icon={Cloud} onClick={() => show('sync')}>
-            {vault.connection ? 'Manage sync for ' : 'Sync '}
-            {vault.name}
-          </Action>
-        </div>
-        {alert}
-        <p className="explain">
-          {canPick
-            ? 'Open a folder to read and save .md files on this device. Choose a dedicated notes folder.'
-            : 'For direct folder access, use the desktop app, Chrome or Edge. You can import and export Markdown here.'}
-        </p>
-      </Dialog>
-    )
+  if (panel === 'vaults') return <Vaults {...props} />
   if (panel === 'settings') {
     const themes: [Preferences['theme'], string, LucideIcon][] = [
       ['light', 'Light', Sun],
@@ -376,6 +248,7 @@ export function Panels(props: Props) {
         <Action icon={Keyboard} onClick={() => show('shortcuts')}>
           Keyboard shortcuts
         </Action>
+        {!book.demo && <Offline />}
         {!desktop && !book.demo && (
           <a className="about-link" href="/">
             About Mininote <ArrowRight size={13} />
@@ -425,10 +298,12 @@ export function Panels(props: Props) {
                 <IconButton
                   icon={RotateCcw}
                   label={'Restore ' + title(n.path)}
-                  onClick={() => {
-                    book.restore(n)
-                    open(n.id)
-                  }}
+                  onClick={() =>
+                    safe(() => {
+                      book.restore(n)
+                      open(n.id)
+                    })
+                  }
                 />
                 <IconButton
                   icon={Trash2}

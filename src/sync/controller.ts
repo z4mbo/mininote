@@ -18,7 +18,6 @@ class SyncSession {
   private running = false
   private pending = false
   private abort = new AbortController()
-  private base?: Accepted
   private key?: string
   private book: Notebook
   private remote?: Remote
@@ -53,6 +52,8 @@ class SyncSession {
   private async transfer(remote: Remote) {
     const book = this.book
     if (!this.active()) return
+    await book.catchUp()
+    if (!this.active()) return
     await book.flush()
     if (!book.availableForSync())
       throw new Error('Resolve the local save or folder access issue to resume sync.')
@@ -60,9 +61,6 @@ class SyncSession {
     if (!this.key)
       throw new Error('This device is missing its key. Disconnect and reconnect this vault.')
     const last = await storage.get<Accepted>(name(remote.id))
-    if (this.base && this.base.etag !== last?.etag)
-      throw new Error('This vault changed in another tab. Reload to continue.')
-    this.base = last
     const notes = book.state().notes
     const stable = () => this.active() && book.state().notes === notes && book.availableForSync()
     const result = await exchange(
@@ -80,7 +78,6 @@ class SyncSession {
     if (!this.active()) return
     if (!book.availableForSync()) throw new Error('Finish saving locally before syncing again.')
     if (saved !== book.state().notes) this.pending = true
-    this.base = result.accepted
     if (last?.etag !== result.accepted.etag) await storage.set(name(remote.id), result.accepted)
     this.update({ phase: 'complete', when: Date.now() })
   }

@@ -66,5 +66,14 @@ export default defineConfig({
     strictPort: true,
     watch: { ignored: ['**/src-tauri/**', '**/server/data/**'] },
   },
-  build: { manifest: true, target: ['es2022', 'safari16.4'], chunkSizeWarningLimit: 700 },
+  build: {
+    manifest: true,
+    rolldownOptions: {
+      output: {
+        codeSplitting: { groups: [{ name: 'katex', test: /[\\/]node_modules[\\/]katex[\\/]/ }] },
+      },
+    },
+    target: ['es2022', 'safari16.4'],
+    chunkSizeWarningLimit: 700,
+  },
 })

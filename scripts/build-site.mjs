@@ -1,3 +1,4 @@
+import { buildWorker } from './offline.mjs'
 import { mkdir, readFile, writeFile, unlink } from 'node:fs/promises'
 import path from 'node:path'
 import { createElement } from 'react'
@@ -118,6 +119,7 @@ if (process.env.TAURI_ENV_PLATFORM) {
       pages.map((page) => '  <url><loc>' + origin + page.path + '</loc></url>').join('\n') +
       '\n</urlset>\n',
   )
+  await buildWorker(dist)
   console.log('Built ' + pages.length + ' public pages and an isolated noindex app shell.')
 }
 await unlink(path.join(dist, '.vite/manifest.json'))

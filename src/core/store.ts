@@ -1,11 +1,15 @@
 import type { exchange } from '../sync/client'
 import { renamedReferences } from './links'
-import { imagePath } from './assets'
-import { storage } from './db'
+import { assetKey, imageMime, imagePath, linkedImages } from './assets'
+import { storage, type Shelf } from './db'
+import { delta, rebase } from './replica'
 import { canPick, chooseFolder, desktop, openDisk } from './disk'
 import { dirty, makeNote, type Disk, type Note, type Snapshot, type Vault } from './model'
 import {
   assertText,
+  MAX_FILES,
+  MAX_NOTE_BYTES,
+  MAX_VAULT_BYTES,
   availablePath,
   cleanTitle,
   dirname,
@@ -19,7 +23,30 @@ import { reconcile } from './reconcile'
 import { starterNotes } from './starter'
 
 export function message(e: unknown) {
+  if (e instanceof Error && e.name === 'QuotaExceededError')
+    return 'Storage is full. Export a backup or free up space on this device and retry.'
   return e instanceof Error ? e.message : String(e)
+}
+
+const sizes = new WeakMap<Note, number>()
+const encoder = new TextEncoder()
+function encodedSize(note: Note) {
+  const cached = sizes.get(note)
+  if (cached !== undefined) return cached
+  const size = encoder.encode(note.text).length
+  sizes.set(note, size)
+  return size
+}
+function checkCapacity(notes: Note[]) {
+  let count = 0,
+    size = 0
+  for (const n of notes) {
+    if (n.trashed) continue
+    if (++count > MAX_FILES || (size += encodedSize(n)) > MAX_VAULT_BYTES)
+      throw Error(
+        'A vault holds 4,000 notes and 64 MB of text. Move some notes to a new vault first.',
+      )
+  }
 }
 
 export class Notebook {
@@ -30,13 +57,106 @@ export class Notebook {
   private images: string[] = []
   picture = async (value: string, source: string) => {
     const resolved = imagePath(this.images, value, source)
-    if (resolved && this.disk?.image) return this.disk.image(resolved)
+    if (resolved) return this.readImage(resolved)
+  }
+  private readImage(path: string) {
+    return this.disk?.image
+      ? this.disk.image(path)
+      : storage.image(assetKey(this.snapshot.vault.id, path), imageMime(path))
+  }
+  attachments() {
+    const paths = linkedImages(this.images, this.snapshot.notes)
+    const id = this.snapshot.vault.id
+    return paths.map((path) => ({
+      path,
+      read: () => {
+        if (this.snapshot.vault.id !== id) throw Error('The active vault changed during backup.')
+        return this.readImage(path)
+      },
+    }))
   }
   private pending = new Set<Promise<void>>()
   private timer?: ReturnType<typeof setTimeout>
   private writing?: Promise<void>
   private checkpointAt = new Map<string, number>()
   private moving = false
+  private shelf!: Shelf
+  private sequence = Promise.resolve()
+  private channel?: BroadcastChannel
+
+  watchTabs() {
+    if (this.demo) return
+    if (typeof BroadcastChannel !== 'undefined') {
+      const channel = new BroadcastChannel('mininote:revisions')
+      this.channel = channel
+      channel.onmessage = ({ data }) => {
+        if (data?.id === this.snapshot.vault.id && data.generation > this.shelf.generation)
+          this.track(this.catchUp())
+      }
+    }
+    const resume = () => {
+      if (!document.hidden) this.track(this.catchUp())
+    }
+    window.addEventListener('focus', resume)
+    window.addEventListener('pageshow', resume)
+    document.addEventListener('visibilitychange', resume)
+    resume()
+    return () => {
+      this.channel?.close()
+      this.channel = undefined
+      window.removeEventListener('focus', resume)
+      window.removeEventListener('pageshow', resume)
+      document.removeEventListener('visibilitychange', resume)
+    }
+  }
+  catchUp = () => this.persist(true)
+  private persist(refresh = false): Promise<void> {
+    if (this.demo) return Promise.resolve()
+    const id = this.snapshot.vault.id
+    const job = async () => {
+      if (id !== this.snapshot.vault.id) return
+      for (;;) {
+        if (refresh) {
+          const latest = await storage.shelf(id, this.shelf.generation)
+          if (this.snapshot.vault.id !== id) return
+          if (latest) {
+            const merged = rebase(this.shelf, this.snapshot, latest)
+            this.shelf = merged.accepted
+            this.notify(merged.update)
+          }
+        }
+        const current = this.snapshot
+        if (current.notes === this.shelf.notes && current.vault === this.shelf.vault) return
+        const update = delta(this.shelf, current)
+        if (!update) {
+          this.shelf.notes = current.notes
+          return
+        }
+        const head = this.shelf.generation
+        if (await storage.commit(head, current.vault, update.changed, update.deleted)) {
+          if (this.snapshot.vault.id !== id) return
+          this.shelf = { vault: current.vault, notes: current.notes, generation: head + 1 }
+          this.channel?.postMessage({ id, generation: head + 1 })
+          return
+        }
+        refresh = true
+      }
+    }
+    const next = this.sequence.then(job)
+    this.sequence = next.catch(() => {})
+    return next
+  }
+  private async exclusive(action: () => Promise<void>) {
+    const id = this.snapshot.vault.id
+    const run = async () => {
+      if (id !== this.snapshot.vault.id) return
+      await this.catchUp()
+      if (id === this.snapshot.vault.id) await action()
+    }
+    if (typeof navigator !== 'undefined' && navigator.locks)
+      await navigator.locks.request('mininote:disk:' + id, run)
+    else await run()
+  }
 
   subscribe = (cb: () => void) => {
     this.listeners.add(cb)
@@ -75,8 +195,7 @@ export class Notebook {
       }
       const notes = defaultDesktop ? [] : starterNotes()
       vault.selected = notes[0]?.id
-      await storage.save(vault.id, notes)
-      await storage.vault(vault)
+      vault = await storage.initialize(vault, notes, true)
       vaults.push(vault)
     }
     await this.activate(vault, vaults, false)
@@ -111,11 +230,16 @@ export class Notebook {
     } catch (e) {
       warning = message(e)
     }
-    const notes = await storage.entries(vault.id)
+    const shelf = await storage.shelf(vault.id)
+    if (!shelf) throw new Error('Unable to open the vault.')
+    this.shelf = shelf
+    const { notes } = shelf
+    vault = shelf.vault
+    vaults = vaults.map((v) => (v.id === vault.id ? vault : v))
     const active =
       notes.find((n) => n.id === vault.selected && !n.trashed) ?? notes.find((n) => !n.trashed)
     this.disk = disk
-    this.images = []
+    this.images = vault.assets ?? []
     this.notify({
       vault,
       vaults,
@@ -131,10 +255,19 @@ export class Notebook {
     if (this.disk) await this.refresh()
   }
 
+  async restoreVault(file: File) {
+    const { restoreArchive } = await import('./backup')
+    const { vault, notes, extras } = await restoreArchive(file)
+    await this.flush()
+    if (this.snapshot.error) throw Error('Resolve the save error before switching vaults.')
+    await storage.initialize(vault, notes, false, extras)
+    await this.activate(vault, await storage.vaults(), false)
+    return notes.length
+  }
   private async switchTo(vault: Vault, disk?: Disk) {
     await this.flush()
     if (this.snapshot.error) throw new Error('Resolve the save error before switching vaults.')
-    await storage.vault(vault)
+    await storage.initialize(vault, [])
     await this.activate(vault, await storage.vaults(), true, disk)
   }
   async switchVault(id: string) {
@@ -180,7 +313,7 @@ export class Notebook {
   private updateVault(change: Partial<Vault>) {
     const vault = { ...this.snapshot.vault, ...change }
     this.notify({ vault, vaults: this.snapshot.vaults.map((v) => (v.id === vault.id ? vault : v)) })
-    if (!this.demo) this.track(storage.vault(vault))
+    if (!this.demo) this.track(this.persist())
   }
   async refresh() {
     if (!this.disk || this.moving) return
@@ -191,39 +324,44 @@ export class Notebook {
       this.timer = undefined
       await this.writing
       await this.drain()
-      const { files, skipped, images = [] } = await this.disk.scan()
-      if (vaultId !== this.snapshot.vault.id) return
-      this.images = images
-      const { notes, conflicts } = reconcile(this.snapshot.notes, files, skipped)
-      const changes = notes.filter(
-        (n, i) =>
-          n !== this.snapshot.notes[i] &&
-          (n.path !== this.snapshot.notes[i]?.path ||
-            n.text !== this.snapshot.notes[i]?.text ||
-            n.trashed !== this.snapshot.notes[i]?.trashed ||
-            n.disk?.text !== this.snapshot.notes[i]?.disk?.text ||
-            n.disk?.path !== this.snapshot.notes[i]?.disk?.path),
-      )
-      for (const n of changes) {
-        const previous = this.snapshot.notes.find((p) => p.id === n.id)
-        if (previous && previous.text !== n.text) this.track(storage.checkpoint(previous, true))
-      }
-      const active =
-        notes.find((n) => n.id === this.snapshot.active && !n.trashed) ??
-        notes.find((n) => !n.trashed)
-      const changedActive = changes.some((n) => n.id === active?.id)
-      const warnings = [
-        conflicts ? 'A file changed elsewhere. Your edits are safe in a separate local copy.' : '',
-        skipped ? skipped + ' unsupported or oversized entries were left untouched.' : '',
-      ].filter(Boolean)
-      this.notify({
-        notes,
-        active: active?.id ?? null,
-        rev: this.snapshot.rev + (changedActive ? 1 : 0),
-        error: undefined,
-        warning: warnings.join(' ') || this.snapshot.warning,
+      await this.exclusive(async () => {
+        if (!this.disk) return
+        const { files, skipped, images = [] } = await this.disk.scan()
+        if (vaultId !== this.snapshot.vault.id) return
+        this.images = images
+        const { notes, conflicts } = reconcile(this.snapshot.notes, files, skipped)
+        const changes = notes.filter(
+          (n, i) =>
+            n !== this.snapshot.notes[i] &&
+            (n.path !== this.snapshot.notes[i]?.path ||
+              n.text !== this.snapshot.notes[i]?.text ||
+              n.trashed !== this.snapshot.notes[i]?.trashed ||
+              n.disk?.text !== this.snapshot.notes[i]?.disk?.text ||
+              n.disk?.path !== this.snapshot.notes[i]?.disk?.path),
+        )
+        for (const n of changes) {
+          const previous = this.snapshot.notes.find((p) => p.id === n.id)
+          if (previous && previous.text !== n.text) this.track(storage.checkpoint(previous, true))
+        }
+        const active =
+          notes.find((n) => n.id === this.snapshot.active && !n.trashed) ??
+          notes.find((n) => !n.trashed)
+        const changedActive = changes.some((n) => n.id === active?.id)
+        const warnings = [
+          conflicts
+            ? 'A file changed elsewhere. Your edits are safe in a separate local copy.'
+            : '',
+          skipped ? skipped + ' unsupported or oversized entries were left untouched.' : '',
+        ].filter(Boolean)
+        this.notify({
+          notes,
+          active: active?.id ?? null,
+          rev: this.snapshot.rev + (changedActive ? 1 : 0),
+          error: undefined,
+          warning: warnings.join(' ') || this.snapshot.warning,
+        })
+        await this.persist()
       })
-      this.track(storage.save(vaultId, changes))
     } catch (e) {
       this.fail(e)
     } finally {
@@ -239,7 +377,8 @@ export class Notebook {
   ) {
     this.notify({ notes, active, rev, busy: !this.demo })
     if (this.demo) return
-    this.track(storage.save(this.snapshot.vault.id, changed))
+    if (changed.length) this.track(this.persist())
+    else this.notify({ busy: false })
     if (this.disk) {
       clearTimeout(this.timer)
       this.timer = setTimeout(() => void this.flush(), 350)
@@ -262,10 +401,25 @@ export class Notebook {
       if (!live) continue
       const saved = { ...live, disk: n.trashed ? undefined : { path: n.path, text: n.text } }
       this.notify({ notes: this.snapshot.notes.map((item) => (item === live ? saved : item)) })
-      await storage.save(this.snapshot.vault.id, [saved])
+      await this.persist()
       acknowledged++
     }
     if (acknowledged) this.notify({ error: undefined })
+  }
+  async retrySave() {
+    if (!this.snapshot.error || this.demo) return
+    if (this.disk) return this.refresh()
+    this.notify({ busy: true })
+    try {
+      await this.drain()
+      await this.catchUp()
+      await this.drain()
+      this.notify({ error: undefined })
+    } catch (error) {
+      this.fail(error)
+    } finally {
+      if (!this.pending.size) this.notify({ busy: false })
+    }
   }
   async flush() {
     clearTimeout(this.timer)
@@ -276,7 +430,7 @@ export class Notebook {
       if (this.writing) await this.writing
       if (this.disk && !this.writing && this.snapshot.notes.some(dirty)) {
         this.notify({ busy: true })
-        this.writing = this.writeOut().finally(() => {
+        this.writing = this.exclusive(() => this.writeOut()).finally(() => {
           this.writing = undefined
         })
         await this.writing
@@ -310,6 +464,7 @@ export class Notebook {
   }
   addNotes(notes: Note[]) {
     if (!notes.length) return
+    checkCapacity([...notes, ...this.snapshot.notes])
     const paths = this.paths()
     const added = notes.map((n) => {
       assertText(n.text)
@@ -332,8 +487,13 @@ export class Notebook {
     if (!note || note.text === text) return
     try {
       assertText(text)
+      if (this.snapshot.notes.length * MAX_NOTE_BYTES > MAX_VAULT_BYTES) {
+        checkCapacity(this.snapshot.notes.map((n) => (n === note ? { ...n, text } : n)))
+      }
     } catch (e) {
-      this.fail(e)
+      // Reset the editor to the last accepted version instead of displaying
+      // data that the next save, sync or export cannot contain.
+      this.notify({ rev: this.snapshot.rev + 1, warning: 'Edit rejected. ' + message(e) })
       return
     }
     const now = Date.now()
@@ -377,6 +537,7 @@ export class Notebook {
       changed.push(updated)
       return updated
     })
+    checkCapacity(next)
     this.replace(next, changed, active, rev + Number(!!active && updates.has(active)))
   }
   setLinkUpdates(updateLinks: boolean) {
@@ -404,13 +565,10 @@ export class Notebook {
     }
     assertText(text)
     const updated = { ...original, text, modified: Date.now() }
+    const next = [...added, ...this.snapshot.notes.map((n) => (n === original ? updated : n))]
+    checkCapacity(next)
     if (!this.demo) this.track(storage.checkpoint(original, true))
-    this.replace(
-      [...added, ...this.snapshot.notes.map((n) => (n === original ? updated : n))],
-      [updated, ...added],
-      this.snapshot.active,
-      this.snapshot.rev + 1,
-    )
+    this.replace(next, [updated, ...added], this.snapshot.active, this.snapshot.rev + 1)
   }
   async configureSync(connection?: Vault['connection']) {
     const previous = this.snapshot.vault.connection
@@ -489,6 +647,7 @@ export class Notebook {
   trash = (n: Note) => this.change(n.id, { trashed: Date.now() })
   restore = (n: Note) => {
     const path = availablePath(dirname(n.path), title(n.path), this.paths(n.id), extension(n.path))
+    checkCapacity([...this.snapshot.notes, { ...n, trashed: undefined }])
     this.change(n.id, { path, trashed: undefined })
     this.select(n.id)
   }
@@ -497,7 +656,7 @@ export class Notebook {
     const current = this.snapshot.notes.find((item) => item.id === n.id)
     if (!current?.trashed || current.disk)
       throw new Error('Finish moving the file to the trash first.')
-    if (!this.demo) await storage.forgetNote(this.snapshot.vault.id, n.id)
     this.notify({ notes: this.snapshot.notes.filter((item) => item.id !== n.id) })
+    if (!this.demo) await this.persist()
   }
 }
