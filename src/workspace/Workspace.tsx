@@ -493,7 +493,9 @@ export default function Workspace({ book }: { book: Notebook }) {
       unlisten?.()
     }
   }, [book, demo])
-  useEffect(() => {
+  // Refresh shortcut state in the same commit that removes a modal. WebKit
+  // can deliver the next keystroke before a passive effect has run.
+  useLayoutEffect(() => {
     function key(e: KeyboardEvent) {
       if (demo && !root.current?.contains(document.activeElement)) return
       if (e.defaultPrevented || e.isComposing || document.querySelector('dialog[open]')) return
@@ -543,8 +545,26 @@ export default function Workspace({ book }: { book: Notebook }) {
       else return
       e.preventDefault()
     }
+    // Resolve workspace shortcuts before the editor normalizes a shifted
+    // character to its unshifted key (for example Shift+E to inline code).
+    function shortcut(e: KeyboardEvent) {
+      if (
+        !(e.ctrlKey || e.metaKey) ||
+        !(e.target instanceof Element) ||
+        !e.target.closest('.paper .prose') ||
+        (e.shiftKey && e.key.toLowerCase() === 'k')
+      )
+        return
+      if (e.defaultPrevented) return
+      key(e)
+      if (e.defaultPrevented) e.stopPropagation()
+    }
+    document.addEventListener('keydown', shortcut, true)
     document.addEventListener('keydown', key)
-    return () => document.removeEventListener('keydown', key)
+    return () => {
+      document.removeEventListener('keydown', shortcut, true)
+      document.removeEventListener('keydown', key)
+    }
   })
   function toggleGraph() {
     setStudy(null)
@@ -1021,6 +1041,7 @@ export default function Workspace({ book }: { book: Notebook }) {
                     onEdit={(text) => book.edit(note.id, text)}
                     onReady={ready}
                     readImage={(path) => book.picture(path, note.path)}
+                    storeImage={demo ? undefined : (file) => book.embedImage(note, file)}
                     askAI={() => askAI()}
                     error={(e) => notify(message(e))}
                     follow={follow}

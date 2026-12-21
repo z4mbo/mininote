@@ -1,3 +1,5 @@
+import { checksum } from './bytes'
+import { fileIsImage, imageMime } from './assets'
 import { storage } from './db'
 import { collection } from './catalog'
 export * from './catalog'
@@ -8,11 +10,7 @@ export function localCover(id: string) {
 export function isCover(value: unknown): value is string {
   return typeof value === 'string' && (localCover(value) || collection.some((a) => a.id === value))
 }
-export async function checksum(bytes: ArrayBuffer) {
-  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)))
-    .map((v) => v.toString(16).padStart(2, '0'))
-    .join('')
-}
+export { checksum } from './bytes'
 export async function saveCover(blob: Blob) {
   if (blob.size > 2097152) throw new Error('Try a smaller picture.')
   const bytes = await blob.arrayBuffer()
@@ -21,9 +19,15 @@ export async function saveCover(blob: Blob) {
   return id
 }
 export async function uploadCover(file: File) {
-  if (!/^image\/(?:png|jpeg|webp|avif|gif)$/.test(file.type) || file.size > 25 * 1024 * 1024)
+  return saveCover(await encodeImage(file))
+}
+export async function encodeImage(file: File) {
+  if (!fileIsImage(file) || file.size > 25 * 1024 * 1024)
     throw new Error('Choose a JPG, WebP, PNG, GIF or AVIF up to 25 MB.')
-  const bitmap = await createImageBitmap(file)
+  const source = file.type.startsWith('image/')
+    ? file
+    : file.slice(0, file.size, imageMime(file.name))
+  const bitmap = await createImageBitmap(source)
   try {
     if (bitmap.width * bitmap.height > 64000000)
       throw new Error('This image is too large to preview.')
@@ -41,7 +45,12 @@ export async function uploadCover(file: File) {
         ),
       )
     const result = await encode(0.86)
-    return saveCover(result.size > 2097152 ? await encode(0.68) : result)
+    const encoded = result.size > 2097152 ? await encode(0.68) : result
+    if (encoded.type !== 'image/webp')
+      throw Error('This browser cannot encode WebP. Try the desktop app or a different browser.')
+    if (encoded.size > 2097152)
+      throw Error('The image is too large after compression. Choose a smaller file.')
+    return encoded
   } finally {
     bitmap.close()
   }

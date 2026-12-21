@@ -95,9 +95,9 @@ export const schema = new Schema({
       },
     },
     bold: {},
-    code: { excludes: '_', code: true },
     italic: {},
     strike: {},
+    code: { excludes: 'code', code: true },
   },
 })
 export function validateDocument(doc: Node) {

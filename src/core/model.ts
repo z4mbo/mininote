@@ -1,3 +1,4 @@
+import type { RecordBook } from '../study/decks'
 export interface FileRecord {
   path: string
   text: string
@@ -6,6 +7,7 @@ export interface FileRecord {
 export interface Note extends FileRecord {
   id: string
   favorite?: boolean
+  reviews?: RecordBook
   trashed?: number
   cover?: string
   coverY?: number
@@ -49,6 +51,7 @@ export type ColorScheme = 'light' | 'dark' | 'system'
 export interface Disk {
   scan: () => Promise<{ files: FileRecord[]; skipped: number; images?: string[] }>
   image?: (path: string) => Promise<Blob>
+  writeImage?: (bytes: ArrayBuffer) => Promise<string>
   write: (path: string, text: string, expected: string | null) => Promise<void>
   trash: (path: string, expected: string) => Promise<void>
   mkdir: (path: string) => Promise<void>

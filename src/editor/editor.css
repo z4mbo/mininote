@@ -25,6 +25,39 @@
 .prose .katex-display {
   margin: 0.5em 0;
 }
+.image-load {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  color: var(--secondary);
+  background: var(--sidebar);
+  border-radius: 8px;
+  font: 470 13px var(--sans);
+}
+.image-load:before {
+  content: '';
+  border-radius: 50%;
+  border: 1.5px solid var(--border);
+  border-top-color: var(--ink);
+  width: 12px;
+  height: 12px;
+  animation: image-wait 0.8s linear infinite;
+}
+@keyframes image-wait {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.embedded-picture.loaded {
+  animation: picture-arrival 0.36s var(--ease);
+}
+@keyframes picture-arrival {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
 .embedded-picture {
   color: var(--secondary);
   border-radius: 8px;
@@ -41,21 +74,12 @@
   padding: 0;
   cursor: zoom-in;
 }
-.embedded-picture img,
-.image-dialog img {
+.embedded-picture img {
   display: block;
   max-width: 100%;
   height: auto;
   margin: auto;
   border-radius: 10px;
-}
-.image-dialog {
-  width: fit-content;
-  max-width: min(1100px, 93vw);
-}
-.image-dialog img {
-  max-height: 70vh;
-  object-fit: contain;
 }
 .equation-dialog textarea.field {
   font: 14px/1.6 var(--mono);

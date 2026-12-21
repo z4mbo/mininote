@@ -1,6 +1,6 @@
 import { preview } from 'vite'
 import { chromium, webkit } from '@playwright/test'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
 
 const external = process.env.MININOTE_PREVIEW
 const host = external
@@ -75,6 +75,12 @@ const scenes = {
   morePhone: [390, 844, '/app'],
   sync: [1320, 895, '/app?panel=sync'],
   syncPhone: [390, 844, '/app?panel=sync'],
+  print: [1300, 890, '/app'],
+  printPhone: [390, 844, '/app'],
+  printView: [1170, 804, '/app'],
+  printZoom: [1170, 804, '/app'],
+  printDark: [1170, 810, '/app'],
+  printViewPhone: [390, 844, '/app'],
   app: [1440, 900, '/app'],
   mobile: [390, 844, '/app'],
   dark: [1260, 820, '/app'],
@@ -116,6 +122,47 @@ try {
       await document.fonts.ready
       await Promise.all([...document.images].map((img) => img.decode().catch(() => {})))
     })
+    if (name.startsWith('print')) {
+      page.setDefaultTimeout(4100)
+      await page.keyboard.press('Control+Shift+m')
+      await page.getByLabel('New note title').fill('Drawing water')
+      await page.getByRole('button', { name: 'Create note', exact: true }).click()
+      const prose = page.locator('.paper .prose')
+      await prose.click()
+      await page.keyboard.insertText(
+        'Follow the foam. Each white tip repeats the curve of the whole wave. In the gap below it, a very small mountain.',
+      )
+      await page.keyboard.press('Enter')
+      const choose = async (id, label) => {
+        await page
+          .getByLabel('Insert images')
+          .setInputFiles({
+            name: label + '.webp',
+            mimeType: 'image/webp',
+            buffer: await readFile('public/art/' + id + '.webp'),
+          })
+        await page.locator('.prose .embedded-picture').last().scrollIntoViewIfNeeded()
+        await page.getByLabel('View ' + label, { exact: true }).waitFor()
+      }
+      await choose('great-wave', 'Under the Wave off Kanagawa')
+      if (name.includes('View') || name.includes('Zoom')) {
+        await page.keyboard.press('Control+End')
+        await page.keyboard.press('Enter')
+        await page.keyboard.insertText('Water again. What changes if we take the horizon out?')
+        await page.keyboard.press('Enter')
+        await choose('lilies', 'Water Lilies')
+        await page.locator('.prose .embedded-picture.loaded').first().click()
+        await page.locator('.image-dialog img').waitFor()
+        if (name === 'printZoom') await page.getByLabel('Zoom in', { exact: true }).click()
+      }
+      await page.mouse.move(4, 4)
+      if (!name.includes('View') && !name.includes('Zoom')) {
+        await page.keyboard.press('Escape')
+        await page.locator('.document-scroll').evaluate((el) => (el.scrollTop = 0))
+        await page.locator('.prose').evaluate((el) => el.blur())
+        await page.waitForTimeout(500)
+      }
+    }
     if (name.startsWith('vault')) {
       await page.locator('.vault-switch').click()
       await page.mouse.move(1, 1)

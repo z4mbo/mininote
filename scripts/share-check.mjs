@@ -77,6 +77,13 @@ let room, publication
 try {
   await a.goto(origin + '/app')
   await a.locator('.paper .prose').waitFor()
+  await a.keyboard.press('Control+Shift+e')
+  const md = a.locator('.paper textarea.source')
+  await md.fill(
+    (await md.inputValue()) + '\n\nSee [`read()`](https://example.com) and *`write()`*.',
+  )
+  await a.keyboard.press('Control+Shift+e')
+  await expect(a.locator('.paper .prose a code')).toContainText('read()')
   const openShare = async () => {
     await a.keyboard.press('Control+Alt+s')
     await a.locator('.share-dialog').waitFor()
@@ -155,6 +162,8 @@ try {
   }
   const content = (p) => body(p).evaluate((el) => el.editor.getMarkdown())
   assert.equal(await content(a), await content(b))
+  await expect(body(b).locator('a code')).toContainText('read()')
+  await expect(body(b).locator('em code')).toContainText('write()')
   await a.bringToFront()
   await body(a).evaluate((el) =>
     el.editor.chain().focus().setTextSelection({ from: 26, to: 46 }).run(),

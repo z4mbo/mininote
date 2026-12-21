@@ -64,6 +64,27 @@ async fn read_image(
         .map_err(|e| e.to_string())??;
     Ok(tauri::ipc::Response::new(bytes))
 }
+fn binary<'r>(
+    request: &'r tauri::ipc::Request<'_>,
+    header: &str,
+) -> Result<(&'r str, &'r [u8]), String> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err("Expected binary data.".into());
+    };
+    let value = request
+        .headers()
+        .get(header)
+        .and_then(|v| v.to_str().ok())
+        .ok_or("Missing file information.")?;
+    Ok((value, bytes))
+}
+
+#[tauri::command]
+async fn store_image(app: AppHandle, request: tauri::ipc::Request<'_>) -> Result<String, String> {
+    let (id, bytes) = binary(&request, "x-vault-id")?;
+    files::store_image(&root(&app, id)?, bytes)
+}
+
 #[tauri::command]
 async fn write_note(
     app: AppHandle,
@@ -88,7 +109,12 @@ async fn make_directory(app: AppHandle, id: String, path: String) -> Result<(), 
     files::mkdir(&root(&app, &id)?, &path)
 }
 #[tauri::command]
-async fn export_file(app: AppHandle, name: String, bytes: Vec<u8>) -> Result<bool, String> {
+async fn export_file(app: AppHandle, request: tauri::ipc::Request<'_>) -> Result<bool, String> {
+    let (encoded, bytes) = binary(&request, "x-export-name")?;
+    let name = percent_encoding::percent_decode_str(encoded)
+        .decode_utf8()
+        .map_err(|e| e.to_string())?
+        .into_owned();
     let file = std::path::Path::new(&name);
     if file.file_name().and_then(|s| s.to_str()) != Some(name.as_str())
         || !(name.to_lowercase().ends_with(".md")
@@ -107,7 +133,7 @@ async fn export_file(app: AppHandle, name: String, bytes: Vec<u8>) -> Result<boo
         return Ok(false);
     };
     let path = picked.into_path().map_err(|e| e.to_string())?;
-    files::export(&path, &bytes)?;
+    files::export(&path, bytes)?;
     Ok(true)
 }
 fn main() {
@@ -129,6 +155,7 @@ fn main() {
             choose_vault,
             scan_vault,
             read_image,
+            store_image,
             write_note,
             trash_note,
             make_directory,

@@ -153,13 +153,13 @@ export async function diskStore(location) {
       }
     }
     await walk(root, '')
-    const data = normalize({ schema: 1, files })
+    const data = normalize({ ...saved, schema: 1, files })
     cache = nextCache
     return { data, etag: '"' + digest(JSON.stringify(data)) + '"' }
   }
 
   async function targetFor(local) {
-    if (!validPath(local)) throw fail(400)
+    if (!validPath(local) && !/^Attachments\/mn-[a-f0-9]{64}\.webp$/.test(local)) throw fail(400)
     const parts = local.split('/')
     const name = parts.pop()
     let parent = root
@@ -177,8 +177,10 @@ export async function diskStore(location) {
     const changed = new Map()
     for (const [hash, ref] of references(data)) {
       const known = existing.get(hash)
-      if (!known || ref.image !== known.image || ref.size !== known.size)
-        changed.set(hash, checkObject(await get(hash), hash, ref))
+      if (!known || ref.image !== known.image || ref.size !== known.size) {
+        const bytes = checkObject(await get(hash), hash, ref)
+        if (!ref.image) changed.set(hash, bytes)
+      }
     }
     const writes = []
     const removals = []
@@ -198,6 +200,21 @@ export async function diskStore(location) {
       const temp = path.join(tx, randomUUID() + '.part')
       await write(temp, bytes)
       writes.push({ temp, local: f.path, hash: f.hash })
+    }
+    // Materialize only managed raster images in the vault folder.
+    // Previously written files are never removed or replaced by image sync.
+    const existingImages = new Set(current.files.flatMap((f) => f.images ?? []))
+    for (const hash of new Set(data.files.flatMap((f) => f.images ?? []))) {
+      if (existingImages.has(hash)) continue
+      const local = 'Attachments/mn-' + hash + '.webp'
+      const previous = await readRegular(await targetFor(local), maxBytes)
+      if (previous) {
+        if (digest(previous) !== hash) throw fail(409)
+        continue
+      }
+      const temp = path.join(tx, randomUUID() + '.part')
+      await write(temp, checkObject(await get(hash), hash, { image: true }))
+      writes.push({ temp, local, hash })
     }
     const prepared = path.join(tx, 'index.next')
     await write(prepared, JSON.stringify(data))

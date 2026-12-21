@@ -70,7 +70,7 @@ export function localTags(text: string) {
     ),
   ]
 }
-function relativePath(from: string, to: string) {
+export function relativePath(from: string, to: string) {
   const dir = dirname(from).split('/').filter(Boolean)
   const path = to.split('/')
   while (dir.length && path.length > 1 && keyForPath(dir[0]) === keyForPath(path[0])) {

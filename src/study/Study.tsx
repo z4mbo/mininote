@@ -15,12 +15,11 @@ import {
   X,
 } from 'lucide-react'
 import { Dialog, IconButton } from '../ui'
-import { storage } from '../core/db'
 import type { Note } from '../core/model'
 import { title } from '../core/paths'
 import { message } from '../core/store'
 import {
-  progressId as idFor,
+  cardId,
   deckText,
   delayLabel,
   parseDeck,
@@ -42,13 +41,11 @@ type Props = WorkspaceActions & {
   source?: Note
 }
 const grades: Grade[] = ['again', 'hard', 'good', 'easy']
-function dueList({ deck, note }: Entry, progress: RecordBook) {
+function dueList({ deck, note }: Entry) {
   const now = Date.now()
   return deck.cards
     .map((_, i) => i)
-    .filter(
-      (i) => deck.kind === 'quiz' || (progress[idFor(note.id, deck.cards[i])]?.due ?? 0) <= now,
-    )
+    .filter((i) => deck.kind === 'quiz' || (note.reviews?.[cardId(deck.cards[i])]?.due ?? 0) <= now)
 }
 
 function WriteSet({
@@ -189,11 +186,11 @@ function Practice({
   const [score, addScore] = useState(0)
   const [order, reorder] = useState(ids)
   const [missed, miss] = useState<number[]>([])
-  const { deck, note } = entry
+  const { deck } = entry
   const i = order[step]
   const card = deck.cards[i]
   const quiz = deck.kind === 'quiz'
-  const id = card && idFor(note.id, card)
+  const id = card && cardId(card)
   const cont = useRef<HTMLButtonElement>(null)
   function next(g?: Grade) {
     if (!card) return
@@ -249,7 +246,7 @@ function Practice({
             ? missed.length
               ? 'Give the tricky ones another try.'
               : 'You answered every question correctly.'
-            : order.length + ' reviewed. Your next reviews are scheduled on this device.'}
+            : order.length + ' reviewed. Your next reviews are scheduled.'}
         </p>
         <div>
           <button
@@ -358,7 +355,7 @@ function Practice({
 }
 
 export function Study({ book, source, close, open, ask, initial, notify }: Props) {
-  const { vault, notes } = book.state()
+  const { notes } = book.state()
   const entries = useMemo(
     () =>
       notes
@@ -371,45 +368,20 @@ export function Study({ book, source, close, open, ask, initial, notify }: Props
   )
   const [selected, select] = useState(initial)
   const [add, showAdd] = useState(false)
-  const [progress, update] = useState<RecordBook>({})
-  const [ready, setReady] = useState(book.demo)
   const [ids, setIds] = useState<number[]>()
   const [filter, pick] = useState<'all' | 'flashcards' | 'quiz'>('all')
-  const key = 'study:' + vault.id
-  useEffect(() => {
-    if (book.demo) return
-    let mounted = true
-    void storage
-      .get<RecordBook>(key)
-      .then((p) => {
-        if (mounted) update(p ?? {})
-      })
-      .catch(() => notify('Unable to load previous reviews.'))
-      .finally(() => {
-        if (mounted) setReady(true)
-      })
-    return () => {
-      mounted = false
-    }
-  }, [key, book])
   const entry = entries.find((e) => e.note.id === selected)
   const due = entries
     .filter((e) => e.deck.kind === 'flashcards')
-    .reduce((n, e) => n + dueList(e, progress).length, 0)
+    .reduce((n, e) => n + dueList(e).length, 0)
   function start(e: Entry) {
-    const cards = dueList(e, progress)
+    const cards = dueList(e)
     setIds(cards.length ? cards : e.deck.cards.map((_, i) => i))
     select(e.note.id)
   }
   function exit() {
     select('')
     setIds(undefined)
-  }
-  function grade(k: string, g: Grade) {
-    const latest = { ...progress, [k]: schedule(progress[k], g) }
-    update(latest)
-    if (!book.demo)
-      void storage.set(key, latest).catch(() => notify('Could not save your review history.'))
   }
   return (
     <main className="study-view" aria-label="Study">
@@ -429,13 +401,13 @@ export function Study({ book, source, close, open, ask, initial, notify }: Props
         )}
       </header>
       <div className="study-scroll">
-        {entry && ready ? (
+        {entry ? (
           <Practice
             entry={entry}
             key={entry.note.id + entry.note.modified}
             ids={ids ?? entry.deck.cards.map((_, i) => i)}
-            grade={grade}
-            progress={progress}
+            grade={(key, grade) => book.review(entry.note.id, key, grade)}
+            progress={entry.note.reviews ?? {}}
             exit={exit}
           />
         ) : (
@@ -467,10 +439,10 @@ export function Study({ book, source, close, open, ask, initial, notify }: Props
                 const flash = deck.kind === 'flashcards'
                 const Icon = flash ? Layers3 : ListChecks
                 const count = deck.cards.length
-                const todo = dueList(e, progress).length
+                const todo = dueList(e).length
                 return (
                   <div className="deck-row" key={note.id}>
-                    <button disabled={!ready} onClick={() => start(e)}>
+                    <button onClick={() => start(e)}>
                       <Icon size={20} />
                       <span>
                         <strong>{title(note.path)}</strong>

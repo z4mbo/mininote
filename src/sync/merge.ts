@@ -1,3 +1,5 @@
+import { mergeReviews, sameReviews, validReview } from '../study/reviews'
+import type { RecordBook } from '../study/decks'
 import {
   availablePath,
   dirname,
@@ -17,12 +19,16 @@ export interface FileInfo {
   size: number
   modified: number
   favorite?: boolean
+  reviews?: RecordBook
+  images?: string[]
   cover?: string
   coverY?: number
 }
 export interface Manifest {
   schema: 1
   files: FileInfo[]
+  folders?: string[]
+  defaultFolder?: string
 }
 export type ChangeSet = { data: Manifest; conflicts: Map<string, string> }
 const invalid = () =>
@@ -32,6 +38,8 @@ export function validate(data: Manifest): Manifest {
     throw invalid()
   const seen = new Set<string>()
   const enc = new TextEncoder()
+  let reviewCount = 0
+  const pictures = new Set<string>()
   let size = 0
   const files = data.files.map((f) => {
     if (
@@ -58,9 +66,29 @@ export function validate(data: Manifest): Manifest {
     size += f.size
     if (size > MAX_VAULT_BYTES) throw new Error('Vault exceeds the current 64 MB text limit.')
     const entry: FileInfo = { path, hash: f.hash, size: f.size, modified: f.modified }
+    if (f.reviews !== undefined) {
+      if (!f.reviews || typeof f.reviews !== 'object' || Array.isArray(f.reviews)) throw invalid()
+      for (const [key, score] of Object.entries(f.reviews)) {
+        if (!/^[a-f0-9]{64}$/.test(key) || !validReview(score) || ++reviewCount > 20000)
+          throw invalid()
+        const { due, interval, reps, last } = score
+        ;(entry.reviews ??= {})[key] = { due, interval, reps, last }
+      }
+    }
+    if (f.images !== undefined) {
+      if (
+        !Array.isArray(f.images) ||
+        f.images.length > 256 ||
+        f.images.some((id) => typeof id !== 'string' || !/^[a-f0-9]{64}$/.test(id))
+      )
+        throw invalid()
+      if (f.images.length) entry.images = Array.from(new Set(f.images)).sort()
+      for (const img of f.images) pictures.add(img)
+    }
     if (f.favorite === true) entry.favorite = true
     if (isCover(f.cover)) {
       entry.cover = f.cover
+      if (f.cover.startsWith('pic-')) pictures.add(f.cover.slice(4))
       if (
         typeof f.coverY === 'number' &&
         Number.isInteger(f.coverY) &&
@@ -71,6 +99,7 @@ export function validate(data: Manifest): Manifest {
     }
     return entry
   })
+  if (pictures.size > 256) throw Error('Sync supports 256 different pictures per vault.')
   for (const key of seen) {
     let parent = dirname(key)
     while (parent) {
@@ -79,7 +108,24 @@ export function validate(data: Manifest): Manifest {
     }
   }
   files.sort((a, b) => (a.path === b.path ? 0 : a.path < b.path ? -1 : 1))
-  return { schema: 1, files }
+  const result: Manifest = { schema: 1, files }
+  function folder(path: string) {
+    if (
+      typeof path !== 'string' ||
+      path.split('/').some((s) => s.toLowerCase() === 'node_modules' || enc.encode(s).length > 255)
+    )
+      throw invalid()
+    validatePath(path, true)
+    for (let p = path; p; p = dirname(p)) if (seen.has(keyForPath(p))) throw invalid()
+    return path
+  }
+  if (data.folders !== undefined) {
+    if (!Array.isArray(data.folders) || data.folders.length > 4000) throw invalid()
+    if (data.folders.length) result.folders = [...new Set(data.folders.map(folder))].sort()
+  }
+  if (data.defaultFolder !== undefined && data.defaultFolder !== '')
+    result.defaultFolder = folder(data.defaultFolder)
+  return result
 }
 
 // Timestamps describe when a file was written. They are never used as a tie
@@ -92,6 +138,8 @@ export function same(a?: FileInfo, b?: FileInfo) {
       b &&
       a.path === b.path &&
       a.hash === b.hash &&
+      sameReviews(a.reviews, b.reviews) &&
+      a.images?.join() === b.images?.join() &&
       !!a.favorite === !!b.favorite &&
       a.cover === b.cover &&
       a.coverY === b.coverY
@@ -99,7 +147,12 @@ export function same(a?: FileInfo, b?: FileInfo) {
   )
 }
 export function equivalent(a: Manifest, b: Manifest) {
-  return a.files.length === b.files.length && a.files.every((f, i) => same(f, b.files[i]))
+  return (
+    a.defaultFolder === b.defaultFolder &&
+    JSON.stringify(a.folders ?? []) === JSON.stringify(b.folders ?? []) &&
+    a.files.length === b.files.length &&
+    a.files.every((f, i) => same(f, b.files[i]))
+  )
 }
 function mapped(data: Manifest) {
   return new Map(data.files.map((f) => [keyForPath(f.path), f]))
@@ -154,6 +207,7 @@ export function merge(base: Manifest, local: Manifest, remote: Manifest): Change
     const favorite = !!l.favorite === !!b?.favorite ? r.favorite : l.favorite
     files.push({
       ...body,
+      reviews: mergeReviews(l.reviews, r.reviews),
       path: r.path,
       modified: Math.max(l.modified, r.modified),
       cover: art.cover,
@@ -161,5 +215,8 @@ export function merge(base: Manifest, local: Manifest, remote: Manifest): Change
       favorite,
     })
   }
-  return { data: validate({ schema: 1, files }), conflicts }
+  const folders = [...new Set([...(local.folders ?? []), ...(remote.folders ?? [])])]
+  const defaultFolder =
+    local.defaultFolder === base.defaultFolder ? remote.defaultFolder : local.defaultFolder
+  return { data: validate({ schema: 1, files, folders, defaultFolder }), conflicts }
 }

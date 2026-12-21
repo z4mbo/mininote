@@ -256,7 +256,7 @@
 .vault-return svg {
   flex: none;
 }
-.vault-tools button:not(.vault-return) {
+.vault-tools > button:not(.vault-return) {
   display: flex;
   align-items: center;
   text-align: left;
@@ -268,15 +268,15 @@
   letter-spacing: -0.018em;
   font-weight: 510;
 }
-.vault-tools button:not(.vault-return):hover {
+.vault-tools > button:not(.vault-return):hover {
   background: var(--hover);
 }
-.vault-tools button:not(.vault-return) svg {
+.vault-tools > button:not(.vault-return) svg {
   color: var(--secondary);
   width: 18px;
   flex: none;
 }
-.vault-tools button:not(.vault-return) svg:last-child {
+.vault-tools > button:not(.vault-return) svg:last-child {
   width: 15px;
   margin-left: auto;
 }
@@ -290,6 +290,66 @@
   padding-top: 15px;
   margin-top: 11px;
   border-top: 1px solid var(--line);
+}
+.image-copies summary {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  cursor: pointer;
+  line-height: 1.55;
+  padding: 15px 1px;
+  font-weight: 510;
+  letter-spacing: -0.018em;
+}
+.image-copies summary::-webkit-details-marker {
+  display: none;
+}
+.image-copies summary svg {
+  color: var(--secondary);
+}
+.image-copies summary svg:last-child {
+  margin-left: auto;
+  transition: transform 0.25s var(--ease);
+}
+.image-copies[open] summary svg:last-child {
+  transform: rotate(90deg);
+}
+.image-copies > div {
+  color: var(--secondary);
+  font-size: 13px;
+  margin: 2px 0 7px;
+  overflow-wrap: anywhere;
+}
+.image-copies section {
+  max-height: 24dvh;
+  overflow: auto;
+  background: var(--sidebar);
+  padding: 4px 12px;
+  border-radius: 10px;
+  margin: 14px 0;
+}
+.image-copies label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+  cursor: pointer;
+  font-size: 13px;
+}
+.image-copies input {
+  flex: none;
+  accent-color: var(--ink);
+}
+.image-copies label span {
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  direction: rtl;
+  text-align: left;
+}
+.image-copies .button {
+  width: 100%;
+  margin-bottom: 10px;
 }
 @media (max-width: 450px) {
   .vaults-dialog .dialog-inside {
@@ -305,7 +365,7 @@
   .vaults-dialog .vault-foot button {
     gap: 4px;
   }
-  .vault-tools button:not(.vault-return) {
+  .vault-tools > button:not(.vault-return) {
     gap: 11px;
   }
 }

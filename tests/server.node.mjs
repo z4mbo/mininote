@@ -70,10 +70,10 @@ test('disk sync protects private files, handles concurrent edits, metadata, asse
       body: content,
       headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/octet-stream' },
     })
-  const commit = (etag, files) =>
+  const commit = (etag, files, options = { portable: true }) =>
     fetch(base + '/api/vault', {
       method: 'PUT',
-      body: JSON.stringify({ schema: 1, files }),
+      body: JSON.stringify({ schema: 1, files, ...options }),
       headers: {
         Authorization: 'Bearer ' + token,
         'If-Match': etag,
@@ -123,14 +123,40 @@ test('disk sync protects private files, handles concurrent edits, metadata, asse
     (await commit(etag, [{ ...note, hash: digest(picture), size: picture.length }])).status,
     400,
   )
-  const changed = await commit(etag, [{ ...note, cover: 'pic-' + digest(picture) }])
+  assert.equal((await commit(etag, [{ ...note, images: ['nope'] }])).status, 400)
+  assert.equal((await commit(etag, [{ ...note, images: [note.hash] }])).status, 400)
+  assert.equal((await commit(etag, [{ ...note, images: [digest('missing')] }])).status, 409)
+  const attachment = path.join(folder, 'Attachments', 'mn-' + digest(picture) + '.webp')
+  await mkdir(path.dirname(attachment))
+  await writeFile(attachment, 'Do not overwrite')
+  const payload = [{ ...note, cover: 'pic-' + digest(picture), images: [digest(picture)] }]
+  assert.equal((await commit(etag, payload)).status, 409)
+  assert.equal(await readFile(attachment, 'utf8'), 'Do not overwrite')
+  await rm(attachment)
+  const reviews = { [digest('q')]: { due: 864000001, last: 1, interval: 10, reps: 2 } }
+  const changed = await commit(etag, [{ ...payload[0], reviews }], {
+    portable: true,
+    folders: ['Inbox'],
+    defaultFolder: 'Inbox',
+  })
+  assert.deepEqual(await readFile(attachment), picture)
   assert.equal(changed.status, 204)
   assert.deepEqual(
     Buffer.from(await (await get('/api/content?hash=' + digest(picture))).arrayBuffer()),
     picture,
   )
+  const older = await commit(changed.headers.get('etag'), [{ ...note, favorite: false }], {})
+  assert.equal(older.status, 204)
+  const preserved = await (await get()).json()
+  assert.equal(preserved.defaultFolder, 'Inbox')
+  assert.deepEqual(preserved.files[0].reviews, reviews)
+  assert.deepEqual(preserved.files[0].images, [digest(picture)])
+  assert.equal(
+    (await commit(older.headers.get('etag'), [note], { defaultFolder: '../private' })).status,
+    400,
+  )
   await writeFile(path.join(folder, note.path), 'Changed externally')
-  assert.equal((await commit(changed.headers.get('etag'), [note])).status, 412)
+  assert.equal((await commit(older.headers.get('etag'), [note])).status, 412)
   const updated = await get()
   assert.equal((await updated.json()).files[0].hash, digest('Changed externally'))
   assert.equal((await commit(updated.headers.get('etag'), [])).status, 204)

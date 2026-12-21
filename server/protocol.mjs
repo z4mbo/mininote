@@ -6,8 +6,9 @@ export const digest = (bytes) => createHash('sha256').update(bytes).digest('hex'
 export const hashPattern = /^[0-9a-f]{64}$/
 export const keyFor = (s) => s.normalize('NFC').toLowerCase()
 export const fail = (status) => Object.assign(new Error('Vault request failed.'), { status })
-export function validPath(path) {
-  if (typeof path !== 'string' || path.length > 720 || !/^.+\.(md|tex)$/i.test(path)) return false
+export function validPath(path, folder = false) {
+  if (typeof path !== 'string' || path.length > 720 || (!folder && !/^.+\.(md|tex)$/i.test(path)))
+    return false
   const parts = path.split('/')
   return (
     parts.length <= 24 &&
@@ -29,7 +30,8 @@ export function normalize(data) {
   if (!data || data.schema !== 1 || !Array.isArray(data.files) || data.files.length > 4000)
     throw fail(400)
   const taken = new Set()
-  let bytes = 0
+  let bytes = 0,
+    reviewCount = 0
   const files = data.files.map((f) => {
     if (
       !f ||
@@ -49,6 +51,32 @@ export function normalize(data) {
     bytes += f.size
     if (bytes > 64 * 1024 * 1024) throw fail(413)
     const file = { path: f.path, hash: f.hash, size: f.size, modified: f.modified }
+    if (f.reviews !== undefined) {
+      if (!f.reviews || typeof f.reviews !== 'object' || Array.isArray(f.reviews)) throw fail(400)
+      for (const [id, p] of Object.entries(f.reviews)) {
+        if (
+          !hashPattern.test(id) ||
+          !p ||
+          ![p.due, p.interval, p.reps, p.last].every(
+            (n) => Number.isSafeInteger(n) && n >= 0 && n <= 8640000000000000,
+          ) ||
+          p.interval > 365
+        )
+          throw fail(400)
+        if (++reviewCount > 20000) throw fail(413)
+        const { due, interval, reps, last } = p
+        ;(file.reviews ??= {})[id] = { due, interval, reps, last }
+      }
+    }
+    if (f.images !== undefined) {
+      if (
+        !Array.isArray(f.images) ||
+        f.images.length > 256 ||
+        f.images.some((id) => typeof id !== 'string' || !hashPattern.test(id))
+      )
+        throw fail(400)
+      if (f.images.length) file.images = [...new Set(f.images)].sort()
+    }
     if (f.favorite === true) file.favorite = true
     if (
       typeof f.cover === 'string' &&
@@ -67,8 +95,24 @@ export function normalize(data) {
     }
   }
   files.sort((a, b) => (a.path === b.path ? 0 : a.path < b.path ? -1 : 1))
-  if (Buffer.byteLength(JSON.stringify(files)) > maxList - 150) throw fail(413)
-  return { schema: 1, files }
+  const result = { schema: 1, files }
+  function folder(path) {
+    if (!validPath(path, true)) throw fail(400)
+    const parts = keyFor(path).split('/')
+    while (parts.length) {
+      if (taken.has(parts.join('/'))) throw fail(400)
+      parts.pop()
+    }
+    return path
+  }
+  if (data.folders !== undefined) {
+    if (!Array.isArray(data.folders) || data.folders.length > 4000) throw fail(400)
+    if (data.folders.length) result.folders = [...new Set(data.folders.map(folder))].sort()
+  }
+  if (data.defaultFolder !== undefined && data.defaultFolder !== '')
+    result.defaultFolder = folder(data.defaultFolder)
+  if (Buffer.byteLength(JSON.stringify(result)) > maxList - 32) throw fail(413)
+  return result
 }
 export function authorize(value, hashes) {
   if (!/^Bearer [A-Za-z0-9._~-]{32,160}$/.test(value ?? '')) return
@@ -160,8 +204,9 @@ export function references(data) {
     const previous = refs.get(file.hash)
     if (previous && (previous.image || previous.size !== file.size)) throw fail(400)
     refs.set(file.hash, { image: false, size: file.size })
-    if (file.cover?.startsWith('pic-')) {
-      const hash = file.cover.slice(4)
+    const pictures = [...(file.images ?? [])]
+    if (file.cover?.startsWith('pic-')) pictures.push(file.cover.slice(4))
+    for (const hash of pictures) {
       if (!hashPattern.test(hash) || refs.get(hash)?.image === false) throw fail(400)
       refs.set(hash, { image: true })
     }
@@ -222,7 +267,24 @@ export function vaultHandler(resolve, origins = []) {
         }
         const expected = req.headers['if-match']
         if (!expected || expected === '*') throw fail(428)
-        const next = normalize(await body(req, maxList, true))
+        const input = await body(req, maxList, true)
+        let next = normalize(input)
+        // The first desktop preview understands Markdown and covers only.
+        // Preserve fields that those clients cannot send back during an edit.
+        if (input.portable !== true) {
+          const current = await store.read()
+          if (current.etag !== expected) throw fail(412)
+          const prior = new Map(current.data.files.map((f) => [keyFor(f.path), f]))
+          next = normalize({
+            ...next,
+            folders: next.folders ?? current.data.folders,
+            defaultFolder: next.defaultFolder ?? current.data.defaultFolder,
+            files: next.files.map((f) => {
+              const old = prior.get(keyFor(f.path))
+              return { ...f, reviews: f.reviews ?? old?.reviews, images: f.images ?? old?.images }
+            }),
+          })
+        }
         const etag = await store.commit(expected, next)
         res.setHeader('ETag', etag)
         res.statusCode = 204

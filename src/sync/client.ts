@@ -1,6 +1,11 @@
+import { exportReviews, importReviews, sameReviews } from '../study/reviews'
+import type { RecordBook } from '../study/decks'
+import { managedHashes } from '../core/assets'
+import { checkWebp } from '../core/bytes'
+import type { Notebook } from '../core/store'
 import { checksum, localCover, saveCover } from '../core/covers'
 import { storage } from '../core/db'
-import type { Note } from '../core/model'
+import type { Note, Vault } from '../core/model'
 import { MAX_NOTE_BYTES, assertText } from '../core/paths'
 import { equivalent, merge, validate, type FileInfo, type Manifest } from './merge'
 
@@ -151,7 +156,7 @@ export function transport(config: Connection, signal: AbortSignal) {
       const response = await send(
         'vault',
         { 'Content-Type': 'application/json', 'If-Match': etag },
-        JSON.stringify(data),
+        JSON.stringify({ ...data, portable: true }),
       )
       return tag(response.etag)
     },
@@ -169,6 +174,8 @@ function info(n: Note) {
       size: bytes.length,
       hash: await checksum(bytes.buffer),
       favorite: n.favorite,
+      reviews: await exportReviews(n),
+      images: /\.tex$/i.test(n.path) ? [] : managedHashes(n.text),
       cover: n.cover,
       coverY: n.coverY,
     }
@@ -183,24 +190,38 @@ export async function exchange(
   last: Accepted | undefined,
   signal: AbortSignal,
   unchanged: () => boolean,
+  media: ReturnType<Notebook['syncImages']>,
+  vault: Pick<Vault, 'defaultFolder' | 'folders'>,
 ) {
   const server = transport(config, signal)
   const remote = await server.read(last)
   const texts = new Map<string, string>()
   const files: FileInfo[] = []
+  const remoteImages = new Set(remote.data.files.flatMap((f) => f.images ?? []))
   await many(
     notes.filter((n) => !n.trashed),
     async (n) => {
       const f = await info(n)
-      files.push(f)
+      // A pasted reference to a file outside this vault must never cause a
+      // read from another vault or an unrelated file on disk.
+      files.push({
+        ...f,
+        images: f.images?.filter((hash) => media.known.has(hash) || remoteImages.has(hash)),
+      })
       texts.set(f.hash, n.text)
     },
   )
-  const local = validate({ schema: 1, files })
+  const local = validate({
+    schema: 1,
+    files,
+    folders: vault.folders,
+    defaultFolder: vault.defaultFolder,
+  })
   const { data, conflicts } = merge(last?.data ?? empty, local, remote.data)
   const known = new Set<string>()
   for (const f of remote.data.files) {
     known.add(f.hash)
+    for (const id of f.images ?? []) known.add(id)
     if (f.cover && localCover(f.cover)) known.add(f.cover.slice(4))
   }
   const covers = new Set<string>(),
@@ -219,13 +240,7 @@ export async function exchange(
       if (!known.has(hash))
         throw new Error('A custom cover is missing. Choose it again to resume sync.')
       const bytes = await server.get(hash)
-      const mark = new DataView(bytes)
-      if (
-        bytes.byteLength < 20 ||
-        mark.getUint32(0) !== 0x52494646 ||
-        mark.getUint32(8) !== 0x57454250
-      )
-        throw new Error('Unsupported cover format.')
+      checkWebp(bytes)
       await saveCover(new Blob([bytes], { type: 'image/webp' }))
     } else if (!known.has(hash)) toUpload.set(hash, await saved.arrayBuffer())
   })
@@ -238,9 +253,44 @@ export async function exchange(
       texts.set(hash, text)
     } else if (!known.has(hash)) toUpload.set(hash, encoder.encode(texts.get(hash)!).buffer)
   })
+  const embedded = new Set<string>()
+  for (const f of data.files) {
+    if (!f.images?.length) continue
+    const referenced = new Set(managedHashes(texts.get(f.hash)!))
+    for (const id of f.images) if (referenced.has(id)) embedded.add(id)
+  }
+  await many(embedded, async (id) => {
+    if (!unchanged()) throw new Retry()
+    if (!known.has(id)) {
+      const bytes = await media.read(id)
+      if (!bytes) throw Error('One of the images in this vault is missing.')
+      checkWebp(bytes)
+      toUpload.set(id, bytes)
+    } else if (!media.known.has(id)) {
+      const bytes = await server.get(id)
+      if (!unchanged()) throw new Retry()
+      await media.save(id, bytes)
+    }
+  })
   signal.throwIfAborted()
   if (!unchanged()) throw new Retry()
   await many(toUpload, ([hash, bytes]) => server.put(hash, bytes))
+  if (!unchanged()) throw new Retry()
+  const update = !equivalent(data, local)
+  const reviews = new Map<string, RecordBook>()
+  if (update) {
+    const byPath = new Map(notes.filter((n) => !n.trashed).map((n) => [n.path, n]))
+    const localFiles = new Map(local.files.map((f) => [f.path, f]))
+    for (const f of data.files) {
+      if (!f.reviews) continue
+      const prior = localFiles.get(f.path)
+      const current =
+        prior?.hash === f.hash && sameReviews(prior.reviews, f.reviews)
+          ? byPath.get(f.path)?.reviews
+          : await importReviews(texts.get(f.hash)!, f.reviews)
+      if (current) reviews.set(f.path, current)
+    }
+  }
   if (!unchanged()) throw new Retry()
   const etag = changed ? await server.commit(remote.etag, data) : remote.etag
   signal.throwIfAborted()
@@ -249,6 +299,7 @@ export async function exchange(
     accepted: { etag, data, when: Date.now() },
     texts,
     conflicts,
-    update: !equivalent(data, local),
+    update,
+    reviews,
   }
 }

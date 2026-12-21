@@ -77,6 +77,7 @@ export function deckText(deck: Deck, source?: Note) {
 }
 
 export function parseDeck(text: string): Deck | null {
+  if (!/^\uFEFF?---\r?\nmininote: /.test(text)) return null
   const normalized = text.replaceAll('\r\n', '\n')
   const kind = normalized.match(/^\uFEFF?---\nmininote: (flashcards|quiz)\n---(?:\n|$)/)?.[1]
   if (!kind) return null

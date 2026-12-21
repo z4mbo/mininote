@@ -4,9 +4,10 @@ import { zipSync, unzipSync, strToU8, strFromU8 } from 'fflate'
 import { body, button, newNote, saved, start, title, write } from './helpers'
 test.use({ serviceWorkers: 'allow' })
 async function vaults(page: Page) {
-  if (!(await page.locator('.vault-switch').isVisible()))
-    await page.keyboard.press('Control+Backslash')
-  await page.locator('.vault-switch').click()
+  // The drawer can still be fading out when a quick restore finishes.
+  const active = page.locator('.sidebar:not([inert]) .vault-switch')
+  if (!(await active.count())) await page.keyboard.press('Control+Backslash')
+  await active.click()
   await expect(page.getByRole('dialog', { name: 'Your vaults' })).toBeVisible()
 }
 async function transfers(page: Page) {
@@ -45,6 +46,54 @@ test('real worker ZIP export and restore keep two independent copies', async ({ 
   await expect(title(page)).toHaveValue('Packing list')
   await page.reload()
   await expect(body(page)).toContainText('Maps and a notebook.')
+})
+
+test('opt-in image copies update just the chosen links, leave originals and never copy code or remote files', async ({
+  page,
+}) => {
+  const writes: string[] = []
+  page.on('request', (req) => {
+    if (req.method() !== 'GET') writes.push(req.method())
+  })
+  await start(page)
+  await transfers(page)
+  const picture = await readFile('public/art/great-wave-small.webp')
+  const md =
+    '![[Sky.webp|100]]\n\n![Drawing](../Art/Sky.webp)\n\n![[Sea.webp|84]]\n\n`![[Sky.webp]]`'
+  const zip = zipSync({
+    'Notes/One.md': strToU8(md),
+    'Art/Sky.webp': picture,
+    'Art/Sea.webp': picture,
+  })
+  await page
+    .getByLabel('Select backup ZIP')
+    .setInputFiles({ name: 'Study.zip', mimeType: 'application/zip', buffer: Buffer.from(zip) })
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.locator('.embedded-picture.loaded')).toHaveCount(3)
+  await transfers(page)
+  await page.getByText('Copy linked images for sync').click()
+  const copy = page.getByRole('button', { name: /Copy .*and update links/ })
+  await expect(copy).toBeDisabled()
+  await page.getByLabel('Art/Sky.webp').check()
+  await copy.click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.reload()
+  await expect(page.locator('.embedded-picture.loaded')).toHaveCount(3)
+  await page.keyboard.press('Control+Shift+e')
+  const text = await page.locator('textarea.source').inputValue()
+  expect(text).toContain('![[Attachments/mn-')
+  expect(text).toContain('webp|100]]')
+  expect(text).toContain('![Drawing](../Attachments/mn-')
+  expect(text).toContain('![[Sea.webp|84]]')
+  expect(text).toContain('`![[Sky.webp]]`')
+  await transfers(page)
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: /Export vault as ZIP/ }).click()
+  const files = unzipSync(await readFile(await (await download).path()))
+  expect(files['Art/Sky.webp']).toBeUndefined()
+  expect(files['Art/Sea.webp']).toBeTruthy()
+  expect(Object.keys(files).filter((key) => key.startsWith('Attachments/'))).toHaveLength(1)
+  expect(writes).toEqual([])
 })
 test('unsafe imports are rejected, then a linked local image opens offline', async ({
   page,

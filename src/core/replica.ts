@@ -1,3 +1,4 @@
+import { mergeReviews, sameReviews } from '../study/reviews'
 import type { Shelf } from './db'
 import type { Note, Snapshot, Vault } from './model'
 import { availablePath, dirname, extension, keyForPath, title } from './paths'
@@ -12,6 +13,7 @@ function same(a?: Note, b?: Note) {
       a.path === b.path &&
       !!a.trashed === !!b.trashed &&
       !!a.favorite === !!b.favorite &&
+      sameReviews(a.reviews, b.reviews) &&
       a.cover === b.cover &&
       a.coverY === b.coverY &&
       a.disk?.path === b.disk?.path &&
@@ -32,6 +34,11 @@ function settings(base: Vault, local: Vault, saved: Vault): Vault {
     prefs.connection = local.connection
   const added = local.folders.filter((p) => !base.folders.includes(p) && !saved.folders.includes(p))
   if (added.length) prefs.folders = [...saved.folders, ...added]
+  if (local.assets !== base.assets) {
+    const assets = new Set(saved.assets)
+    for (const path of local.assets ?? []) assets.add(path)
+    if (assets.size !== (saved.assets?.length ?? 0)) prefs.assets = [...assets]
+  }
   return Object.keys(prefs).length ? { ...saved, ...prefs } : saved
 }
 
@@ -102,6 +109,7 @@ export function rebase(base: Shelf, local: Snapshot, latest: Shelf) {
         ...there,
         path: here.path === before.path ? there.path : here.path,
         text: here.text === before.text ? there.text : here.text,
+        reviews: mergeReviews(here.reviews, there.reviews),
         favorite: !!here.favorite === !!before.favorite ? there.favorite : here.favorite,
         cover: changedArt ? here.cover : there.cover,
         coverY: changedArt ? here.coverY : there.coverY,

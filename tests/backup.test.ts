@@ -8,7 +8,7 @@ import { saveCover } from '../src/core/covers'
 import { makeNote } from '../src/core/model'
 import { Notebook } from '../src/core/store'
 import { unpack } from '../src/core/zip'
-import { deckText, progressId, schedule } from '../src/study/decks'
+import { cardId, deckText, progressId, schedule } from '../src/study/decks'
 
 const data = (s: string) => strToU8(s)
 const file = (bytes: Uint8Array) => new File([new Uint8Array(bytes)], 'My vault.zip')
@@ -76,8 +76,8 @@ describe('portable vault archives', () => {
     })
     expect(restored.id).not.toBe(deck.id)
     expect(vault.selected).toBe(restored.id)
-    expect(await storage.get('study:' + vault.id)).toEqual({
-      [progressId(restored.id, card)]: score,
+    expect(restored.reviews).toEqual({
+      [cardId(card)]: score,
     })
     expect(notes.find((n) => n.path === note.path)).toMatchObject({ text: plain, cover: 'dusk' })
     expect(notes.every((n) => !n.disk && !n.trashed)).toBe(true)
@@ -85,7 +85,7 @@ describe('portable vault archives', () => {
     expect((await storage.shelf(id))?.notes).toHaveLength(5)
     files[deck.path] = data(quiz.replace('Uno', 'One'))
     const edited = await restoreArchive(file(zipSync(files)))
-    expect(edited.extras.has('study:' + edited.vault.id)).toBe(false)
+    expect(edited.notes.find((n) => n.path === deck.path)?.reviews).toBeUndefined()
   })
   it('handles a plain Obsidian ZIP and only retains referenced images', async () => {
     const book = await Notebook.open()

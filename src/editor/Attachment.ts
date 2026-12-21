@@ -3,7 +3,7 @@ import { basename } from '../core/paths'
 import { picture } from '../core/assets'
 export interface AssetOptions {
   read?: (path: string) => Promise<Blob | undefined>
-  view?: (src: string, description: string) => void
+  view?: (src: string, pos: number) => void
 }
 
 export function attachments(options: AssetOptions) {
@@ -38,7 +38,7 @@ export function attachments(options: AssetOptions) {
     }),
     renderMarkdown: (node) => node.attrs?.raw || '',
     addNodeView() {
-      return ({ node }) => {
+      return ({ node, getPos }) => {
         const wrap = document.createElement('span')
         const path = String(node.attrs.path ?? '')
         const caption = String(node.attrs.caption ?? '')
@@ -68,11 +68,21 @@ export function attachments(options: AssetOptions) {
                   wrap.replaceChildren(img)
                   wrap.title = 'View ' + description
                   wrap.classList.add('loaded')
+                  wrap.tabIndex = 0
+                  wrap.setAttribute('role', 'button')
+                  wrap.setAttribute('aria-label', 'View ' + description)
+                  wrap.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault()
+                      e.stopPropagation()
+                      if (object) options.view?.(object, getPos() ?? 0)
+                    }
+                  })
                   if (size) img.style.width = size[1] + 'px'
                   wrap.addEventListener('click', (e) => {
                     e.preventDefault()
                     e.stopPropagation()
-                    if (object) options.view?.(object, description)
+                    if (object) options.view?.(object, getPos() ?? 0)
                   })
                 }
                 object = URL.createObjectURL(blob)

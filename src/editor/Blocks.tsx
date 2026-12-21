@@ -1,3 +1,5 @@
+import { Pictures, type Photo } from './Pictures'
+import { imageInput, insertImages, type InsertImage } from './insertImage'
 import {
   useEffect,
   useLayoutEffect,
@@ -17,6 +19,7 @@ import {
   Code,
   Copy,
   FileText,
+  ImagePlus,
   GripVertical,
   Italic,
   Link2,
@@ -47,6 +50,7 @@ type Props = {
   error: (e: unknown) => void
   onReady?: (editor: Editor | null) => void
   askAI?: () => void
+  storeImage?: InsertImage
   readImage?: (path: string) => Promise<Blob | undefined>
   shared?: { content: Content; extensions: AnyExtension[] }
   hint?: boolean
@@ -100,9 +104,11 @@ export function Blocks({
   onReady,
   askAI,
   readImage,
+  storeImage,
   hint = true,
   shared,
 }: Props) {
+  const picker = useRef<HTMLInputElement>(null)
   const [original] = useState(text)
   const [initial] = useState(() => unpack(original))
   const write = useRef<(md: string) => string>(initial.serialize)
@@ -110,7 +116,7 @@ export function Blocks({
   const [index, setIndex] = useState(0)
   const [position, setPosition] = useState<Position | null>(null)
   const [actions, setActions] = useState(false)
-  const [image, view] = useState<{ src: string; alt: string }>()
+  const [image, view] = useState<Photo>()
   const [equation, setEquation] = useState<Equation | null>(null)
   const [url, setUrl] = useState<string | null>(null)
   const [inTable, setInTable] = useState(false)
@@ -122,8 +128,8 @@ export function Blocks({
   const drag = useRef<{ index: number; before: number; origin: number; active: boolean } | null>(
     null,
   )
-  const latest = useRef({ onEdit, follow, error })
-  latest.current = { onEdit, follow, error }
+  const latest = useRef({ onEdit, follow, error, storeImage, readImage })
+  latest.current = { onEdit, follow, error, storeImage, readImage }
   function updateMenu(editor: Editor) {
     const value = suggestion(editor)
     setPopup(value)
@@ -133,7 +139,18 @@ export function Blocks({
 
   const editor = useEditor({
     extensions: [
-      ...editorExtensions(setEquation, { read: readImage, view: (src, alt) => view({ src, alt }) }),
+      ...editorExtensions(setEquation, {
+        read: readImage ? (path) => latest.current.readImage!(path) : undefined,
+        view: (src, pos) => view({ src, pos }),
+      }),
+      ...(storeImage
+        ? [
+            imageInput(
+              (file) => latest.current.storeImage!(file),
+              (e) => latest.current.error(e),
+            ),
+          ]
+        : []),
       ...(shared?.extensions ?? []),
     ],
     ...(shared
@@ -228,6 +245,17 @@ export function Blocks({
           }))
       : [
           ...commands,
+          ...(storeImage
+            ? [
+                {
+                  icon: ImagePlus,
+                  label: 'Image',
+                  aliases: 'photo picture upload attachment paste',
+                  hint: 'Save a picture in the vault',
+                  action: () => picker.current?.click(),
+                },
+              ]
+            : []),
           {
             icon: Sigma,
             label: 'Equation',
@@ -383,6 +411,21 @@ export function Blocks({
           <summary>Properties</summary>
           <pre>{initial.prefix}</pre>
         </details>
+      )}
+      {storeImage && (
+        <input
+          hidden
+          ref={picker}
+          type="file"
+          multiple
+          accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
+          aria-label="Insert images"
+          onChange={(event) => {
+            const files = Array.from(event.currentTarget.files ?? [])
+            event.currentTarget.value = ''
+            void insertImages(editor, files, storeImage).catch(error)
+          }}
+        />
       )}
       <EditorContent editor={editor} />
       {position && range && (
@@ -572,10 +615,8 @@ export function Blocks({
           <button onClick={() => editor.chain().focus().deleteTable().run()}>Remove table</button>
         </div>
       )}
-      {image && (
-        <Dialog title={image.alt} className="image-dialog" close={() => view(undefined)}>
-          <img src={image.src} alt={image.alt} />
-        </Dialog>
+      {image && readImage && (
+        <Pictures start={image} editor={editor} read={readImage} close={() => view(undefined)} />
       )}
       {equation && (
         <EquationDialog editor={editor} initial={equation} close={() => setEquation(null)} />

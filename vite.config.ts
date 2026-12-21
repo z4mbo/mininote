@@ -1,6 +1,6 @@
 import { defineConfig, type ViteDevServer, type PreviewServer } from 'vite'
 import react from '@vitejs/plugin-react'
-import { starterFor } from './src/core/starters'
+import { starterFor } from './src/core/starters.ts'
 import wallpapers from './api/wallpapers.mjs'
 
 function developerApi(server: ViteDevServer | PreviewServer) {

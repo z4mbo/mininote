@@ -1,4 +1,4 @@
-import { useRef, useState, type ChangeEvent } from 'react'
+import { useMemo, useRef, useState, type ChangeEvent } from 'react'
 import {
   ArrowDownToLine,
   ArrowLeft,
@@ -11,6 +11,7 @@ import {
   FileUp,
   FolderOpen,
   HardDrive,
+  Images,
   Plus,
   RefreshCw,
   Server,
@@ -39,6 +40,11 @@ export function Vaults({ book, show, notify }: WorkspaceActions) {
   const [pending, setPending] = useState('')
   const files = useRef<HTMLInputElement>(null)
   const archive = useRef<HTMLInputElement>(null)
+  const [picked, select] = useState<Set<string>>(new Set())
+  const existing = useMemo(
+    () => (transfer && !isDetached ? book.externalImages() : []),
+    [transfer, isDetached, book, notes, vault.id],
+  )
   const current = notes.filter((n) => !n.trashed)
   const covers = [
     ...new Set(
@@ -149,6 +155,55 @@ export function Vaults({ book, show, notify }: WorkspaceActions) {
               accept=".md,.tex,text/markdown,application/x-tex"
               onChange={(e) => importFiles(e)}
             />
+            {!!existing.length && (
+              <details className="image-copies">
+                <summary>
+                  <Images size={17} />
+                  Copy linked images for sync
+                  <ChevronRight size={15} />
+                </summary>
+                <div>
+                  Create still WebP copies in Attachments and update the links in your notes. The
+                  originals stay in place. You can restore earlier versions from History.
+                </div>
+                {vault.connection && (
+                  <div>
+                    Copies will sync to{' '}
+                    {vault.connection.mode === 'cloud' ? 'Mininote Cloud' : vault.connection.origin}
+                    .
+                  </div>
+                )}
+                <section aria-label="Linked images">
+                  {existing.map((path) => (
+                    <label key={path} title={path}>
+                      <input
+                        type="checkbox"
+                        checked={picked.has(path)}
+                        onChange={(e) => {
+                          const updated = new Set(picked)
+                          if (e.target.checked) updated.add(path)
+                          else updated.delete(path)
+                          select(updated)
+                        }}
+                      />
+                      <span>{path}</span>
+                    </label>
+                  ))}
+                </section>
+                <button
+                  className="button primary"
+                  disabled={!picked.size}
+                  onClick={() =>
+                    submit('Preparing images…', async () => {
+                      const changed = await book.makePortable([...picked], setPending)
+                      notify('Updated image links in ' + countLabel(changed))
+                    })
+                  }
+                >
+                  Copy {picked.size || ''} {picked.size === 1 ? 'image' : 'images'} and update links
+                </button>
+              </details>
+            )}
             <p>Backups are plain files. Keep them somewhere private.</p>
           </div>
         ) : (

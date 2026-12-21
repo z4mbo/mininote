@@ -1,3 +1,5 @@
+import { Code as InlineCode } from '@tiptap/extension-code'
+import { Paragraph } from '@tiptap/extension-paragraph'
 import { Extension } from '@tiptap/core'
 import { Plugin } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
@@ -10,6 +12,16 @@ import { attachments, type AssetOptions } from './Attachment'
 import { Code } from './code'
 import { mathematics, type Equation } from './Equation'
 import { linkPattern } from '../core/model'
+
+// StarterKit normally unwraps a standalone image as a block. Vault images
+// are inline so the surrounding paragraph must survive a round trip.
+const NoteParagraph = Paragraph.extend({
+  parseMarkdown(token, helpers) {
+    if (token.tokens?.length === 1 && token.tokens[0].type === 'image')
+      return helpers.createNode('paragraph', undefined, helpers.parseInline(token.tokens))
+    return this.parent!(token, helpers)
+  },
+})
 
 const WikiLinks = Extension.create({
   name: 'wikiLinks',
@@ -70,7 +82,10 @@ const WikiLinks = Extension.create({
 
 export function editorExtensions(open?: (data: Equation) => void, assets: AssetOptions = {}) {
   return [
+    NoteParagraph,
     StarterKit.configure({
+      paragraph: false,
+      code: false,
       codeBlock: false,
       link: {
         autolink: true,
@@ -82,6 +97,9 @@ export function editorExtensions(open?: (data: Equation) => void, assets: AssetO
       trailingNode: false,
       dropcursor: { color: 'var(--accent)', width: 2 },
     }),
+    // Markdown can wrap a code span in emphasis or a link. Keep code
+    // innermost and use the same mark order in the collaboration schema.
+    InlineCode.extend({ excludes: 'code' }),
     Code,
     attachments(assets),
     ...mathematics(open),

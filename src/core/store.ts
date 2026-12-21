@@ -1,12 +1,28 @@
+import { legacyReviews, sameReviews } from '../study/reviews'
+import { schedule, type Grade, type RecordBook } from '../study/decks'
 import type { exchange } from '../sync/client'
 import { renamedReferences } from './links'
-import { assetKey, imageMime, imagePath, linkedImages } from './assets'
+import { checkWebp, checksum } from './bytes'
+import { encodeImage } from './covers'
+import {
+  assetKey,
+  imageMime,
+  imagePath,
+  linkedImages,
+  managedPath,
+  managedHash,
+  moveImages,
+  imageLink,
+  copyImages,
+} from './assets'
 import { storage, type Shelf } from './db'
 import { delta, rebase } from './replica'
 import { canPick, chooseFolder, desktop, openDisk } from './disk'
 import { dirty, makeNote, type Disk, type Note, type Snapshot, type Vault } from './model'
 import {
   assertText,
+  basename,
+  isTex,
   MAX_FILES,
   MAX_NOTE_BYTES,
   MAX_VAULT_BYTES,
@@ -63,6 +79,110 @@ export class Notebook {
     return this.disk?.image
       ? this.disk.image(path)
       : storage.image(assetKey(this.snapshot.vault.id, path), imageMime(path))
+  }
+  private async storeImage(bytes: ArrayBuffer, expected: string) {
+    checkWebp(bytes)
+    const { vault, isDetached } = this.snapshot
+    if (this.demo || isDetached) throw Error('Connect a local vault to add images.')
+    const path = managedPath(expected)
+    if ((await checksum(bytes)) !== expected)
+      throw Error('This image changed while it was being saved.')
+    if (this.snapshot.vault.id !== vault.id) throw Error('The active vault changed.')
+    if (this.disk) {
+      if (!this.disk.writeImage || (await this.disk.writeImage(bytes)) !== path)
+        throw Error('Could not save this image to the vault folder.')
+    } else {
+      await storage.set(assetKey(vault.id, path), bytes)
+    }
+    if (this.snapshot.vault.id !== vault.id) throw Error('The active vault changed.')
+    if (!this.images.includes(path)) this.images = [...this.images, path]
+    const assets = this.snapshot.vault.assets ?? []
+    if (!assets.includes(path)) {
+      this.updateVault({ assets: [...assets, path] })
+      await this.drain()
+    }
+    return path
+  }
+  async embedImage(note: Note, file: File) {
+    const original = this.snapshot.vault.id
+    const bytes = await (await encodeImage(file)).arrayBuffer()
+    const hash = await checksum(bytes)
+    if (original !== this.snapshot.vault.id || this.snapshot.active !== note.id)
+      throw Error('Choose the image again in the current note.')
+    const path = await this.storeImage(bytes, hash)
+    const current = this.snapshot.notes.find((n) => n.id === note.id && !n.trashed)
+    if (!current || this.snapshot.active !== note.id) throw Error('The active note changed.')
+    return imageLink(current.path, path)
+  }
+  syncImages() {
+    const vault = this.snapshot.vault.id
+    const known = new Set(this.images.map(managedHash).filter((i): i is string => !!i))
+    const verify = () => {
+      if (vault !== this.snapshot.vault.id) throw Error('The active vault changed.')
+    }
+    return {
+      known,
+      read: async (hash: string) => {
+        verify()
+        if (!known.has(hash)) return
+        return (await this.readImage(managedPath(hash)))?.arrayBuffer()
+      },
+      save: async (hash: string, data: ArrayBuffer) => {
+        verify()
+        await this.storeImage(data, hash)
+        known.add(hash)
+      },
+    }
+  }
+  externalImages() {
+    return linkedImages(this.images, this.snapshot.notes).filter((path) => !managedHash(path))
+  }
+  async makePortable(paths: string[], progress: (text: string) => void) {
+    const { notes, vault } = this.snapshot
+    const eligible = new Set(this.externalImages())
+    const copy = new Map<string, string>()
+    function check(current: Snapshot) {
+      if (current.vault.id !== vault.id || current.notes !== notes)
+        throw Error('The vault changed. Review the files and try again.')
+    }
+    const selected = [...new Set(paths)]
+    if (!selected.length || selected.some((path) => !eligible.has(path)))
+      throw Error('Choose a linked local picture.')
+    if (selected.length > 256) throw Error('Choose up to 256 images at a time.')
+    for (const path of selected) {
+      check(this.snapshot)
+      progress('Copying image ' + (copy.size + 1) + ' of ' + selected.length + '…')
+      const image = await this.readImage(path)
+      if (!image) throw Error('Could not read ' + path)
+      const blob = await encodeImage(new File([image], basename(path), { type: image.type }))
+      const bytes = await blob.arrayBuffer()
+      const hash = await checksum(bytes)
+      check(this.snapshot)
+      copy.set(path, await this.storeImage(bytes, hash))
+    }
+    check(this.snapshot)
+    const previous: Note[] = [],
+      changed: Note[] = []
+    const next = notes.map((n) => {
+      if (n.trashed || isTex(n.path)) return n
+      const text = copyImages(n.text, this.images, n.path, copy)
+      if (text === n.text) return n
+      assertText(text)
+      previous.push(n)
+      const result = { ...n, text, modified: Date.now() }
+      changed.push(result)
+      return result
+    })
+    checkCapacity(next)
+    progress('Saving previous versions…')
+    for (let i = 0; i < previous.length; i += 8)
+      await Promise.all(previous.slice(i, i + 8).map((n) => storage.checkpoint(n, true)))
+    check(this.snapshot)
+    const { active, rev } = this.snapshot
+    this.replace(next, changed, active, rev + Number(changed.some((n) => n.id === active)))
+    await this.flush()
+    if (this.snapshot.error) throw Error(this.snapshot.error)
+    return changed.length
   }
   attachments() {
     const paths = linkedImages(this.images, this.snapshot.notes)
@@ -122,6 +242,8 @@ export class Notebook {
           if (latest) {
             const merged = rebase(this.shelf, this.snapshot, latest)
             this.shelf = merged.accepted
+            const paths = merged.update.vault.assets ?? []
+            this.images = this.disk ? [...new Set([...this.images, ...paths])] : paths
             this.notify(merged.update)
           }
         }
@@ -233,7 +355,8 @@ export class Notebook {
     const shelf = await storage.shelf(vault.id)
     if (!shelf) throw new Error('Unable to open the vault.')
     this.shelf = shelf
-    const { notes } = shelf
+    const legacy = await storage.get<RecordBook>('study:' + vault.id)
+    const notes = legacy ? shelf.notes.map((n) => legacyReviews(n, legacy)) : shelf.notes
     vault = shelf.vault
     vaults = vaults.map((v) => (v.id === vault.id ? vault : v))
     const active =
@@ -251,6 +374,10 @@ export class Notebook {
       isDetached: vault.kind !== 'browser' && !this.disk,
       rev: (this.snapshot?.rev ?? 0) + 1,
     })
+    if (legacy) {
+      await this.persist()
+      await storage.remove('study:' + vault.id)
+    }
     await storage.set('lastVault', vault.id)
     if (this.disk) await this.refresh()
   }
@@ -518,6 +645,10 @@ export class Notebook {
     const { notes, vault, active, rev } = this.snapshot
     const keepLinks = vault.updateLinks ?? vault.kind === 'browser'
     const updates = keepLinks ? renamedReferences(notes, n, path) : new Map<string, string>()
+    if (keepLinks && this.images.length) {
+      const adjusted = moveImages(updates.get(n.id) ?? n.text, this.images, n.path, path)
+      if (adjusted !== n.text) updates.set(n.id, adjusted)
+    }
     if (!updates.size) {
       this.change(n.id, { path, modified: Date.now() })
       return
@@ -584,6 +715,13 @@ export class Notebook {
   }
   applySync(result: Awaited<ReturnType<typeof exchange>>) {
     if (!result.update) return
+    const metadata = result.accepted.data
+    const prior = this.snapshot.vault
+    if (
+      metadata.defaultFolder !== prior.defaultFolder ||
+      JSON.stringify(metadata.folders ?? []) !== JSON.stringify(prior.folders)
+    )
+      this.updateVault({ folders: metadata.folders ?? [], defaultFolder: metadata.defaultFolder })
     const { texts, accepted, conflicts } = result
     const { notes, rev, active } = this.snapshot
     const existing = new Map(notes.filter((n) => !n.trashed).map((n) => [keyForPath(n.path), n]))
@@ -594,6 +732,7 @@ export class Notebook {
     for (const f of accepted.data.files) {
       const key = keyForPath(f.path)
       const n = existing.get(key)
+      const reviews = result.reviews.get(f.path)
       existing.delete(key)
       const text = texts.get(f.hash)
       if (text === undefined) throw new Error('Some files have not finished downloading.')
@@ -602,6 +741,7 @@ export class Notebook {
         n.text === text &&
         n.path === f.path &&
         !!n.favorite === !!f.favorite &&
+        sameReviews(n.reviews, reviews) &&
         n.cover === f.cover &&
         n.coverY === f.coverY
       ) {
@@ -614,6 +754,7 @@ export class Notebook {
         path: f.path,
         modified: f.modified,
         favorite: f.favorite,
+        reviews,
         cover: f.cover,
         coverY: f.coverY,
       }
@@ -640,6 +781,11 @@ export class Notebook {
       this.warn(
         'Conflicting edits were kept in separate notes. Search for “conflict” to compare them.',
       )
+  }
+  review(id: string, key: string, grade: Grade) {
+    const note = this.snapshot.notes.find((n) => n.id === id && !n.trashed)
+    if (!note) return
+    this.change(id, { reviews: { ...note.reviews, [key]: schedule(note.reviews?.[key], grade) } })
   }
   favorite = (n: Note) => this.change(n.id, { favorite: !n.favorite, modified: Date.now() })
   cover = (n: Note, cover: Note['cover'], coverY?: number) =>

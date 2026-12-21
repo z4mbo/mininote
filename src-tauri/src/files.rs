@@ -165,6 +165,38 @@ pub fn image(root: &Path, relative: &str) -> Result<Vec<u8>, String> {
     }
     fs::read(path).map_err(err)
 }
+// Only allow portable WebP attachments. Callers cannot select a destination,
+// and an existing file is never overwritten, even if it has the same name.
+pub fn store_image(root: &Path, bytes: &[u8]) -> Result<String, String> {
+    use sha2::{Digest, Sha256};
+    if bytes.len() < 20
+        || bytes.len() > LIMIT
+        || !bytes.starts_with(b"RIFF")
+        || bytes[8..12] != *b"WEBP"
+        || u32::from_le_bytes(bytes[4..8].try_into().unwrap()) as usize != bytes.len() - 8
+        || !matches!(&bytes[12..16], b"VP8 " | b"VP8L" | b"VP8X")
+    {
+        return Err("Choose a WebP image smaller than 2 MB.".into());
+    }
+    use std::fmt::Write as _;
+    let mut file = String::from("mn-");
+    for byte in Sha256::digest(bytes) {
+        write!(&mut file, "{byte:02x}").map_err(err)?;
+    }
+    file.push_str(".webp");
+    let relative = format!("Attachments/{file}");
+    let target = directory(root, &["Attachments"], true)?.join(&file);
+    if target.try_exists().map_err(err)? {
+        if image(root, &relative)? == bytes {
+            return Ok(relative);
+        }
+        return Err(CONFLICT.into());
+    }
+    stage(&target, bytes)?
+        .persist_noclobber(&target)
+        .map_err(err)?;
+    Ok(relative)
+}
 pub fn mkdir(root: &Path, path: &str) -> Result<(), String> {
     target(root, path, true, true).map(drop)
 }
@@ -334,6 +366,20 @@ mod tests {
         }
         write(&root, "Equation.tex", r"\begin{document}", None).unwrap();
         assert_eq!(scan(&root).unwrap().files[0].path, "Equation.tex");
+    }
+    #[test]
+    fn managed_images_are_idempotent_and_never_clobber_files() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().canonicalize().unwrap();
+        let bytes = b"RIFF\x0c\0\0\0WEBPVP8 \0\0\0\0";
+        assert!(store_image(&root, b"not an image").is_err());
+        let path = store_image(&root, bytes).unwrap();
+        assert!(path.starts_with("Attachments/mn-"));
+        assert_eq!(path, store_image(&root, bytes).unwrap());
+        assert_eq!(image(&root, &path).unwrap(), bytes);
+        fs::write(root.join(&path), b"different").unwrap();
+        assert!(store_image(&root, bytes).is_err());
+        assert_eq!(image(&root, &path).unwrap(), b"different");
     }
     #[test]
     fn local_round_trip() {

@@ -1,4 +1,5 @@
-import { imageMime, picture, pictureLimit } from './assets'
+import { checkWebp, checksum } from './bytes'
+import { imageMime, picture, pictureLimit, managedPath } from './assets'
 import type { Disk, FileRecord, Vault } from './model'
 import {
   MAX_FILES,
@@ -49,6 +50,10 @@ export async function openDisk(vault: Vault, prompt = false): Promise<Disk | und
       scan: () => call('scan_vault', { id }),
       image: async (path) =>
         new Blob([await call<ArrayBuffer>('read_image', { id, path })], { type: imageMime(path) }),
+      async writeImage(bytes) {
+        const { invoke } = await import('@tauri-apps/api/core')
+        return invoke<string>('store_image', bytes, { headers: { 'x-vault-id': id } })
+      },
       write: (path, text, expected) => call('write_note', { id, path, text, expected }),
       trash: (path, expected) => call('trash_note', { id, path, expected }),
       mkdir: (path) => call('make_directory', { id, path }),
@@ -88,7 +93,7 @@ export function browserDisk(root: FileSystemDirectoryHandle): Disk {
       throw e
     }
   }
-  async function save(folder: FileSystemDirectoryHandle, file: string, text: string) {
+  async function save(folder: FileSystemDirectoryHandle, file: string, text: string | ArrayBuffer) {
     const handle = await folder.getFileHandle(file, { create: true })
     const stream = await handle.createWritable()
     try {
@@ -101,6 +106,27 @@ export function browserDisk(root: FileSystemDirectoryHandle): Disk {
   }
 
   return {
+    async writeImage(bytes) {
+      checkWebp(bytes)
+      const hash = await checksum(bytes)
+      const path = managedPath(hash)
+      const directory = await dir('Attachments', true)
+      const file = basename(path)
+      try {
+        const handle = await directory.getFileHandle(file)
+        const current = await handle.getFile()
+        if (
+          current.size !== bytes.byteLength ||
+          (await checksum(await current.arrayBuffer())) !== hash
+        )
+          throw Error('A different file already occupies the image path. No files were replaced.')
+        return path
+      } catch (e) {
+        if (!(e instanceof DOMException && e.name === 'NotFoundError')) throw e
+      }
+      await save(directory, file, bytes)
+      return path
+    },
     async image(path) {
       const file = await (await (await dir(dirname(path))).getFileHandle(basename(path))).getFile()
       if (file.size > pictureLimit) throw new Error('Image exceeds 12 MB.')

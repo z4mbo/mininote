@@ -61,14 +61,25 @@ class SyncSession {
     if (!this.key)
       throw new Error('This device is missing its key. Disconnect and reconnect this vault.')
     const last = await storage.get<Accepted>(name(remote.id))
-    const notes = book.state().notes
-    const stable = () => this.active() && book.state().notes === notes && book.availableForSync()
+    const { notes, vault } = book.state()
+    const stable = () => {
+      const now = book.state()
+      return (
+        this.active() &&
+        now.notes === notes &&
+        now.vault.defaultFolder === vault.defaultFolder &&
+        now.vault.folders === vault.folders &&
+        book.availableForSync()
+      )
+    }
     const result = await exchange(
       { origin: remote.origin, key: this.key },
       notes,
       last,
       this.abort.signal,
       stable,
+      book.syncImages(),
+      vault,
     )
     if (!stable()) throw new Retry()
     book.applySync(result)
@@ -118,10 +129,15 @@ class SyncSession {
   start = () => {
     if (!this.remote || this.book.demo) return
     this.abort = new AbortController()
-    let last = this.book.state().notes
+    let last = this.book.state()
     const off = this.book.subscribe(() => {
-      const now = this.book.state().notes
-      if (now === last) return
+      const now = this.book.state()
+      if (
+        now.notes === last.notes &&
+        now.vault.defaultFolder === last.vault.defaultFolder &&
+        now.vault.folders === last.vault.folders
+      )
+        return
       last = now
       this.queue()
     })

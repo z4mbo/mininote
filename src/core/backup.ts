@@ -1,4 +1,4 @@
-import { parseDeck, progressId, type Progress, type RecordBook } from '../study/decks'
+import { cardId, parseDeck, progressId, type Progress, type RecordBook } from '../study/decks'
 import { archiveLimit, mediaLimit, metaPath, runZip, type Files } from './archive'
 import { assetKey, imageMime, linkedImages, picture, pictureLimit } from './assets'
 import { checksum, isCover, localCover } from './covers'
@@ -111,9 +111,11 @@ export async function makeArchive(book: Notebook) {
       cover: n.cover,
       coverY: n.coverY,
     }
-    const deck = progress && parseDeck(n.text)
-    if (progress && deck) {
-      const scores = deck.cards.map((card) => schedule(progress[progressId(n.id, card)]))
+    const deck = (progress || n.reviews) && parseDeck(n.text)
+    if (deck) {
+      const scores = deck.cards.map((card) =>
+        schedule(n.reviews?.[cardId(card)] ?? progress?.[progressId(n.id, card)]),
+      )
       if (scores.some(Boolean)) {
         row.progress = scores
         row.fingerprint = await checksum(bytes.buffer)
@@ -172,7 +174,6 @@ export async function restoreArchive(file: File) {
   const details = new Map(meta.notes.map((row) => [validatePath(row.path), row]))
   const notes: Note[] = []
   const extras = new Map<string, unknown>()
-  const scores: RecordBook = {}
   for (const [path, bytes] of Object.entries(files)) {
     if (!/\.(md|tex)$/i.test(path)) continue
     const text = decode.decode(bytes)
@@ -207,12 +208,11 @@ export async function restoreArchive(file: File) {
       const deck = parseDeck(text)
       deck?.cards.forEach((card, i) => {
         const score = schedule(row.progress?.[i])
-        if (score) scores[progressId(n.id, card)] = score
+        if (score) (n.reviews ??= {})[cardId(card)] = score
       })
     }
   }
   vault.selected ??= notes[0].id
-  if (Object.keys(scores).length) extras.set('study:' + vault.id, scores)
   const images = Object.keys(files).filter((name) => !name.startsWith('.') && picture.test(name))
   vault.assets = linkedImages(images, notes)
   for (const path of vault.assets) {

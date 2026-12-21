@@ -14,7 +14,9 @@ import {
 export async function save(name: string, bytes: Uint8Array, mime: string) {
   if (desktop) {
     const { invoke } = await import('@tauri-apps/api/core')
-    return invoke<boolean>('export_file', { name, bytes: Array.from(bytes) })
+    return invoke<boolean>('export_file', bytes, {
+      headers: { 'x-export-name': encodeURIComponent(name) },
+    })
   }
   const link = document.createElement('a')
   link.download = name
