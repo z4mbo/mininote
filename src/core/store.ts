@@ -1,3 +1,4 @@
+import { dailyPreferences, sameDaily } from './days'
 import { legacyReviews, sameReviews } from '../study/reviews'
 import { schedule, type Grade, type RecordBook } from '../study/decks'
 import type { exchange } from '../sync/client'
@@ -643,6 +644,10 @@ export class Notebook {
     if (this.paths(n.id).some((p) => keyForPath(p) === keyForPath(path)))
       throw new Error('A note with that name already exists here.')
     const { notes, vault, active, rev } = this.snapshot
+    const renamedTemplate = () => {
+      if (vault.daily?.template === n.path && /^templates\/.+\.md$/i.test(path))
+        this.setDaily({ ...vault.daily, template: path })
+    }
     const keepLinks = vault.updateLinks ?? vault.kind === 'browser'
     const updates = keepLinks ? renamedReferences(notes, n, path) : new Map<string, string>()
     if (keepLinks && this.images.length) {
@@ -651,6 +656,7 @@ export class Notebook {
     }
     if (!updates.size) {
       this.change(n.id, { path, modified: Date.now() })
+      renamedTemplate()
       return
     }
     const now = Date.now()
@@ -670,6 +676,7 @@ export class Notebook {
     })
     checkCapacity(next)
     this.replace(next, changed, active, rev + Number(!!active && updates.has(active)))
+    renamedTemplate()
   }
   setLinkUpdates(updateLinks: boolean) {
     this.updateVault({ updateLinks })
@@ -678,6 +685,9 @@ export class Notebook {
     const path = validatePath(name.trim(), true)
     if (this.disk) await this.disk.mkdir(path)
     this.updateVault({ folders: [...new Set([...this.snapshot.vault.folders, path])] })
+  }
+  setDaily(daily: NonNullable<Vault['daily']>) {
+    this.updateVault({ daily: dailyPreferences(daily) })
   }
   setDefaultFolder(folder: string) {
     if (folder) validatePath(folder, true)
@@ -718,10 +728,15 @@ export class Notebook {
     const metadata = result.accepted.data
     const prior = this.snapshot.vault
     if (
+      !sameDaily(metadata.daily, prior.daily) ||
       metadata.defaultFolder !== prior.defaultFolder ||
       JSON.stringify(metadata.folders ?? []) !== JSON.stringify(prior.folders)
     )
-      this.updateVault({ folders: metadata.folders ?? [], defaultFolder: metadata.defaultFolder })
+      this.updateVault({
+        folders: metadata.folders ?? [],
+        defaultFolder: metadata.defaultFolder,
+        daily: metadata.daily,
+      })
     const { texts, accepted, conflicts } = result
     const { notes, rev, active } = this.snapshot
     const existing = new Map(notes.filter((n) => !n.trashed).map((n) => [keyForPath(n.path), n]))

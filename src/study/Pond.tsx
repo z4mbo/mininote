@@ -329,7 +329,8 @@ function scene(ctx: Canvas, t: number, dark: boolean, waves: Wave[]) {
   }
 }
 
-export function Pond() {
+export function Pond({ paused = false }: { paused?: boolean } = {}) {
+  const clock = useRef(0)
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const el = ref.current
@@ -338,7 +339,7 @@ export function Pond() {
     const reduced = matchMedia('(prefers-reduced-motion: reduce)')
     let last = 0,
       id = 0,
-      t = 0,
+      t = clock.current,
       visible = false,
       waves: Wave[] = []
     function paint() {
@@ -363,14 +364,19 @@ export function Pond() {
     function play() {
       cancelAnimationFrame(id)
       last = 0
-      if (!visible || document.hidden || reduced.matches) {
+      if (paused || !visible || document.hidden || reduced.matches) {
         paint()
         return
       }
       id = requestAnimationFrame(frame)
     }
     function ripple(e: PointerEvent) {
-      if (reduced.matches || !visible || (e.pointerType === 'touch' && e.type === 'pointermove'))
+      if (
+        paused ||
+        reduced.matches ||
+        !visible ||
+        (e.pointerType === 'touch' && e.type === 'pointermove')
+      )
         return
       if (e.type === 'pointermove' && t - (waves.at(-1)?.at ?? -1) < 0.34) return
       const r = el!.getBoundingClientRect()
@@ -398,6 +404,7 @@ export function Pond() {
     reduced.addEventListener('change', play)
     resize()
     return () => {
+      clock.current = t
       cancelAnimationFrame(id)
       io.disconnect()
       ro.disconnect()
@@ -407,6 +414,6 @@ export function Pond() {
       document.removeEventListener('visibilitychange', play)
       reduced.removeEventListener('change', play)
     }
-  }, [])
+  }, [paused])
   return <canvas aria-hidden="true" className="study-pond" width={w} height={h} ref={ref} />
 }

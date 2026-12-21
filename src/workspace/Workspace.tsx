@@ -44,6 +44,7 @@ import {
   X,
 } from 'lucide-react'
 import { ToolDock } from './ToolDock'
+import { dailyPlan, readDay } from '../core/days'
 import { starterFor } from '../core/starters'
 import { parseDeck } from '../study/decks'
 import { locate, type Passage } from '../ai/passage'
@@ -65,6 +66,7 @@ import { defaults, type Preferences, type Panel } from './types'
 import './workspace.css'
 import './writing.css'
 import './library.css'
+const Calendar = lazy(() => import('./Calendar'))
 const Typeset = lazy(() => import('../latex/Typeset'))
 const ShareDialog = lazy(() => import('../share/ShareDialog'))
 const Study = lazy(() => import('../study/Study').then((m) => ({ default: m.Study })))
@@ -224,6 +226,7 @@ export default function Workspace({ book }: { book: Notebook }) {
   const [menu, setMenu] = useState(false)
   const [destination, setDestination] = useState<string>()
   const [proposed, suggestName] = useState('')
+  const [dailyDate, setDailyDate] = useState<Date>()
   const [starter, setStarter] = useState<string>()
   const [panel, setPanel] = useState<Panel | null>(null)
   const [toast, setToast] = useState('')
@@ -415,13 +418,19 @@ export default function Workspace({ book }: { book: Notebook }) {
       /* use literal text */
     }
     if (!path) return
+    const day = kind === 'wiki' && readDay(path)
+    if (day) {
+      composeDay(day)
+      return
+    }
     const folder = dirname(path).replace(/^\/+|\/+$/g, '')
     create(
       folder && !folder.split('/').some((s) => s.startsWith('.')) ? folder : undefined,
       cleanTitle(basename(path)),
     )
   }
-  function create(path?: string, proposal = '', preset?: string) {
+  function create(path?: string, proposal = '', preset?: string, date?: Date) {
+    setDailyDate(date)
     setStarter(preset)
     suggestName(proposal)
     setDestination(path)
@@ -437,16 +446,25 @@ export default function Workspace({ book }: { book: Notebook }) {
         else editor.current?.commands.focus('end')
       })
   }
+  function composeDay(date: Date) {
+    const plan = dailyPlan(vault, notes, date)
+    if (plan.match) {
+      open(plan.match.id)
+      return
+    }
+    create(plan.folder, plan.key, plan.preset, date)
+  }
   function today() {
     const now = new Date()
-    const date = [
-      now.getFullYear(),
-      String(now.getMonth() + 1).padStart(2, '0'),
-      String(now.getDate()).padStart(2, '0'),
-    ].join('-')
-    const existing = notes.find((n) => n.path === 'Journal/' + date + '.md' && !n.trashed)
-    if (existing) open(existing.id)
-    else safe(() => open(book.create('Journal', date)))
+    const plan = dailyPlan(vault, notes, now)
+    if (plan.match) open(plan.match.id)
+    else if (plan.fields.length || plan.missing) composeDay(now)
+    else
+      safe(() => {
+        const entry = plan.create()
+        book.addNotes([entry])
+        created(entry.id, false)
+      })
   }
   function moveHistory(previous: boolean) {
     const stack = previous ? back : forward
@@ -603,6 +621,7 @@ export default function Workspace({ book }: { book: Notebook }) {
         askAI()
         setAI({ selection: '', vaultSearch: true })
       } else if (k === 'j' && note) toggleAI()
+      else if (e.code === 'KeyD' && e.altKey && !e.getModifierState('AltGraph')) show('calendar')
       else if (e.code === 'KeyS' && e.altKey && note && !desktop && !demo) show('share')
       else if (k === 'enter' && tex && !printing && !graph && !hasStudy && !ai) typesetPage()
       else if (k === 'k' || k === 'p') show('search')
@@ -693,6 +712,7 @@ export default function Workspace({ book }: { book: Notebook }) {
     if (params.get('new') === '1') create(undefined, '', starterFor(params.get('template'))?.slug)
     if (params.get('panel') === 'share' && note) show('share')
     if (params.get('panel') === 'sync') show('sync')
+    if (params.get('panel') === 'calendar') show('calendar')
     if (params.get('panel') === 'graph') setGraph(true)
     if (params.get('panel') === 'study') showStudy()
     if (params.get('panel') === 'notes') setDrawer(true)
@@ -1235,7 +1255,11 @@ export default function Workspace({ book }: { book: Notebook }) {
           {toast}
         </div>
       )}
-      {panel === 'share' && note ? (
+      {panel === 'calendar' ? (
+        <Suspense fallback={null}>
+          <Calendar {...actions} compose={composeDay} />
+        </Suspense>
+      ) : panel === 'share' && note ? (
         <Suspense fallback={null}>
           <ShareDialog
             key={note.id}
@@ -1250,6 +1274,7 @@ export default function Workspace({ book }: { book: Notebook }) {
           key={panel}
           {...actions}
           destination={destination}
+          dailyDate={panel === 'newNote' ? dailyDate : undefined}
           proposed={panel === 'newNote' ? proposed : ''}
           preset={panel === 'newNote' ? starter : undefined}
           created={created}

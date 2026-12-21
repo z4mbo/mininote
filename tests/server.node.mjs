@@ -36,6 +36,19 @@ test('rejects unsafe paths, duplicate names, and mismatched keys', () => {
     [{ ...f, hash: 'invalid' }],
   ])
     assert.throws(() => normalize({ schema: 1, files }))
+  const daily = { folder: 'Journal', template: 'Templates/Journal.md', cover: true }
+  assert.deepEqual(normalize({ schema: 1, files: [], daily }).daily, daily)
+  for (const settings of [
+    null,
+    1,
+    {},
+    { ...daily, cover: 3 },
+    { ...daily, folder: 'Templates' },
+    { ...daily, folder: '../Private' },
+    { ...daily, template: 'Templates/../../secret.md' },
+  ]) {
+    assert.throws(() => normalize({ schema: 1, files: [], daily: settings }))
+  }
   const key = generateKey()
   assert.equal(authorize('Bearer ' + key, [digest(key)]), digest(key))
   assert.equal(authorize('Bearer ' + key, [digest('a')]), undefined)

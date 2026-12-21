@@ -156,7 +156,7 @@ export function transport(config: Connection, signal: AbortSignal) {
       const response = await send(
         'vault',
         { 'Content-Type': 'application/json', 'If-Match': etag },
-        JSON.stringify({ ...data, portable: true }),
+        JSON.stringify({ ...data, portable: true, hasDaily: true }),
       )
       return tag(response.etag)
     },
@@ -191,7 +191,7 @@ export async function exchange(
   signal: AbortSignal,
   unchanged: () => boolean,
   media: ReturnType<Notebook['syncImages']>,
-  vault: Pick<Vault, 'defaultFolder' | 'folders'>,
+  vault: Pick<Vault, 'defaultFolder' | 'folders' | 'daily'>,
 ) {
   const server = transport(config, signal)
   const remote = await server.read(last)
@@ -216,6 +216,7 @@ export async function exchange(
     files,
     folders: vault.folders,
     defaultFolder: vault.defaultFolder,
+    daily: vault.daily,
   })
   const { data, conflicts } = merge(last?.data ?? empty, local, remote.data)
   const known = new Set<string>()

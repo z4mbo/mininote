@@ -111,6 +111,28 @@ export function normalize(data) {
   }
   if (data.defaultFolder !== undefined && data.defaultFolder !== '')
     result.defaultFolder = folder(data.defaultFolder)
+  if (data.daily !== undefined) {
+    const prefs = data.daily
+    if (
+      !prefs ||
+      typeof prefs.folder !== 'string' ||
+      /^templates(?:\/|$)/i.test(prefs.folder) ||
+      typeof prefs.template !== 'string' ||
+      typeof prefs.cover !== 'boolean'
+    )
+      throw fail(400)
+    if (
+      prefs.template &&
+      !/^[a-z-]{1,48}$/.test(prefs.template) &&
+      !(/^templates\/.+\.md$/i.test(prefs.template) && validPath(prefs.template))
+    )
+      throw fail(400)
+    result.daily = {
+      folder: prefs.folder ? folder(prefs.folder) : '',
+      template: prefs.template,
+      cover: prefs.cover,
+    }
+  }
   if (Buffer.byteLength(JSON.stringify(result)) > maxList - 32) throw fail(413)
   return result
 }
@@ -271,18 +293,27 @@ export function vaultHandler(resolve, origins = []) {
         let next = normalize(input)
         // The first desktop preview understands Markdown and covers only.
         // Preserve fields that those clients cannot send back during an edit.
-        if (input.portable !== true) {
+        if (input.portable !== true || input.hasDaily !== true) {
           const current = await store.read()
           if (current.etag !== expected) throw fail(412)
           const prior = new Map(current.data.files.map((f) => [keyFor(f.path), f]))
           next = normalize({
             ...next,
-            folders: next.folders ?? current.data.folders,
-            defaultFolder: next.defaultFolder ?? current.data.defaultFolder,
-            files: next.files.map((f) => {
-              const old = prior.get(keyFor(f.path))
-              return { ...f, reviews: f.reviews ?? old?.reviews, images: f.images ?? old?.images }
-            }),
+            daily: next.daily ?? current.data.daily,
+            folders: input.portable ? next.folders : (next.folders ?? current.data.folders),
+            defaultFolder: input.portable
+              ? next.defaultFolder
+              : (next.defaultFolder ?? current.data.defaultFolder),
+            files: input.portable
+              ? next.files
+              : next.files.map((f) => {
+                  const old = prior.get(keyFor(f.path))
+                  return {
+                    ...f,
+                    reviews: f.reviews ?? old?.reviews,
+                    images: f.images ?? old?.images,
+                  }
+                }),
           })
         }
         const etag = await store.commit(expected, next)

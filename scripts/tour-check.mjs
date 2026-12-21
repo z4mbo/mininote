@@ -23,6 +23,7 @@ try {
         'edit',
         'scan',
         'graph',
+        'study',
         'card',
         'quiz',
         'template',

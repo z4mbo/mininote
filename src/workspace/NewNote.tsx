@@ -21,6 +21,7 @@ import {
   templateFields,
   templatesOf,
 } from '../core/templates'
+import { dailyPreferences } from '../core/days'
 import { message } from '../core/store'
 import { makeNote, type Note } from '../core/model'
 import { starters, starterFor } from '../core/starters'
@@ -31,6 +32,7 @@ type Props = WorkspaceActions & {
   destination?: string
   proposed?: string
   preset?: string
+  dailyDate?: Date
   created: (id: string, untitled: boolean) => void
   source?: Note
   saveTemplate: boolean
@@ -42,6 +44,7 @@ export function NewNote({
   open,
   notify,
   destination,
+  dailyDate,
   proposed = '',
   preset,
   created,
@@ -60,12 +63,12 @@ export function NewNote({
   const [custom, setCustom] = useState(false)
   const [remember, makeDefault] = useState(false)
   const [template, choose] = useState(preset ?? '')
-  const [art, illustrate] = useState(true)
+  const [art, illustrate] = useState(dailyDate ? (vault.daily?.cover ?? true) : true)
   const [copiedCover, setCopiedCover] = useState<string>()
   const [vars, update] = useState<Record<string, string>>({})
   const [error, warn] = useState('')
   const [confirm, remove] = useState<string>()
-  const templates = templatesOf(notes)
+  const templates = templatesOf(notes).filter((n) => !dailyDate || !isTex(n.path))
   const starter = starterFor(template)
   const customTemplate = templates.find((n) => n.id === template)
   const selected =
@@ -74,7 +77,7 @@ export function NewNote({
       : starter
         ? { path: starter.label + '.md', text: starter.text, cover: starter.art, coverY: undefined }
         : customTemplate
-  const hint = starter ? fillTemplate(starter.title, '', folder, {}) : ''
+  const hint = starter ? fillTemplate(starter.title, '', folder, {}, dailyDate) : ''
   function chooseTemplate(value: string) {
     choose(value)
     update({})
@@ -106,7 +109,7 @@ export function NewNote({
         mode === 'template'
           ? pattern
           : selected
-            ? fillTemplate(selected.text, finalName, target, vars)
+            ? fillTemplate(selected.text, finalName, target, vars, dailyDate)
             : format === '.tex'
               ? beginArticle(finalName)
               : ''
@@ -123,6 +126,14 @@ export function NewNote({
         text,
         artwork?.cover ? { cover: artwork.cover, coverY: artwork.coverY } : {},
       )
+      const daily =
+        mode === 'create' && dailyDate
+          ? dailyPreferences({
+              folder: target,
+              template: customTemplate?.path ?? starter?.slug ?? '',
+              cover: art,
+            })
+          : undefined
       book.addNotes([next])
       const id = next.id
       if (mode === 'template') {
@@ -135,7 +146,10 @@ export function NewNote({
         notify('Template saved · ' + finalName)
         return
       }
-      if (remember) book.setDefaultFolder(target)
+      if (remember) {
+        if (daily) book.setDaily(daily)
+        else book.setDefaultFolder(target)
+      }
       created(id, !name.trim() && !hint)
     } catch (e) {
       warn(message(e))
@@ -274,7 +288,7 @@ export function NewNote({
       </Dialog>
     )
   return (
-    <Dialog title="New note" close={close} className="compose">
+    <Dialog title={dailyDate ? 'New daily note' : 'New note'} close={close} className="compose">
       <form
         className="form"
         onSubmit={(e) => {
@@ -286,6 +300,7 @@ export function NewNote({
           <input
             aria-label="New note title"
             data-focus
+            readOnly={!!dailyDate}
             placeholder={hint || 'Untitled'}
             maxLength={136}
             value={name}
@@ -296,7 +311,7 @@ export function NewNote({
             <ChevronDown size={11} />
             <select
               aria-label="File format"
-              disabled={!!selected}
+              disabled={!!selected || !!dailyDate}
               value={format}
               onChange={(e) => {
                 changeFormat(e.target.value === '.tex')
@@ -340,14 +355,14 @@ export function NewNote({
             }}
           />
         </div>
-        {(custom || folder !== (vault.defaultFolder ?? '')) && (
+        {(dailyDate || custom || folder !== (vault.defaultFolder ?? '')) && (
           <label className="remember-path">
             <input
               type="checkbox"
               checked={remember}
               onChange={(e) => makeDefault(e.target.checked)}
             />
-            Use this folder by default
+            {dailyDate ? 'Use these settings for daily notes' : 'Use this folder by default'}
           </label>
         )}
         <div className="compose-line">
@@ -438,7 +453,7 @@ export function NewNote({
                 <FileText size={14} />
                 Preview <ChevronDown size={13} />
               </summary>
-              <pre>{fillTemplate(selected.text, base, folder, vars)}</pre>
+              <pre>{fillTemplate(selected.text, base, folder, vars, dailyDate)}</pre>
               {starter && (
                 <button
                   className="pattern-duplicate"

@@ -42,6 +42,7 @@ const shortcutRows = [
   ['Save now', mod + 'S'],
   ...(!desktop ? [['Share note', mod + 'Alt+S']] : []),
   ['Study', mod + 'Shift+L'],
+  ['Calendar', mod + 'Alt+D'],
   ['Toggle sidebar', mod + '\\'],
   ['Toggle Markdown', mod + 'Shift+E'],
   ['Focus mode', mod + 'Shift+F'],

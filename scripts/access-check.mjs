@@ -17,6 +17,9 @@ const targets = {
   ai: '/app?panel=ai',
   notes: '/app?panel=notes',
   search: '/app',
+  calendar: '/app?panel=calendar',
+  daily: '/app?panel=calendar',
+  dailyDefaults: '/app?panel=calendar',
   study: '/app?panel=study',
   studyAI: '/app?panel=study',
   studyFrom: '/app?panel=study',
@@ -53,6 +56,9 @@ try {
         const study = path.endsWith('panel=study')
         if (!study && !['home', 'guide', 'graph'].includes(name))
           await p.locator('.prose').first().waitFor()
+        if (path.endsWith('panel=calendar')) await p.locator('.calendar-agenda').waitFor()
+        if (name === 'daily') await p.getByText('Write an entry').click()
+        if (name === 'dailyDefaults') await p.getByLabel('Daily note settings').click()
         if (name === 'graph') await p.locator('.graph-canvas').waitFor()
         if (study) await p.locator('.study-library').waitFor()
         if (name === 'schedule') await p.getByRole('button', { name: 'Review schedule' }).click()

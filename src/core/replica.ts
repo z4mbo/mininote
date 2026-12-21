@@ -1,3 +1,4 @@
+import { sameDaily } from './days'
 import { mergeReviews, sameReviews } from '../study/reviews'
 import type { Shelf } from './db'
 import type { Note, Snapshot, Vault } from './model'
@@ -28,6 +29,8 @@ function settings(base: Vault, local: Vault, saved: Vault): Vault {
     if (local[key] !== base[key] && local[key] !== saved[key])
       Object.assign(prefs, { [key]: local[key] })
   }
+  if (!sameDaily(local.daily, base.daily) && !sameDaily(local.daily, saved.daily))
+    prefs.daily = local.daily
   // An unrelated focus or selection change can never reconnect a device
   // after a disconnect in another window.
   if (local.connection?.id !== base.connection?.id && saved.connection?.id === base.connection?.id)

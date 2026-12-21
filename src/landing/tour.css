@@ -286,6 +286,78 @@
     transform: translateX(42px);
   }
 }
+.tour-pond {
+  width: min(79%, 680px);
+  margin: auto;
+  animation: arrive 0.48s var(--ease);
+}
+.tour-pond .study-intro {
+  min-height: clamp(195px, 29cqw, 310px);
+  padding-bottom: 0;
+}
+.tour-pond .study-today h2 {
+  font: 450 clamp(50px, 7cqw, 76px)/1 var(--display);
+  letter-spacing: -0.06em;
+  margin: 19px 0 25px -3px;
+}
+.tour-pond .study-today .study-go {
+  background: var(--ink);
+  border-radius: 100px;
+  padding: 11px 20px;
+  box-shadow: none;
+}
+.tour-pond .deck-row {
+  border-top: 1px solid var(--line);
+  border-bottom: 0;
+  animation: arrive 0.55s 0.16s both var(--ease);
+}
+.tour-pond .deck-row:last-child {
+  animation-delay: 0.26s;
+}
+.tour-pond .deck-row .deck-start {
+  display: flex;
+  align-items: center;
+  padding: clamp(15px, 2.1cqw, 23px) 0;
+}
+.tour-pond .deck-row .deck-name small {
+  font-size: 13px;
+}
+.tour-pond .deck-row .deck-name strong {
+  font-size: clamp(20px, 3cqw, 25px);
+}
+@container (max-width:660px) {
+  .demo .tour-pond {
+    width: calc(100% - 44px);
+  }
+  .demo .tour-pond .study-today .study-go {
+    font-size: 12px;
+    padding: 8px 12px;
+    gap: 6px;
+  }
+  .demo .tour-pond .study-today h2 {
+    margin-block: 15px 19px;
+  }
+  .demo .tour-pond .study-intro .study-pond {
+    right: -9%;
+    width: 64%;
+    top: 40%;
+  }
+  .demo .tour-pond .deck-row .deck-start {
+    gap: 16px;
+  }
+  .demo .tour-study .card-face {
+    padding: 60px 16px;
+  }
+  .demo .tour-study .card-face small {
+    top: 22px;
+  }
+  .demo .tour-study .card-face > span:not(.sr-only) {
+    font-size: clamp(19px, 6.6cqw, 26px);
+  }
+  .demo .tour-study .pronunciation span {
+    font-size: clamp(17px, 6cqw, 26px);
+  }
+}
 .tour-study {
   display: flex;
   align-items: center;
@@ -310,7 +382,7 @@
   margin-bottom: 24px;
 }
 .tour-study .study-card {
-  min-height: clamp(224px, 30cqw, 340px);
+  min-height: clamp(248px, 30cqw, 345px);
   animation: turn-card 0.7s 1.65s both var(--ease);
 }
 .tour-grades {
@@ -332,11 +404,17 @@
 .tour-right {
   animation: quiz-choice 0.4s 1.5s both;
 }
+.demo .quiz-step p {
+  font-size: 14px;
+  color: var(--secondary);
+  line-height: 1.55;
+  margin-top: 16px;
+}
 .tour-right > svg,
 .demo .quiz-step p {
   animation: arrive 0.4s 1.53s both var(--ease);
 }
-.tour-study .card-face > span,
+.tour-study .card-face > span:not(.sr-only),
 .tour-study .quiz-step h2 {
   font-size: clamp(25px, 3.8cqw, 37px);
 }

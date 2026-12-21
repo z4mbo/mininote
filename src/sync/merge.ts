@@ -1,3 +1,5 @@
+import { dailyPreferences, sameDaily } from '../core/days'
+import type { Daily } from '../core/model'
 import { mergeReviews, sameReviews, validReview } from '../study/reviews'
 import type { RecordBook } from '../study/decks'
 import {
@@ -29,6 +31,7 @@ export interface Manifest {
   files: FileInfo[]
   folders?: string[]
   defaultFolder?: string
+  daily?: Daily
 }
 export type ChangeSet = { data: Manifest; conflicts: Map<string, string> }
 const invalid = () =>
@@ -123,6 +126,10 @@ export function validate(data: Manifest): Manifest {
     if (!Array.isArray(data.folders) || data.folders.length > 4000) throw invalid()
     if (data.folders.length) result.folders = [...new Set(data.folders.map(folder))].sort()
   }
+  if (data.daily !== undefined) {
+    result.daily = dailyPreferences(data.daily)
+    if (result.daily.folder) folder(result.daily.folder)
+  }
   if (data.defaultFolder !== undefined && data.defaultFolder !== '')
     result.defaultFolder = folder(data.defaultFolder)
   return result
@@ -148,6 +155,7 @@ export function same(a?: FileInfo, b?: FileInfo) {
 }
 export function equivalent(a: Manifest, b: Manifest) {
   return (
+    sameDaily(a.daily, b.daily) &&
     a.defaultFolder === b.defaultFolder &&
     JSON.stringify(a.folders ?? []) === JSON.stringify(b.folders ?? []) &&
     a.files.length === b.files.length &&
@@ -218,5 +226,6 @@ export function merge(base: Manifest, local: Manifest, remote: Manifest): Change
   const folders = [...new Set([...(local.folders ?? []), ...(remote.folders ?? [])])]
   const defaultFolder =
     local.defaultFolder === base.defaultFolder ? remote.defaultFolder : local.defaultFolder
-  return { data: validate({ schema: 1, files, folders, defaultFolder }), conflicts }
+  const daily = sameDaily(local.daily, base.daily) ? (remote.daily ?? local.daily) : local.daily
+  return { data: validate({ schema: 1, files, folders, defaultFolder, daily }), conflicts }
 }

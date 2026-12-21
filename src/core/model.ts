@@ -14,6 +14,11 @@ export interface Note extends FileRecord {
   // Last acknowledged disk content. Never overwrite a file that has changed since this snapshot.
   disk?: { path: string; text: string }
 }
+export interface Daily {
+  folder: string
+  template: string
+  cover: boolean
+}
 export interface Vault {
   id: string
   name: string
@@ -24,6 +29,7 @@ export interface Vault {
   nativePath?: string
   selected?: string
   defaultFolder?: string
+  daily?: Daily
   updateLinks?: boolean
   connection?: { id: string; origin: string; mode: 'cloud' | 'self' }
 }

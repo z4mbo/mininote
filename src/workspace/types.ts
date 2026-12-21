@@ -5,6 +5,7 @@ export type Panel =
   | 'share'
   | 'newNote'
   | 'templates'
+  | 'calendar'
   | 'saveTemplate'
   | 'aiSettings'
   | 'search'

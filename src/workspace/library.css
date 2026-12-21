@@ -91,6 +91,13 @@
   padding: 0 9px;
   gap: 7px;
 }
+.quick-create .calendar-open.icon-button {
+  flex: none;
+  padding: 0;
+  width: 33px;
+  min-width: 30px;
+  margin-left: -7px;
+}
 .quick-create button + button {
   justify-content: center;
 }

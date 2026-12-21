@@ -359,6 +359,13 @@ export function Sidebar({
             <CalendarDays size={15} />
             Today
           </button>
+          <IconButton
+            className="calendar-open"
+            label="Calendar"
+            icon={ChevronDown}
+            size={15}
+            onClick={() => show('calendar')}
+          />
         </div>
       </div>
       <nav className="side-nav" aria-label="Notes" onKeyDown={moveCursor}>

@@ -25,6 +25,8 @@ import {
 import { thread } from '../core/thread'
 import { starters } from '../core/starters'
 import { coverUrl } from '../core/catalog'
+import { Pond } from '../study/Pond'
+import { Horizon } from '../study/Horizon'
 import { Ink } from '../ai/Ink'
 import { starterNotes } from '../core/starter'
 import { makeNote } from '../core/model'
@@ -42,8 +44,9 @@ const frames = [
   ['edit', 'Review an AI edit', 3000],
   ['scan', 'Turn ideas into linked notes', 4000],
   ['graph', 'Follow the connections in Graph', 4200],
+  ['study', 'Come back for a daily review', 3050],
   ['card', 'Make flashcards from your notes', 3600],
-  ['quiz', 'Check what you remember', 3300],
+  ['quiz', 'Check what you remember', 3820],
   ['template', 'Start again with your own template', 3000],
   ['together', 'Write together in a shared workspace', 4200],
   ['sync', 'Take your files to another device', 3600],
@@ -264,6 +267,40 @@ function Page({ scene }: { scene: Scene }) {
   )
 }
 
+const greeting = 'How do you say “good morning” politely?'
+function PondScene({ paused }: { paused: boolean }) {
+  return (
+    <div className="tour-pond">
+      <div className="study-intro">
+        <Pond paused={paused} />
+        <div className="study-today">
+          <time>Saturday, April 4</time>
+          <h2>Study</h2>
+          <span className="button primary study-go">
+            Review 5 cards <ArrowRight />
+          </span>
+        </div>
+      </div>
+      {['Japanese phrases', 'Kyoto in spring'].map((name, i) => (
+        <div className="deck-row" key={name}>
+          <div className="deck-start">
+            <span className={'deck-print ' + (i ? 'sheet' : 'stack')}>
+              <span>
+                <img src={coverUrl(i ? 'kyoto' : 'satta', true)} alt="" />
+              </span>
+            </span>
+            <span className="deck-name">
+              <strong>{name}</strong>
+              <small>{i ? '5 questions' : '5 cards · 5 due today'}</small>
+            </span>
+            <ChevronRight className="deck-chevron" size={16} />
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 function Cards({ quiz }: { quiz: boolean }) {
   return (
     <div className="tour-study">
@@ -276,7 +313,9 @@ function Cards({ quiz }: { quiz: boolean }) {
           <span>1 / 5</span>
         </div>
         <div className="progress-track">
-          <div style={{ width: '20%' }} />
+          {[0, 1, 2, 3, 4].map((i) => (
+            <i key={i} className={i === 0 ? 'complete' : ''} />
+          ))}
         </div>
         {quiz ? (
           <div className="quiz-step">
@@ -292,19 +331,22 @@ function Cards({ quiz }: { quiz: boolean }) {
           </div>
         ) : (
           <div className="practice-step">
-            <div className="study-card">
-              <span className="card-face">
-                <small>Question</small>
-                <span>How do you say “good morning” politely?</span>
-              </span>
-              <span className="card-face card-back">
-                <small>Answer</small>
-                <span>
-                  おはようございます
-                  <br />
-                  Ohayō gozaimasu
+            <div className="card-stack">
+              <div className="study-card">
+                <span className="card-face">
+                  <Horizon question={greeting} />
+                  <small>Question</small>
+                  <span>{greeting}</span>
                 </span>
-              </span>
+                <span className="card-face card-back">
+                  <Horizon question={greeting} />
+                  <small>Answer</small>
+                  <span className="pronunciation">
+                    <span lang="ja">おはようございます</span>
+                    <em>Ohayō gozaimasu</em>
+                  </span>
+                </span>
+              </div>
             </div>
             <div className="tour-grades">
               {['Again', 'Hard', 'Good', 'Easy'].map((t) => (
@@ -448,6 +490,8 @@ export default function Example() {
         <div className={'workspace demo frame-' + scene} data-scene={scene}>
           {scene === 'graph' ? (
             <Graph current={linked[0]} notes={linked} open={blank} close={blank} />
+          ) : scene === 'study' ? (
+            <PondScene paused={!visible || paused} />
           ) : scene === 'together' ? (
             <SharedPage />
           ) : scene === 'card' || scene === 'quiz' ? (

@@ -80,6 +80,15 @@ const scenes = {
   studySaved: [1150, 790, '/app?panel=study'],
   studyQuizDark: [1150, 820, '/app?panel=study'],
   studyCardDark: [1150, 820, '/app?panel=study'],
+  calendarEntry: [1120, 790, '/app?panel=calendar'],
+  calendarEntryPhone: [390, 810, '/app?panel=calendar'],
+  calendar: [1220, 860, '/app?panel=calendar'],
+  calendarPhone: [390, 844, '/app?panel=calendar'],
+  calendarMini: [320, 600, '/app?panel=calendar'],
+  calendarDark: [1150, 770, '/app?panel=calendar'],
+  calendarApril: [1200, 820, '/app?panel=calendar'],
+  calendarCompose: [1150, 820, '/app?panel=calendar'],
+  calendarOptions: [1150, 820, '/app?panel=calendar'],
   study: [1440, 910, '/app?panel=study'],
   studyCard: [1320, 870, '/app?panel=study'],
   coverStudio: [1360, 911, '/app'],
@@ -168,6 +177,41 @@ try {
       await document.fonts.ready
       await Promise.all([...document.images].map((img) => img.decode().catch(() => {})))
     })
+    if (name.startsWith('calendar')) {
+      page.setDefaultTimeout(4800)
+      await page.locator('.calendar-agenda').waitFor()
+      if (name === 'calendarApril' || name === 'calendarCompose') {
+        await page.locator('.calendar [type=date]').fill('2026-04-04')
+        await page.locator('.calendar-days .selected[data-date="2026-04-04"]').waitFor()
+      }
+      if (name === 'calendarCompose') {
+        await page.getByText('Write an entry').click()
+        await page.locator('#template').selectOption('daily-journal')
+      }
+      if (name.startsWith('calendarEntry')) {
+        await page.locator('.calendar [type=date]').fill('2026-04-04')
+        await page.getByText('Write an entry').click()
+        await page.locator('#template').selectOption('daily-journal')
+        await page.getByRole('button', { name: 'Create note', exact: true }).click()
+        await page.locator('.paper .prose').getByText('One small thing I noticed').click()
+        await page.keyboard.press('End')
+        await page.keyboard.press('Enter')
+        await page.keyboard.type(
+          'I found a cherry blossom on my sleeve and pressed it between two pages on the train home.',
+        )
+        await page.keyboard.press('Control+Alt+d')
+        await page.locator('.calendar [type=date]').fill('2026-04-04')
+        await page.locator('.calendar-entry').waitFor()
+        await page.locator('.calendar-when').click()
+      }
+      if (name === 'calendarOptions') {
+        await page.getByRole('button', { name: 'Daily note settings' }).click()
+        await page.getByLabel('Daily note template').selectOption('daily-journal')
+      }
+      await page.evaluate(async () => {
+        await Promise.all([...document.images].map((img) => img.decode().catch(() => {})))
+      })
+    }
     if (name.startsWith('recall')) {
       page.setDefaultTimeout(4400)
       await page.keyboard.press('Control+Shift+j')

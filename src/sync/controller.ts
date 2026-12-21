@@ -1,3 +1,4 @@
+import { sameDaily } from '../core/days'
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { storage } from '../core/db'
 import type { Vault } from '../core/model'
@@ -67,6 +68,7 @@ class SyncSession {
       return (
         this.active() &&
         now.notes === notes &&
+        sameDaily(now.vault.daily, vault.daily) &&
         now.vault.defaultFolder === vault.defaultFolder &&
         now.vault.folders === vault.folders &&
         book.availableForSync()
@@ -134,6 +136,7 @@ class SyncSession {
       const now = this.book.state()
       if (
         now.notes === last.notes &&
+        sameDaily(now.vault.daily, last.vault.daily) &&
         now.vault.defaultFolder === last.vault.defaultFolder &&
         now.vault.folders === last.vault.folders
       )

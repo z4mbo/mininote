@@ -1,3 +1,4 @@
+import { dailyPreferences } from './days'
 import { cardId, parseDeck, progressId, type Progress, type RecordBook } from '../study/decks'
 import { archiveLimit, mediaLimit, metaPath, runZip, type Files } from './archive'
 import { assetKey, imageMime, linkedImages, picture, pictureLimit } from './assets'
@@ -32,6 +33,7 @@ interface Metadata {
   format: 1
   folders: string[]
   defaultFolder?: string
+  daily?: Vault['daily']
   selected?: string
   notes: Details[]
 }
@@ -133,6 +135,7 @@ export async function makeArchive(book: Notebook) {
     format: 1,
     folders: vault.folders,
     defaultFolder: vault.defaultFolder,
+    daily: vault.daily,
     selected: active.find((n) => n.id === vault.selected)?.path,
     notes: details,
   }
@@ -170,6 +173,7 @@ export async function restoreArchive(file: File) {
     name: cleanTitle(file.name.replace(/\.zip$/i, '')) + ' · restored',
     folders,
   }
+  if (meta.daily !== undefined) vault.daily = dailyPreferences(meta.daily)
   if (meta.defaultFolder) vault.defaultFolder = validatePath(meta.defaultFolder, true)
   const details = new Map(meta.notes.map((row) => [validatePath(row.path), row]))
   const notes: Note[] = []

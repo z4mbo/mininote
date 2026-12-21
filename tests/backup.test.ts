@@ -36,6 +36,8 @@ describe('portable vault archives', () => {
       makeNote('Deleted.md', 'secret text', { trashed: 1 }),
     ])
     book.setDefaultFolder('Science')
+    const daily = { folder: 'Diario', template: 'daily-journal', cover: false }
+    book.setDaily(daily)
     const score = schedule(undefined, 'good')
     const id = book.state().vault.id
     await storage.set('study:' + id, {
@@ -64,6 +66,7 @@ describe('portable vault archives', () => {
       name: 'My vault · restored',
       kind: 'browser',
       defaultFolder: 'Science',
+      daily,
     })
     expect(vault.connection).toBeUndefined()
     const restored = notes.find((n) => n.path === deck.path)!
