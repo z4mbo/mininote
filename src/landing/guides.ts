@@ -195,7 +195,7 @@ export const guides: Record<Starter['slug'], Guide> = {
       ],
       [
         'Use the date as a starting point',
-        'Select Journal in New note. It suggests today’s date for the filename and adds the local time to the entry. Choose a Journal folder and make it your default if this is where most of your notes begin.',
+        'Open Calendar from the arrow beside Today. Choose a date, select Write an entry and pick Journal. Set a folder and save these settings for daily notes. Tomorrow, Today will open your next page with the same prompts.',
       ],
       [
         'Follow a small detail',
@@ -232,7 +232,7 @@ export const guides: Record<Starter['slug'], Guide> = {
     steps: [
       [
         'Give the day one page',
-        'Choose Today in New note to start with a dated daily plan. Pick the folder where you want these pages to collect. Add one task you can finish before the day gets crowded.',
+        'In Notes, open the arrow beside Today. Choose Daily note settings, then pick Daily plan and the folder where these pages belong. Open Today to write down one task you can finish before the day gets crowded.',
       ],
       [
         'Capture the loose ends',
@@ -244,7 +244,7 @@ export const guides: Record<Starter['slug'], Guide> = {
       ],
       [
         'Close the day',
-        'Check off what you finished. Move just the unfinished items you still care about into Carry forward. Start tomorrow’s page with the smallest one. Search by date or a project name if you need to retrace a decision.',
+        'Check off what you finished. Move just the unfinished items you still care about into Carry forward. Start tomorrow’s page with the smallest one. Link a date with [[2026-04-04]] to find that note in Calendar beside the day’s entry.',
       ],
     ],
     extra: [

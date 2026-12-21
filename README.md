@@ -1,29 +1,86 @@
-# Mininote
+<div align="center">
 
-A local-first Markdown notebook for the web, Windows, macOS and Linux. Write in blocks, connect pages, or edit the source. Your notes stay ordinary Markdown files.
+# mininote
 
-> This is a development preview. Back up your vault before trying it on existing notes.
+A quiet place to write, connect ideas and remember what you learn.<br>
+A local-first second brain in Markdown and LaTeX.
 
-![Ink on paper](public/hero.webp)
+[Open the web app](https://mininote.imbored.fun/app) · [Watch the tour](https://mininote.imbored.fun/) · [Download for desktop](https://github.com/z4mbo/mininote/releases) · [Host your own vault](server/README.md)
 
-## Start locally
+</div>
 
-Use Node.js 24 and npm. Run `npm ci`, then `npm run dev`. Open the URL printed by Vite. The landing page includes a disposable demo. Your own notebook lives at `/app`.
+![Mininote showing a Kyoto travel note with linked pages, a checklist and a cherry blossom cover](docs/images/app.png)
 
-For the desktop app, install [Tauri's system prerequisites](https://v2.tauri.app/start/prerequisites/) and Rust. Run `npm run desktop` for development or `npm run desktop:build` for installers.
+Mininote opens on the page. Type `/` for blocks, `[[` for a connection, or switch to Markdown source. You can use a folder of plain files, keep a notebook in your browser or sync through a server you control. No account is needed for personal notes.
 
-## Storage
+**Desktop preview** · Windows x64, universal macOS and Linux x86-64. The installers are unsigned and the Mac build is not notarized. Your OS may block them. Compare the download with the release’s `SHA256SUMS.txt`. Try a copy of an existing vault first.
 
-- The web app starts in IndexedDB. Export your vault before clearing site data. Chrome and Edge support a folder picker for direct file access.
-- The desktop app uses a dedicated Mininote folder under Documents by default. Choose a different vault in the top-left menu.
-- Mininote stores working copies and up to 20 local revisions per note in the app profile. Recoverable disk copies are placed under `.mininote/trash/`. This is not a substitute for backups.
-- Individual UTF-8 notes are limited to 2 MiB. Folder scanning supports up to 4,000 Markdown files and 64 MiB total. Hidden folders and unsupported files are skipped.
-- Rich editing serializes Markdown and can normalize formatting. Source mode preserves syntax outside the supported block set.
+## Start with one page
 
-## Development
+- **[Build a second brain](https://mininote.imbored.fun/uses/second-brain)** · Select a phrase and link it to a new note. Graph → Paths shows the sentences connecting two pages.
+- **[Learn something](https://mininote.imbored.fun/uses/study-notes)** · Make a quiz, review due cards and turn mistakes into flashcards. Save sets as Markdown. Open the source passage if an answer surprises you.
+- **[Keep a journal](https://mininote.imbored.fun/uses/daily-journal)** · Choose a date in Calendar and give entries their own template. Link a day from anywhere with `[[2026-04-04]]`.
+- **[Plan a day](https://mininote.imbored.fun/uses/daily-notes)** · Pick Today in Notes to open that date’s page. Search for `has:todo` to find unfinished lists.
+- **[Collect recipes](https://mininote.imbored.fun/uses/recipe-book)** or **[keep a reading log](https://mininote.imbored.fun/uses/book-notes)** · Start with a built-in template or write your own in `Templates/`. Use `{{date}}`, `{{title}}`, `{{folder}}` and custom fields such as `{{Author}}`.
+- **Write mathematics** · Use `$…$` and `$$…$$` in Markdown. Choose **LaTeX article** for a full `.tex` document. The optional [Siglum](https://github.com/SiglumProject/siglum) download is about 55 MB. Compile a single file locally with pdfLaTeX, click a word to find its source line and export a PDF. External files, shell commands and arbitrary packages are unsupported.
 
-Run `npm run build` for the type-checked production build and `cargo test --manifest-path src-tauri/Cargo.toml` for file-system tests. Please keep contributions focused, include tests where applicable, and leave all credentials, personal vaults and local caches outside Git.
+| Follow an idea                                                                                      | Choose what to link                                                                              |
+| --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| ![A path through three connected notes with an excerpt from the source](docs/images/graphTrail.png) | ![Mininote showing proposed keywords alongside the original text](docs/images/scan.png)          |
+| **Review what you learned**                                                                         | **Find a day in your journal**                                                                   |
+| ![A daily study queue with two illustrated review sets](docs/images/studyMotion.png)                | ![A selected date, a journal passage and a link back to its file](docs/images/calendarEntry.png) |
+
+## Files and sync
+
+The desktop app starts in **Documents → Mininote**. To use another folder, open **Notes → vault name → Local → Open folder**. On the web the default vault lives in IndexedDB. Chrome and Edge also support direct folder access. Allow the folder again if the browser asks. The hosted web editor can work offline once Settings shows it is ready.
+
+| What you want                               | Where to go                                                                                                                                                                                         |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Back up or restore                          | Notes → vault name → Import & backup. Restore creates a separate local vault.                                                                                                                       |
+| Use an existing folder on multiple machines | Connect the first copy to [your server](server/README.md) or an invited Cloud vault. On other devices use the same address and sync key to open a separate vault.                                   |
+| Publish one note                            | In the web editor choose Share → Publish. A read-only snapshot stays the same until you update or revoke it. Anyone with its link can read it.                                                      |
+| Edit with other people                      | Open [Shared workspaces](https://mininote.imbored.fun/app/shared). Sign in with a passkey, add a page and invite collaborators. A copied page is independent of the original in your private vault. |
+| Use hosted sync                             | Mininote Cloud is an invitation-only preview. Early access collects requests. Payments are off.                                                                                                     |
+
+Automatic sync runs while the vault is open and resumes on startup, focus and reconnection. Compare any conflict copies before removing one. A server operator can read synced content. **Sync is not end-to-end encrypted.** Local files, browser data and ZIP backups also need protection. Read the [privacy and security notes](SECURITY.md) before sharing.
+
+Mininote supports up to 4,000 UTF-8 Markdown or TeX files, 2 MiB each and 64 MiB total text. Rich editing can normalize Markdown. Use source mode for syntax you need to preserve. Back up before opening an existing Obsidian vault. Mininote ignores hidden directories and does not run plugins from a vault.
+
+## Optional AI
+
+Ask AI can propose a grammar edit, draft a note, extract linked topics or make study materials. **Ask your vault** first looks for matching passages on this device. Choose the sources to include, review the answer and follow its citations. Local keyword suggestions and practice generation work without a provider.
+
+Use a personal API key for OpenAI, Anthropic, Google Gemini, xAI, Kimi, DeepSeek, Mistral or OpenRouter. Keys stay in memory for the session. A provider can charge for requests. Some providers restrict browser requests, so try the desktop client if a request is blocked. Ollama and supported browser models are also available. The desktop ChatGPT connection uses a signed-in [Codex app server](https://developers.openai.com/codex/app-server/). **My chat app** lets you copy a prompt and paste back a reply by hand.
+
+## At the keyboard
+
+Use Command in place of Ctrl on macOS.
+
+| Action                                         | Shortcut                                    |
+| ---------------------------------------------- | ------------------------------------------- |
+| New note · Find a note                         | `Ctrl Shift M` · `Ctrl K`                   |
+| Show notes · Focus mode                        | `Ctrl \` · `Ctrl Shift F`                   |
+| Switch Markdown source · Insert equation       | `Ctrl Shift E` · `Ctrl /`                   |
+| Link selected words · Preview a link · Open it | `Ctrl Shift K` · `Alt Enter` · `Ctrl Enter` |
+| Graph · Study · Calendar                       | `Ctrl G` · `Ctrl Shift L` · `Ctrl Alt D`    |
+| Ask AI · Ask your vault                        | `Ctrl J` · `Ctrl Shift J`                   |
+| Share on the web · Settings                    | `Ctrl Alt S` · `Ctrl ,`                     |
+
+## Run from source
+
+Use Node.js 24 and npm. No credentials are needed to run the local editor.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open [the site](http://localhost:1420) or [the editor](http://localhost:1420/app). For desktop, install Rust and [Tauri’s system prerequisites](https://v2.tauri.app/start/prerequisites/). Run `npm run desktop` to develop or `npm run desktop:build` to package the app.
+
+- [Development, testing and optional services](docs/development.md)
+- [Self-hosting on Linux with Tailscale](server/README.md)
+- [Report a security issue privately](https://github.com/z4mbo/mininote/security/advisories/new)
 
 ## License
 
-[MIT](LICENSE). Third-party libraries and fonts retain their respective licenses. The landscape illustrations were generated for this project.
+[MIT](LICENSE). See [artwork credits](ARTWORK.md) for the public-domain collection and original illustrations. Third-party libraries, fonts and the optional TeX runtime retain their own licenses.

@@ -28,6 +28,16 @@ Use `sudo systemctl status mininote` and `sudo journalctl -u mininote -n 40` for
 
 To disconnect this route, confirm it still belongs to Mininote and run `sudo tailscale serve --https=8443 off`. Stop the service with `sudo systemctl disable --now mininote`. These commands leave the data and backups in place.
 
+## Optional collaboration on your own domain
+
+The editor, sync server and local study tools run without a Convex account. For passkeys, publishing and multiplayer, first [configure your own Convex deployment](../docs/development.md#optional-web-collaboration). Set its `SITE_URL` to your HTTPS origin including the port, and its `RP_ID` to the hostname. Pass the deployment’s public URL when installing.
+
+```sh
+sudo VITE_CONVEX_URL=https://example-123.eu-west-1.convex.cloud bash server/install.sh --tailscale
+```
+
+Replace the example URL. The installer remembers it in `/etc/mininote/convex.url` for updates. To remove the connection, set `VITE_CONVEX_URL=` explicitly when reinstalling. This leaves shared data in your Convex deployment. Never put a deploy key or a private token in this setting.
+
 ## Local development and other hosts
 
 With Node.js 24 on the path, run these commands from the project root.
@@ -54,5 +64,5 @@ Visit [the local editor](http://127.0.0.1:4317/app). The default key is in `serv
 - The sync key is stored on the client for automatic sync until you disconnect. The operator can read the files. There is no end-to-end encryption.
 - Back up the entire vault, including its hidden `.mininote` directory. It contains synced covers, internal state and recoverable file versions. Plan independent backups. Changes made in the server folder can propagate to other machines.
 - Automatic sync runs while the app is open. Concurrent edits can produce a separate conflict copy. Compare both before discarding either. Run one server process per vault.
-- A vault supports up to 4,000 Markdown or TeX files, 2 MiB per file and 64 MiB total text. The manifest includes the default folder, folder list and flashcard schedules. Up to 256 distinct custom covers and pictures inserted through Mininote can sync. Each WebP is limited to 2 MiB. Existing images in a folder stay on that device unless you choose **Your vaults → Import & backup → Copy linked images for sync**. This creates a still WebP copy and updates the links you select. The originals stay in place.
-- The standalone server supports personal notes without accounts. Public snapshots and live collaboration use additional services. To run those features on your own origin, set up a separate Convex project as described in the [main README](../README.md) and build with its public client URL. Never copy a production environment file into the distribution.
+- A vault supports up to 4,000 Markdown or TeX files, 2 MiB per file and 64 MiB total text. The manifest includes the default folder, daily template settings, folder list, flashcard schedules and quiz results. Up to 256 distinct custom covers and pictures inserted through Mininote can sync. Each WebP is limited to 2 MiB. Existing images in a folder stay on that device unless you choose **Your vaults → Import & backup → Copy linked images for sync**. This creates a still WebP copy and updates the links you select. The originals stay in place.
+- The standalone server supports personal notes without accounts. Public snapshots and live collaboration use additional services. To run those features on your own origin, set up a separate Convex project as described in [development](../docs/development.md#optional-web-collaboration) and build with its public client URL. Never copy a production environment file into the distribution.

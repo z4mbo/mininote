@@ -16,6 +16,16 @@ test -d /run/systemd/system || fail 'This installer requires Linux with systemd.
 if [[ ! -f package-lock.json || ! -f server/mininote.service || ! -f src/main.tsx ]]; then fail 'Incomplete source tree.'; fi
 base=/opt/mininote
 unit=/etc/systemd/system/mininote.service
+# This is a public client URL. Never allow a token, secret or private
+# environment file to enter the browser build.
+client_file=/etc/mininote/convex.url
+if [[ ! -v VITE_CONVEX_URL && -f "$base/.mininote-install" && -f "$client_file" ]]; then
+  VITE_CONVEX_URL=$(cat "$client_file")
+fi
+client=${VITE_CONVEX_URL-}
+if [[ -n "$client" && ! "$client" =~ ^https://[a-z0-9][a-z0-9-]*\.([a-z0-9-]+\.)?convex\.cloud$ ]]; then
+  fail 'VITE_CONVEX_URL must be a public https:// deployment address ending in .convex.cloud.'
+fi
 port=8443
 url=http://127.0.0.1:4317
 if [[ -e "$base" && ! -f "$base/.mininote-install" ]]; then fail "Another installation uses $base."; fi
@@ -89,6 +99,7 @@ systemd-run --quiet --wait --collect --pipe \
   --property=DynamicUser=yes --property=User=mininote-build \
   --property=NoNewPrivileges=yes --property=ProtectHome=yes --property=PrivateTmp=yes \
   --property=ProtectSystem=strict --property=PrivateDevices=yes \
+  --setenv="VITE_CONVEX_URL=$client" \
   --working-directory="$stage/source" --setenv="PATH=$stage/runtime/bin:/usr/bin:/bin" --setenv=HOME=/tmp \
   /bin/sh -eu -c '
      mkdir /tmp/work
@@ -101,6 +112,7 @@ systemd-run --quiet --wait --collect --pipe \
   ' | tar -xf - --no-same-owner -C "$stage"
 if [[ ! -f "$stage/dist/editor.html" || ! -f "$stage/server/index.mjs" ]]; then fail 'Build failed.'; fi
 install -m 644 server/mininote.service "$unit"
+printf '%s\n' "$client" > "$client_file"
 printf 'MININOTE_ORIGINS=%s\n' "$url" > /etc/mininote/origin.conf
 ln -s "$stage" "$stage-link"
 mv -Tf "$stage-link" "$base/current"

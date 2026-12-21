@@ -19,12 +19,18 @@ jobs:
           bash -n server/install.sh
           shellcheck server/install.sh
           sudo bash server/install.sh --check
+          if sudo VITE_CONVEX_URL='https://invalid.example.org/secret' bash server/install.sh --check; then
+            echo "Installer accepted an invalid public URL"
+            exit 1
+          fi
       - name: Install an isolated loopback service
-        run: sudo bash server/install.sh --local
+        run: sudo VITE_CONVEX_URL=https://example-123.eu-west-1.convex.cloud bash server/install.sh --local
       - name: Check the published app, key boundaries and restart
         run: |
           sudo systemctl is-active --quiet mininote
           sudo test -s /var/lib/mininote/sync.key
+          sudo grep -Fqx 'https://example-123.eu-west-1.convex.cloud' /etc/mininote/convex.url
+          sudo grep -rqF 'https://example-123.eu-west-1.convex.cloud' /opt/mininote/current/dist/assets
           curl --fail --silent http://127.0.0.1:4317/app | grep -q noindex
           curl --fail --silent http://127.0.0.1:4317/uses/second-brain | grep -q canonical
           test 401 = "$(curl --silent --write-out '%{http_code}' --output /dev/null http://127.0.0.1:4317/api/vault)"
