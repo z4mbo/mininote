@@ -7,10 +7,19 @@ type Props = {
   ai?: boolean
   empty?: boolean
   toggle?: { notes: () => void; ai: () => void }
+  back?: () => void
 }
 const key = isMac ? '⌘' : 'Ctrl '
+function Cross() {
+  return (
+    <svg className="corner-cross" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+      <path d="M8 8l8 8" pathLength={1} />
+      <path d="M16 8l-8 8" pathLength={1} />
+    </svg>
+  )
+}
 // The two corners never move. The same spot opens a leaf and closes it.
-export function Corners({ notes = false, ai = false, empty, toggle }: Props) {
+export function Corners({ notes = false, ai = false, empty, toggle, back }: Props) {
   const still = toggle ? undefined : -1
   return (
     <>
@@ -22,29 +31,51 @@ export function Corners({ notes = false, ai = false, empty, toggle }: Props) {
         onClick={toggle?.notes}
         tabIndex={still}
       >
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
-          <path d="M4 7.25h16" />
-          <path d="M4 12h16" />
-          <path d="M4 16.75h16" />
+        <svg
+          className="notebook"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          aria-hidden="true"
+        >
+          <rect x="5" y="3.75" width="14.5" height="16.5" rx="2.75" />
+          <path className="spine" d="M9.25 3.75v16.5" />
+          <path d="M3.25 8.25h3.5M3.25 12h3.5M3.25 15.75h3.5" />
+          <path className="tuck" d="M15.6 9.25L12.85 12l2.75 2.75" pathLength={1} />
         </svg>
         <span className="corner-hint" aria-hidden="true">
-          Notes <kbd>{key}[</kbd>
+          {notes ? 'Close' : 'Notes'} <kbd>{key}[</kbd>
         </span>
       </button>
-      {!empty && (
+      {back ? (
         <button
           type="button"
-          className="corner corner-ai"
-          aria-label="Assistant"
-          aria-expanded={ai}
-          onClick={toggle?.ai}
-          tabIndex={still}
+          className="corner corner-back"
+          aria-label="Back to notes"
+          onClick={back}
         >
-          <Ink />
+          <Cross />
           <span className="corner-hint" aria-hidden="true">
-            Assistant <kbd>{key}]</kbd>
+            Back to the page <kbd>Esc</kbd>
           </span>
         </button>
+      ) : (
+        !empty && (
+          <button
+            type="button"
+            className="corner corner-ai"
+            aria-label="Assistant"
+            aria-expanded={ai}
+            onClick={toggle?.ai}
+            tabIndex={still}
+          >
+            <Ink />
+            <Cross />
+            <span className="corner-hint" aria-hidden="true">
+              {ai ? 'Close' : 'Assistant'} <kbd>{key}]</kbd>
+            </span>
+          </button>
+        )
       )}
     </>
   )

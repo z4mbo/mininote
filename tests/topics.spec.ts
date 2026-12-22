@@ -13,8 +13,9 @@ test('scan locally, rename a draft, link selected pages and follow a real backli
 }) => {
   const writes: string[] = []
   page.on('request', (req) => {
+    if (!req.url().startsWith('http')) return // an on-device worker
     if (req.method() !== 'GET' || new URL(req.url()).hostname !== '127.0.0.1')
-      writes.push(req.method())
+      writes.push(req.method() + ' ' + req.url())
   })
   await start(page)
   await scan(page)

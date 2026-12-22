@@ -115,7 +115,7 @@ async function device(useFolder = false) {
   return p
 }
 async function synced(p) {
-  await expect(p.locator('.sync-link')).toContainText('Synced', wait)
+  await expect(p.locator('.side-more')).toHaveAttribute('title', /Synced/, wait)
 }
 async function find(p, text) {
   await p.keyboard.press('Control+k')

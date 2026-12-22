@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react'
 import {
   ArrowRight,
   CalendarDays,
-  ChevronLeft,
   ChevronRight,
   FilePenLine,
   Plus,
@@ -37,7 +36,6 @@ import './study.css'
 
 type Props = WorkspaceActions & {
   initial: string
-  close: () => void
   ask: (task: Task) => void
   source?: Note
 }
@@ -145,7 +143,7 @@ function firstSession(notes: Note[], initial: string) {
   if (set) return { items: set.items }
 }
 
-export function Study({ book, source, close, open, ask, initial, notify, safe }: Props) {
+export function Study({ book, source, open, ask, initial, notify, safe }: Props) {
   const { notes } = book.state()
   const [session, start] = useState<Session | undefined>(() => firstSession(notes, initial))
   const [add, showAdd] = useState(false)
@@ -216,9 +214,6 @@ export function Study({ book, source, close, open, ask, initial, notify, safe }:
       ) : (
         <>
           <header>
-            <button onClick={close}>
-              <ChevronLeft size={17} /> Notes
-            </button>
             <button onClick={newSet}>
               <Plus size={16} />
               New set

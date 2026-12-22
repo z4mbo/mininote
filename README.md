@@ -11,7 +11,9 @@ A local-first second brain in Markdown and LaTeX.
 
 ![Mininote with a Kyoto travel note between the notes sidebar and the assistant](docs/images/app.png)
 
-Mininote opens on the page and nothing else. The top left corner slides it aside to show your notes (`Ctrl [`). The top right corner does the same for the assistant (`Ctrl ]`). Options for a page sit under its title.
+Mininote opens on the page and nothing else. The top left corner slides it aside to show your notes (`Ctrl [`). The top right corner does the same for the assistant (`Ctrl ]`). On a touch screen, swipe the page itself. Options for a page sit under its title.
+
+Beside the page, the assistant's margin holds one or two remarks read from your own notes on your device, such as a phrase another page shares or a question you left open. No model is needed for them.
 
 Type `/` for blocks, `[[` for a connection, or switch to Markdown source. You can use a folder of plain files, keep a notebook in your browser or sync through a server you control. No account is needed for personal notes.
 

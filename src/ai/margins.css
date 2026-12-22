@@ -481,7 +481,8 @@
   }
 }
 
-/* Quiet at the top, with the question at hand height. */
+/* A companion in the margin: what it can do, what it noticed, and a place to
+   answer. The remarks take the room between, so the column never falls empty. */
 .desk .assistant .ai-head {
   height: 68px;
   min-height: 68px;
@@ -501,16 +502,23 @@
 }
 .desk .ai-scroll > .ai-form {
   margin-top: auto;
-  padding-top: 24px;
+}
+.desk .ai-scroll > .sparks ~ .ai-form {
+  margin-top: 0;
 }
 .desk .assistant .ai-welcome {
-  padding: clamp(20px, 9dvh, 96px) 0 14px;
+  padding: clamp(14px, 3.4dvh, 40px) 0 10px;
+}
+.desk .assistant .ai-welcome h3 {
+  font-size: 27px;
+  font-weight: 460;
+  letter-spacing: -0.034em;
 }
 .desk .assistant .ai-actions {
   margin: 0 -10px;
 }
 .desk .assistant .ai-actions button {
-  min-height: 38px;
+  min-height: 36px;
   padding: 0 10px;
   gap: 12px;
 }
@@ -519,8 +527,8 @@
   display: none;
 }
 .desk .ai-actions button b {
-  font-size: 13.5px;
-  font-weight: 470;
+  font: 430 16px/1.3 var(--display);
+  letter-spacing: -0.01em;
   color: var(--body);
 }
 .desk .ai-actions button:hover b {
@@ -537,19 +545,188 @@
 .desk .ai-actions button:is(:hover, :focus-visible) > svg:last-child {
   opacity: 0.7;
 }
+
+.sparks {
+  display: grid;
+  gap: 26px;
+  margin-block: auto;
+  padding: 26px 0 28px;
+}
+.sparks article {
+  position: relative;
+  padding-left: 17px;
+}
+/* A pencil line down the margin, pressed harder beside the one at hand. */
+.sparks article::before {
+  content: '';
+  position: absolute;
+  inset: 3px auto 5px 0;
+  width: 1.5px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--ink) 20%, transparent);
+  transform-origin: top;
+  transition: background 0.35s;
+  animation: pencil 0.7s 0.3s var(--ease) both;
+}
+.sparks article.near::before {
+  background: var(--accent);
+}
+@keyframes pencil {
+  from {
+    scale: 1 0;
+  }
+}
+.sparks h4 {
+  font: 500 12.5px/1.4 var(--sans);
+  letter-spacing: -0.005em;
+  color: var(--muted);
+}
+.sparks p {
+  display: -webkit-box;
+  margin: 5px 0 7px;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  font: italic 420 18px/1.38 var(--display);
+  letter-spacing: -0.012em;
+  color: var(--ink);
+  text-wrap: pretty;
+}
+.sparks mark {
+  color: inherit;
+  background: linear-gradient(color-mix(in srgb, var(--accent) 24%, transparent) 0 0) 0 88% / 100%
+    0.42em no-repeat;
+}
+.sparks article > div {
+  display: flex;
+  gap: 18px;
+}
+.sparks button {
+  position: relative;
+  min-height: 26px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--accent-fg);
+}
+.sparks button::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 3px;
+  height: 1px;
+  background: currentColor;
+  scale: 0 1;
+  transform-origin: left;
+  transition: scale 0.35s var(--ease);
+}
+.sparks button:hover::after {
+  scale: 1;
+}
+.spark-thread {
+  transition: opacity 0.3s;
+}
+.spark-thread path {
+  opacity: 0.6;
+}
+::highlight(mininote-spark) {
+  background-color: color-mix(in srgb, var(--accent) 13%, transparent);
+}
+
 .desk .assistant .ai-composer {
-  background: var(--leaf);
-  border-color: transparent;
-  border-radius: 18px;
-  box-shadow: var(--sheet-shadow);
+  padding: 13px 9px 9px 15px;
+  border: 0;
+  border-radius: 23px;
+  background: linear-gradient(color-mix(in srgb, var(--canvas) 70%, var(--leaf)), var(--leaf));
+  box-shadow: var(--stone);
+  transition: box-shadow 0.4s var(--ease);
+}
+.desk .assistant .ai-composer:focus-within {
+  box-shadow:
+    var(--stone),
+    0 0 0 3.5px color-mix(in srgb, var(--accent) 17%, transparent);
+}
+.desk .ai-composer textarea {
+  min-height: 24px;
+  margin: 0 0 9px;
+  padding: 0;
+  font-size: 15px;
+}
+.desk .ai-composer .ai-row {
+  gap: 6px;
+}
+.desk .ai-composer .ai-sources {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  margin-left: -6px;
+}
+.desk .ai-composer .ai-context {
+  background: none;
+  color: var(--secondary);
+}
+.desk .ai-composer :is(.ai-context, .ai-engine):hover {
+  background: var(--hover);
+}
+.desk .ai-composer .ai-engine {
+  flex: none;
+  max-width: 45%;
+  padding: 4px 7px;
+  border-radius: 7px;
+}
+.desk .ai-composer .send {
+  width: 34px;
+  height: 34px;
 }
 .desk .ai-scroll p.ai-explain {
-  margin: 12px 4px 18px;
+  margin: 12px 15px 18px;
   padding: 0;
   border: 0;
+  font-size: 12.5px;
   color: var(--muted);
 }
 .desk .assistant:not(.recall-mode) .ai-apply {
   background: var(--desk);
   box-shadow: 0 -8px 10px var(--desk);
+}
+.desk .ai-composer textarea::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+/* A tall window has room to say what each thing does. */
+@media (min-height: 1000px) {
+  .desk .assistant .ai-actions button {
+    min-height: 60px;
+  }
+  .desk .ai-actions button b {
+    font-size: 17.5px;
+  }
+  .desk .ai-actions button small {
+    display: block;
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+  .sparks {
+    gap: 34px;
+  }
+  .sparks p {
+    font-size: 20px;
+  }
+}
+@media (pointer: coarse) and (max-height: 999px) {
+  .desk .assistant .ai-actions button {
+    min-height: 42px;
+  }
+  .desk .ai-actions button b {
+    font-size: 17.5px;
+  }
+}
+@media (pointer: coarse) {
+  .sparks button {
+    min-height: 40px;
+    font-size: 14px;
+  }
+  .sparks {
+    gap: 14px;
+    padding-bottom: 16px;
+  }
 }

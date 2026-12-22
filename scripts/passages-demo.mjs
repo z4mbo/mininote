@@ -103,6 +103,7 @@ export async function showPassages(page, name) {
     await page.locator('.prose').waitFor()
     if (name.includes('Sidebar')) {
       await page.keyboard.press('Control+Backslash')
+      await button('More').click()
       await button('Saved passages').waitFor()
       return
     }

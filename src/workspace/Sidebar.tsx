@@ -1,30 +1,27 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from 'react'
 import {
   BookMarked,
-  CalendarDays,
+  Check,
   ChevronDown,
   ChevronRight,
   Cloud,
+  Ellipsis,
   FileText,
-  FolderPlus,
-  GraduationCap,
   Hash,
   Plus,
-  Search,
   Settings2,
   SquarePen,
   Star,
   Trash2,
   Users,
-  Waypoints,
 } from 'lucide-react'
 import { desktop } from '../core/disk'
-import { IconButton, mod, external } from '../ui'
+import { Action, IconButton, Popover, mod, external } from '../ui'
 import { basename, dirname, isTex, title } from '../core/paths'
 import { hasPassages } from '../core/quotes'
 import { organize, tagsOf } from '../core/search'
 import type { Note, Snapshot } from '../core/model'
-import type { WorkspaceActions } from './types'
+import type { Panel, WorkspaceActions } from './types'
 import { Artwork } from './Covers'
 import { NoteRows } from './NoteRows'
 
@@ -42,13 +39,14 @@ export function NoteIcon({ n }: { n: Note }) {
   )
 }
 
+type Place = 'Page' | 'Graph' | 'Study'
 type Props = WorkspaceActions & {
   state: Snapshot
   today: () => void
-  toggleGraph: () => void
-  showStudy: () => void
+  place: Place
+  go: (place: Place) => void
   syncLabel: string
-  graph: boolean
+  alert: boolean
   shown: boolean
 }
 const views = ['Folders', 'Recent', 'Tags', 'Favorites'] as const
@@ -57,6 +55,7 @@ const byDate = new Intl.DateTimeFormat(undefined, {
   month: 'short',
   day: 'numeric',
 })
+const byDay = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' })
 const byTime = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' })
 function dateGroup(timestamp: number, now: number) {
   const d = new Date(now)
@@ -111,12 +110,13 @@ export function Sidebar({
   today,
   safe,
   syncLabel,
-  graph,
+  alert,
+  place,
+  go,
   shown,
-  toggleGraph,
-  showStudy,
 }: Props) {
   const side = useRef<HTMLElement>(null)
+  const day = byDay.format(new Date())
   const [present, setPresent] = useState(false)
   const [view, setView] = useState<(typeof views)[number]>('Folders')
   const [closed, setClosed] = useState<Set<string>>(() => {
@@ -133,6 +133,7 @@ export function Sidebar({
   })
   const [seeTags, setSeeTags] = useState<Set<string>>(() => new Set())
   const [drop, setDrop] = useState<string | null>(null)
+  const [menu, setMenu] = useState<'view' | 'more'>()
   const { active, vault } = state
   const activePath = state.notes.find((n) => n.id === active)?.path
   const notes = useMemo(
@@ -206,6 +207,13 @@ export function Sidebar({
     const cursor = panel?.querySelector<HTMLButtonElement>('.folder-tree [aria-current=page]')
     if (cursor) cursor.scrollIntoView({ block: 'nearest', behavior: 'instant' })
   }, [shown])
+  function toggleMenu(name: 'view' | 'more') {
+    setMenu(menu === name ? undefined : name)
+  }
+  function pick(panel: Panel) {
+    setMenu(undefined)
+    show(panel)
+  }
   function toggle(path: string, tags = false) {
     const next = new Set(tags ? seeTags : closed)
     if (next.has(path)) next.delete(path)
@@ -234,7 +242,7 @@ export function Sidebar({
     }
   }
   function row(n: Note, detail?: 'recent') {
-    const selected = !graph && n.id === active
+    const selected = place === 'Page' && n.id === active
     return (
       <button
         data-nav
@@ -293,7 +301,7 @@ export function Sidebar({
                 </button>
                 <IconButton
                   icon={Plus}
-                  size={15}
+                  size={14}
                   label={'Add note to ' + folder}
                   onClick={() => create(folder)}
                 />
@@ -334,68 +342,53 @@ export function Sidebar({
       </div>
       <div className="side-actions">
         <button className="side-place" onClick={() => show('search')}>
-          <Search size={16} />
-          <span>Search</span>
+          Search
           <kbd aria-hidden="true">{mod}K</kbd>
         </button>
         <div className="side-day">
           <button className="side-place" onClick={today}>
-            <CalendarDays size={16} />
-            <span>Today</span>
+            Today
           </button>
-          <IconButton
-            label="Calendar"
-            icon={ChevronRight}
-            size={15}
-            onClick={() => show('calendar')}
-          />
+          <button aria-label={'Calendar, ' + day} title="Calendar" onClick={() => show('calendar')}>
+            {day}
+          </button>
         </div>
-        <button className="side-place" onClick={toggleGraph}>
-          <Waypoints size={16} />
-          <span>Graph</span>
+      </div>
+      <div className={'index-head' + (drop === '' ? ' over' : '')} {...dropTarget('')}>
+        <button
+          className="index-view"
+          aria-label={'Arrange notes, ' + view}
+          aria-expanded={menu === 'view'}
+          onClick={() => toggleMenu('view')}
+        >
+          {view}
+          <ChevronDown size={12} />
         </button>
-        <button className="side-place" onClick={showStudy}>
-          <GraduationCap size={16} />
-          <span>Study</span>
-        </button>
-        {collected && (
-          <button className="side-place" onClick={() => show('passages')}>
-            <BookMarked size={16} />
-            <span>Saved passages</span>
-          </button>
+        {menu === 'view' && (
+          <Popover className="side-menu" close={() => setMenu(undefined)}>
+            {views.map((name) => (
+              <button
+                key={name}
+                type="button"
+                className="action"
+                aria-pressed={view === name}
+                onClick={() => {
+                  setView(name)
+                  setMenu(undefined)
+                }}
+              >
+                <span>{name}</span>
+                {view === name && <Check size={14} />}
+              </button>
+            ))}
+            <hr />
+            <button type="button" className="action" onClick={() => pick('newFolder')}>
+              <span>New folder</span>
+            </button>
+          </Popover>
         )}
       </div>
       <nav className="side-nav" aria-label="Notes" onKeyDown={moveCursor}>
-        <div className={'index-tabs' + (drop === '' ? ' over' : '')} {...dropTarget('')}>
-          {views.map((name) => (
-            <button
-              key={name}
-              type="button"
-              aria-pressed={view === name}
-              aria-label={name}
-              title={name}
-              onClick={() => setView(name)}
-            >
-              {name === 'Favorites' ? <Star size={15} /> : name}
-            </button>
-          ))}
-          {view === 'Folders' && (
-            <div>
-              <IconButton
-                icon={FolderPlus}
-                label="New folder"
-                size={15}
-                onClick={() => show('newFolder')}
-              />
-              <IconButton
-                icon={Plus}
-                label="New note at root"
-                size={16}
-                onClick={() => create('')}
-              />
-            </div>
-          )}
-        </div>
         <div key={view} className="index-content">
           {view === 'Favorites' &&
             (favoritesList.length ? (
@@ -450,28 +443,53 @@ export function Sidebar({
         </div>
       </nav>
       <div className="side-footer">
-        {!book.demo && (
+        {(['Page', 'Graph', 'Study'] as const).map((name) => (
           <button
-            className="shared-link"
-            title="Shared workspaces"
-            aria-label="Shared workspaces"
-            onClick={shared}
+            key={name}
+            className="side-view"
+            aria-current={place === name ? 'true' : undefined}
+            onClick={() => go(name)}
           >
-            <Users size={16} />
-            <span>Shared</span>
+            {name}
           </button>
-        )}
-        <IconButton label="Trash" icon={Trash2} size={16} onClick={() => show('trash')} />
-        <IconButton label="Settings" icon={Settings2} size={16} onClick={() => show('settings')} />
+        ))}
         <button
-          title={syncLabel}
-          className="sync-link"
-          onClick={() => show(book.demo ? 'demo' : 'sync')}
+          className={'icon-button side-more' + (alert ? ' alert' : '')}
+          aria-label="More"
+          title={'More · ' + syncLabel}
+          aria-expanded={menu === 'more'}
+          onClick={() => toggleMenu('more')}
         >
-          <Cloud size={16} />
-          <span>{syncLabel}</span>
-          <ChevronRight size={13} />
+          <Ellipsis size={17} />
         </button>
+        {menu === 'more' && (
+          <Popover className="side-menu" close={() => setMenu(undefined)}>
+            {collected && (
+              <Action icon={BookMarked} onClick={() => pick('passages')}>
+                Saved passages
+              </Action>
+            )}
+            {!book.demo && (
+              <Action icon={Users} onClick={shared}>
+                Shared workspaces
+              </Action>
+            )}
+            <Action icon={Trash2} onClick={() => pick('trash')}>
+              Trash
+            </Action>
+            <Action icon={Settings2} onClick={() => pick('settings')}>
+              Settings
+            </Action>
+            <hr />
+            <Action
+              icon={Cloud}
+              className={'sync-link' + (alert ? ' alert' : '')}
+              onClick={() => pick(book.demo ? 'demo' : 'sync')}
+            >
+              {syncLabel}
+            </Action>
+          </Popover>
+        )}
       </div>
     </aside>
   )

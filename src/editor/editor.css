@@ -204,6 +204,14 @@
   text-decoration: line-through;
   text-decoration-thickness: 1px;
 }
+.prose li[data-checked] > div > p {
+  transition:
+    color 0.4s,
+    text-decoration-color 0.4s;
+}
+.prose li[data-checked='false'] > div > p {
+  text-decoration: line-through transparent 1px;
+}
 .prose li input[type='checkbox'] {
   --box: 1.04em;
   --hit: max(26px, 1.34em);
@@ -230,8 +238,12 @@
   border: 1.5px solid var(--muted);
   border-radius: 0.28em;
   transition:
-    background 0.18s,
-    border 0.18s;
+    background 0.2s,
+    border 0.2s,
+    scale 0.5s var(--spring, ease);
+}
+.prose li input[type='checkbox']:active:before {
+  scale: 0.8;
 }
 .prose li input[type='checkbox']:hover:before {
   border-color: var(--ink);
@@ -244,12 +256,17 @@
   background: var(--accent-fg);
   border-color: var(--accent-fg);
 }
-.prose li input[type='checkbox']:checked:after {
+/* Fade the ink, never scale it: Chromium can leave this tick painted at its first size. */
+.prose li input[type='checkbox']:after {
   width: 0.55em;
   height: 0.31em;
-  border: solid var(--canvas);
+  border: solid transparent;
   border-width: 0 0 2px 2px;
   transform: translateY(-0.08em) rotate(-45deg);
+  transition: border-color 0.25s;
+}
+.prose li input[type='checkbox']:checked:after {
+  border-color: var(--canvas);
 }
 @media (forced-colors: active) {
   .prose li input[type='checkbox'] {

@@ -21,6 +21,11 @@
   --veil: #4a3f2e06;
   --slip: 0 1px 2px #3a2f1d14, 0 0 0 1px #3a2f1d08;
   --sheet-shadow: 0 0 0 1px #3a2f1d0d, 0 1px 2px #3a2f1d0a, 0 18px 50px -18px #3a2f1d26;
+  --glass:
+    0 0 0 1px #2a211529, inset 0 0 0 1px #ffffffa6, 0 1px 2px #2a211514, 0 6px 18px -6px #2a21153d;
+  --stone:
+    inset 0 1px 0 #fff, inset 0 -1px 1px #2a21150a, 0 0 0 1px #2a21150f, 0 2px 4px -1px #2a211512,
+    0 14px 30px -14px #2a211538;
   --ink: #242420;
   --body: #393b38;
   --secondary: #5d5f5a;
@@ -54,6 +59,8 @@
   --veil: #0006;
   --slip: 0 0 0 1px #ffffff0a;
   --sheet-shadow: 0 0 0 1px #ffffff0d, 0 18px 50px -14px #000a;
+  --glass: 0 0 0 1px #0000008c, inset 0 0 0 1px #ffffff2e, 0 6px 18px -4px #000a;
+  --stone: inset 0 1px 0 #ffffff1a, 0 0 0 1px #ffffff12, 0 16px 34px -14px #000;
   --ink: #eeeee9;
   --body: #dbdcd8;
   --secondary: #b8bab4;
@@ -119,6 +126,13 @@ a:focus-visible,
 summary:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
+  animation: focus-in 0.32s var(--ease);
+}
+@keyframes focus-in {
+  from {
+    outline-color: transparent;
+    outline-offset: 8px;
+  }
 }
 svg {
   display: block;
@@ -322,12 +336,12 @@ kbd {
 }
 .dialog {
   color: var(--ink);
-  background: var(--canvas);
+  background: var(--leaf);
   box-shadow:
-    0 24px 80px #19140d2b,
-    0 3px 10px #19140d0b;
-  border: 1px solid var(--line);
-  border-radius: 20px;
+    var(--sheet-shadow),
+    0 32px 90px -20px #19140d38;
+  border: 0;
+  border-radius: 18px;
   max-width: calc(100vw - 28px);
   width: 460px;
   margin: auto;
@@ -336,11 +350,11 @@ kbd {
   overscroll-behavior: contain;
 }
 .dialog[open] {
-  animation: arrive 0.22s var(--ease);
+  animation: arrive 0.36s var(--ease);
 }
 .dialog::backdrop {
-  background: rgba(28, 27, 23, 0.23);
-  backdrop-filter: blur(4px);
+  background: color-mix(in srgb, var(--desk) 74%, transparent);
+  backdrop-filter: blur(7px) saturate(0.9);
   animation: fade 0.18s ease;
 }
 .dialog-inside {
@@ -356,8 +370,8 @@ kbd {
   margin-bottom: 16px;
 }
 .dialog-heading h2 {
-  font: 590 19px/1.25 var(--sans);
-  letter-spacing: -0.04em;
+  font: 480 27px/1.15 var(--display);
+  letter-spacing: -0.032em;
 }
 .dialog-heading .icon-button {
   margin-right: -6px;

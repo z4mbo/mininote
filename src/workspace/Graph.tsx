@@ -369,12 +369,9 @@ export function Graph({ notes, current, open, close, suggest, link, write }: Gra
       }}
     >
       <div className="map-header">
-        <IconButton
-          icon={ArrowLeft}
-          size={19}
-          label={tracing ? 'Back to graph' : 'Back to notes'}
-          onClick={rewind}
-        />
+        {tracing && (
+          <IconButton icon={ArrowLeft} size={19} label="Back to graph" onClick={rewind} />
+        )}
         <h2>Graph</h2>
         <span>
           {shown} {shown === 1 ? 'note' : 'notes'} · {links} {links === 1 ? 'link' : 'links'}

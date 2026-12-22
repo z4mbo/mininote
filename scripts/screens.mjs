@@ -534,11 +534,14 @@ try {
       await page.mouse.move(1, 1)
     }
     if (name === 'tagsDark') {
+      await page.locator('.index-view').click()
       await page.getByRole('button', { name: 'Tags', exact: true }).click()
       await page.locator('.tag-row').filter({ hasText: 'travel' }).click()
     }
-    if (name === 'recentPhone')
+    if (name === 'recentPhone') {
+      await page.locator('.index-view').click()
       await page.getByRole('button', { name: 'Recent', exact: true }).click()
+    }
     if (name.startsWith('aiForm')) await showForm(page, name, width)
     if (name.startsWith('cook')) await showCook(page, name, width)
     if (name.startsWith('commands')) {

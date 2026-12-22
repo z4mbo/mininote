@@ -46,17 +46,10 @@ function unique(text: string, quote: string) {
   return pos >= 0 && pos === text.lastIndexOf(quote) ? pos : -1
 }
 
-export function revealQuote(scroller: HTMLElement, quote: string) {
-  clearMatch()
-  const source = scroller.querySelector<HTMLTextAreaElement>('textarea.source')
-  if (source) {
-    const index = unique(source.value, quote)
-    if (index < 0) return false
-    revealSource(scroller, source, index)
-    return true
-  }
+// `first` accepts a phrase that appears again further down the page.
+export function findQuote(scroller: Element, quote: string, first = false) {
   const prose = scroller.querySelector('.prose')
-  if (!prose) return false
+  if (!prose) return
   const walk = document.createTreeWalker(prose, NodeFilter.SHOW_TEXT)
   const parts: { start: number; node: Text }[] = []
   let node: Node | null
@@ -77,16 +70,29 @@ export function revealQuote(scroller: HTMLElement, quote: string) {
     text += node.textContent
   }
   const key = quote.replace(/\n+/g, '\n')
-  const index = unique(text, key)
-  if (index < 0) return false
-  const first = parts.findLast((p) => p.start <= index)
-  const last = parts.findLast((p) => p.start < index + key.length)
-  if (!first || !last || index + key.length - last.start > last.node.length) return false
+  const index = first ? text.indexOf(key) : unique(text, key)
+  if (index < 0) return
+  const head = parts.findLast((p) => p.start <= index)
+  const tail = parts.findLast((p) => p.start < index + key.length)
+  if (!head || !tail || index + key.length - tail.start > tail.node.length) return
   const range = document.createRange()
-  range.setStart(first.node, index - first.start)
-  range.setEnd(last.node, index + key.length - last.start)
-  const rect = range.getBoundingClientRect()
-  if (!rect.width) return false
+  range.setStart(head.node, index - head.start)
+  range.setEnd(tail.node, index + key.length - tail.start)
+  return range
+}
+
+export function revealQuote(scroller: HTMLElement, quote: string) {
+  clearMatch()
+  const source = scroller.querySelector<HTMLTextAreaElement>('textarea.source')
+  if (source) {
+    const index = unique(source.value, quote)
+    if (index < 0) return false
+    revealSource(scroller, source, index)
+    return true
+  }
+  const range = findQuote(scroller, quote)
+  const rect = range?.getBoundingClientRect()
+  if (!range || !rect?.width) return false
   center(scroller, rect.top, 0.3)
   flash(range)
   return true

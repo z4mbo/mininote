@@ -71,6 +71,7 @@ test('an imported quote resolves its exact source and supports search and keyboa
 }) => {
   await prepare(page)
   await page.keyboard.press('Control+Backslash')
+  await button(page, 'More').click()
   await button(page, 'Saved passages').click()
   const filter = page.getByLabel('Filter by source')
   await filter.selectOption({ label: 'Private source/Plants and light.md' })

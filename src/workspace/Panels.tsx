@@ -11,12 +11,8 @@ import {
   History,
   Keyboard,
   LayoutTemplate,
-  Monitor,
-  Moon,
   RotateCcw,
-  Sun,
   Trash2,
-  type LucideIcon,
 } from 'lucide-react'
 import { Action, Dialog, IconButton, mod } from '../ui'
 import { storage } from '../core/db'
@@ -173,32 +169,39 @@ export function Panels(props: Props) {
   if (panel === 'vaults' || panel === 'backup')
     return <Vaults {...props} backup={panel === 'backup'} />
   if (panel === 'settings') {
-    const themes: [Preferences['theme'], string, LucideIcon][] = [
-      ['light', 'Light', Sun],
-      ['dark', 'Dark', Moon],
-      ['system', 'System', Monitor],
+    const themes: [Preferences['theme'], string][] = [
+      ['light', 'Light'],
+      ['dark', 'Dark'],
+      ['system', 'System'],
     ]
     return (
       <Dialog title="Settings" close={close} className="preferences">
-        <h3>Appearance</h3>
+        <h3>Paper</h3>
         <div className="theme-picker">
-          {themes.map(([key, label, Icon]) => (
+          {themes.map(([key, label]) => (
             <button
               key={key}
               aria-pressed={key === prefs.theme}
               onClick={() => update({ theme: key })}
             >
-              <Icon size={18} />
+              <span className={'theme-desk ' + key} aria-hidden="true">
+                <i />
+              </span>
               {label}
             </button>
           ))}
         </div>
-        <h3>Editor</h3>
+        <h3>Writing</h3>
         <div className="preference">
           <span>Typeface</span>
           <div className="segments">
             {(['sans', 'serif', 'mono'] as const).map((f) => (
-              <button key={f} onClick={() => update({ font: f })} aria-pressed={prefs.font === f}>
+              <button
+                key={f}
+                className={'face-' + f}
+                onClick={() => update({ font: f })}
+                aria-pressed={prefs.font === f}
+              >
                 {f === 'sans' ? 'Sans' : f === 'serif' ? 'Serif' : 'Mono'}
               </button>
             ))}
@@ -246,7 +249,7 @@ export function Panels(props: Props) {
             onChange={(e) => book.setLinkUpdates(e.target.checked)}
           />
         </label>
-        <hr />
+        <h3>Notebook</h3>
         <Action icon={FolderOpen} onClick={() => show(book.demo ? 'demo' : 'vaults')}>
           Manage vaults
         </Action>

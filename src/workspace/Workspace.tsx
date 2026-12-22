@@ -47,6 +47,7 @@ import {
   X,
 } from 'lucide-react'
 import { Corners } from './Corners'
+import { useSlide } from './useSlide'
 import { dailyPlan, readDay } from '../core/days'
 import { starterFor } from '../core/starters'
 import { asRecipe } from '../cook/recipe'
@@ -238,6 +239,19 @@ export default function Workspace({ book }: { book: Notebook }) {
     if (width() < below) setShelf(false)
   }
   const printing = tex && typeset === note?.id && !ai && !focus && !outline && !hasStudy && !graph
+  useSlide(root, {
+    notes: shelf,
+    ai: !!reading,
+    hasAI: !!note && !graph && !hasStudy,
+    still: focus || !!panel || outline || !!printing || menu,
+    show(side, open) {
+      if (side === 'notes') return open ? openShelf() : setShelf(false)
+      if (!open) return setAI(null)
+      setWriting(false)
+      tuck(1280)
+      setAI({ ...captureSelection(), quiet: true })
+    },
+  })
   function typesetPage() {
     if (!tex || !note) return
     setAI(null)
@@ -769,7 +783,7 @@ export default function Workspace({ book }: { book: Notebook }) {
   function toggleGraph() {
     setStudy(null)
     setAI(null)
-    setShelf(false)
+    tuck(1000)
     setMenu(false)
     setFocus(false)
     setWriting(false)
@@ -778,7 +792,7 @@ export default function Workspace({ book }: { book: Notebook }) {
   function showStudy(id = '') {
     setStudy(id)
     setAI(null)
-    setShelf(false)
+    tuck(1000)
     setMenu(false)
     setFocus(false)
     setWriting(false)
@@ -859,6 +873,11 @@ export default function Workspace({ book }: { book: Notebook }) {
       default:
         show(target)
     }
+  }
+  function turnBack() {
+    setGraph(false)
+    setStudy(null)
+    tuck(1000)
   }
   function openShelf() {
     if (width() < 1280) setAI(null)
@@ -942,11 +961,12 @@ export default function Workspace({ book }: { book: Notebook }) {
         if (writing) setWriting(false)
       }}
     >
-      {!focus && (shelf || !(graph || hasStudy)) && (
+      {!focus && (
         <Corners
           notes={shelf}
           ai={!!ai}
-          empty={!note || graph || hasStudy}
+          empty={!note}
+          back={graph || hasStudy ? turnBack : undefined}
           toggle={{ notes: toggleShelf, ai: toggleAI }}
         />
       )}
@@ -968,10 +988,14 @@ export default function Workspace({ book }: { book: Notebook }) {
         open={browse}
         shown={shelf && !focus}
         today={today}
-        toggleGraph={toggleGraph}
-        showStudy={() => showStudy()}
-        graph={graph || hasStudy}
+        place={graph ? 'Graph' : hasStudy ? 'Study' : 'Page'}
+        go={(place) => {
+          if (place === 'Page') turnBack()
+          else if (place === 'Study') showStudy()
+          else if (!graph) toggleGraph()
+        }}
         syncLabel={demo ? 'Try Mininote' : sync.label}
+        alert={!!vault.connection && sync.state.phase === 'error'}
       />
       {graph && (
         <Suspense
@@ -1003,14 +1027,7 @@ export default function Workspace({ book }: { book: Notebook }) {
             </div>
           }
         >
-          <Study
-            {...actions}
-            key={vault.id}
-            initial={study}
-            source={note}
-            close={() => setStudy(null)}
-            ask={askAI}
-          />
+          <Study {...actions} key={vault.id} initial={study} source={note} ask={askAI} />
         </Suspense>
       )}
       <div
@@ -1464,6 +1481,10 @@ export default function Workspace({ book }: { book: Notebook }) {
             note={companion.note}
             {...companion.ai}
             leaving={!reading}
+            locate={(quote) => {
+              if (width() < 1000) setAI(null)
+              if (paper.current) revealQuote(paper.current, quote)
+            }}
             browseSaved={(value) => {
               resume(value)
               show('passages')

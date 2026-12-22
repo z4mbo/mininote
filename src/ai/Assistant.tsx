@@ -47,6 +47,7 @@ import {
 } from './evidence'
 import { Review, type ReviewState } from './Review'
 import { Ink } from './Ink'
+import { Marginalia } from './Marginalia'
 import { Attachments } from './Attachments'
 import { intent, additionalContext } from './intent'
 import { practiceFromText } from './practice'
@@ -73,6 +74,7 @@ type Props = WorkspaceActions & {
   close: () => void
   study: (id: string) => void
   graph: () => void
+  locate: (quote: string) => void
 }
 const icons: Record<Task, LucideIcon> = {
   ask: MessageCircle,
@@ -117,6 +119,7 @@ export function Assistant({
   close,
   quiet,
   leaving,
+  locate,
 }: Props) {
   const [config, connect] = useState(currentConnection)
   const [settings, configure] = useState(false)
@@ -235,6 +238,12 @@ export function Assistant({
     pick('create')
     if (value.pattern.id === note.id) setScope('none')
     if (extras.includes(value.pattern.id)) attach(extras.filter((id) => id !== value.pattern.id))
+  }
+  function consider(prompt: string) {
+    setScope('note')
+    dismiss(true)
+    write(prompt)
+    field.current?.focus({ preventScroll: true })
   }
   const local = !config && (chosen === 'scan' || practice)
   useEffect(
@@ -593,6 +602,17 @@ export function Assistant({
                   })}
               </div>
             )}
+            {!task && !inferred && !selection && !prior && (
+              <Marginalia
+                book={book}
+                note={note}
+                open={open}
+                show={show}
+                ask={consider}
+                locate={locate}
+                leaving={leaving}
+              />
+            )}
             <form
               className="ai-form"
               onSubmit={(e) => {
@@ -601,71 +621,11 @@ export function Assistant({
               }}
             >
               <div className="ai-composer">
-                <div className="ai-row ai-sources">
-                  <label className="ai-context">
-                    {scope === 'selection' ? <TextSelect size={14} /> : <FileText size={14} />}
-                    <span>
-                      {scope === 'selection'
-                        ? 'Selection · ' + selection.length + ' characters'
-                        : scope === 'note'
-                          ? title(note.path)
-                          : 'No note attached'}
-                    </span>
-                    <ChevronDown size={12} />
-                    <select
-                      aria-label="AI context"
-                      value={scope}
-                      onChange={(e) => setScope(e.target.value as typeof scope)}
-                    >
-                      {selection && form?.pattern.id !== note.id && (
-                        <option value="selection">Selected text</option>
-                      )}
-                      {form?.pattern.id !== note.id && <option value="note">Entire note</option>}
-                      {['ask', 'create'].includes(chosen) && (
-                        <option value="none">No note attached</option>
-                      )}
-                    </select>
-                  </label>
-                  {attached.map((n) => (
-                    <button
-                      type="button"
-                      className="ai-context"
-                      title={n.path}
-                      aria-label={'Remove ' + title(n.path)}
-                      key={n.id}
-                      onClick={() => attach(extras.filter((id) => id !== n.id))}
-                    >
-                      <FileText size={13} />
-                      <span>{title(n.path)}</span>
-                      <X size={12} />
-                    </button>
-                  ))}
-                  {prior && (
-                    <button
-                      type="button"
-                      className="ai-context"
-                      aria-label="Remove previous exchange"
-                      onClick={() => setPrior(undefined)}
-                    >
-                      <MessageCircle size={13} />
-                      Previous exchange
-                      <X size={12} />
-                    </button>
-                  )}
-                  {multi && (
-                    <IconButton
-                      size={15}
-                      icon={Plus}
-                      label="Attach notes"
-                      onClick={() => setPicking(true)}
-                    />
-                  )}
-                </div>
                 <textarea
                   ref={field}
                   aria-label="AI instructions"
                   value={input}
-                  rows={3}
+                  rows={task ? 3 : 1}
                   onChange={(e) => {
                     write(e.target.value)
                     if (!e.target.value) dismiss(false)
@@ -690,6 +650,66 @@ export function Assistant({
                   }}
                 />
                 <div className="ai-row">
+                  <div className="ai-sources">
+                    <label className="ai-context">
+                      {scope === 'selection' ? <TextSelect size={14} /> : <FileText size={14} />}
+                      <span>
+                        {scope === 'selection'
+                          ? 'Selection · ' + selection.length + ' characters'
+                          : scope === 'note'
+                            ? title(note.path)
+                            : 'No note attached'}
+                      </span>
+                      <ChevronDown size={12} />
+                      <select
+                        aria-label="AI context"
+                        value={scope}
+                        onChange={(e) => setScope(e.target.value as typeof scope)}
+                      >
+                        {selection && form?.pattern.id !== note.id && (
+                          <option value="selection">Selected text</option>
+                        )}
+                        {form?.pattern.id !== note.id && <option value="note">Entire note</option>}
+                        {['ask', 'create'].includes(chosen) && (
+                          <option value="none">No note attached</option>
+                        )}
+                      </select>
+                    </label>
+                    {attached.map((n) => (
+                      <button
+                        type="button"
+                        className="ai-context"
+                        title={n.path}
+                        aria-label={'Remove ' + title(n.path)}
+                        key={n.id}
+                        onClick={() => attach(extras.filter((id) => id !== n.id))}
+                      >
+                        <FileText size={13} />
+                        <span>{title(n.path)}</span>
+                        <X size={12} />
+                      </button>
+                    ))}
+                    {prior && (
+                      <button
+                        type="button"
+                        className="ai-context"
+                        aria-label="Remove previous exchange"
+                        onClick={() => setPrior(undefined)}
+                      >
+                        <MessageCircle size={13} />
+                        Previous exchange
+                        <X size={12} />
+                      </button>
+                    )}
+                    {multi && (
+                      <IconButton
+                        size={15}
+                        icon={Plus}
+                        label="Attach notes"
+                        onClick={() => setPicking(true)}
+                      />
+                    )}
+                  </div>
                   <button
                     type="button"
                     className="ai-engine"

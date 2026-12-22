@@ -4,15 +4,15 @@
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  animation: fade 0.26s var(--ease);
 }
 .study-view > header {
   display: grid;
   grid-template-columns: 1fr minmax(0, auto) 1fr;
   align-items: center;
-  padding: 0 20px;
+  padding: 0 64px;
   gap: 14px;
-  min-height: var(--top);
+  height: var(--bar);
+  flex: none;
 }
 .study-view > header > button,
 .study-more {
@@ -165,10 +165,10 @@
   bottom: -1px;
   left: 0;
   right: 0;
-  height: 2px;
-  background: var(--ink);
+  height: 1.5px;
+  background: var(--accent);
   transform: scaleX(0);
-  transition: transform 0.4s var(--ease);
+  transition: transform 0.45s var(--spring, var(--ease));
 }
 .study-filter > button[aria-pressed='true']:after {
   transform: scaleX(1);
@@ -1115,7 +1115,7 @@
 }
 @container (max-width:600px) {
   .study-view > header {
-    padding: 0 9px;
+    padding: 0 60px;
     gap: 7px;
   }
   .study-scroll {
