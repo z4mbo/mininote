@@ -119,7 +119,12 @@ test('unsafe imports are rejected, then a linked local image opens offline', asy
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(body(page)).toContainText('A leaf')
   await expect(page.locator('.embedded-picture.loaded img')).toBeVisible()
-  await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated')
+  // The app itself waits five seconds before it prepares to work offline.
+  await page.waitForFunction(
+    () => navigator.serviceWorker.controller?.state === 'activated',
+    null,
+    { timeout: 20000 },
+  )
   await context.setOffline(true)
   await page.reload()
   await expect(page.locator('.embedded-picture.loaded img')).toBeVisible()

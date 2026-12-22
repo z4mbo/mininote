@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowRight, Plus, Sparkles, X } from 'lucide-react'
+import { Plus, Sparkles, X } from 'lucide-react'
 import { Dialog, IconButton } from '../ui'
 import { message } from '../core/store'
 import type { Card, Deck } from './decks'
@@ -118,7 +118,7 @@ export function WriteSet({
             Add card
           </button>
           <button className="button primary" disabled={!name.trim() || !complete.length}>
-            Save set <ArrowRight />
+            Save set
           </button>
         </div>
       </form>

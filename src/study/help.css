@@ -13,9 +13,7 @@
 .study-help .dialog-heading h2,
 .study-reading .dialog-heading h2 {
   color: var(--secondary);
-  font-size: 14px;
-  letter-spacing: -0.023em;
-  font-weight: 510;
+  font-size: 17px;
 }
 .study-help .dialog-heading .icon-button,
 .study-reading .dialog-heading .icon-button {
@@ -25,14 +23,14 @@
 }
 .help-question h3,
 .study-reading h3 {
-  font: 465 31px/1.12 var(--display);
-  letter-spacing: -0.035em;
+  font: 450 30px/1.12 var(--display);
+  letter-spacing: -0.02em;
   overflow-wrap: anywhere;
   text-wrap: pretty;
   margin: 0 0 11px;
 }
 .help-question p {
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.55;
   overflow-wrap: anywhere;
 }
@@ -52,7 +50,6 @@
 }
 .help-modes button {
   min-height: 43px;
-  letter-spacing: -0.014em;
   font-size: 14px;
   color: var(--secondary);
   position: relative;
@@ -87,7 +84,7 @@
   cursor: pointer;
   min-height: 36px;
   font-size: 13px;
-  font-weight: 520;
+  font-weight: 500;
 }
 .help-passage label {
   position: relative;
@@ -122,7 +119,7 @@
   padding: 2px 0;
 }
 .study-help-footer > span {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--secondary);
 }
 .help-passage p {
@@ -139,7 +136,6 @@
   font-size: 13px;
   color: var(--secondary);
   overflow-wrap: anywhere;
-  letter-spacing: -0.016em;
   text-align: left;
 }
 .help-passage .help-link {
@@ -188,7 +184,7 @@
 }
 .help-reply p {
   margin: 12px 0;
-  font: 440 16px/1.65 var(--sans);
+  font: 450 16px/1.65 var(--sans);
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
@@ -205,7 +201,7 @@
   min-height: 42px;
   padding-inline: 16px;
   box-shadow: none;
-  font-weight: 530;
+  font-weight: 550;
 }
 .study-help-footer svg,
 .help-link svg {
@@ -223,7 +219,7 @@
   padding-bottom: 15px;
 }
 .reading-content p {
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.77;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -277,14 +273,11 @@
     line-height: 1.58;
     margin-top: 7px;
   }
-  .help-reply p {
-    font-size: 15px;
-  }
   .study-help-footer .button {
     font-size: 13px;
     padding-inline: 12px;
   }
   .study-help-footer .help-link {
-    font-size: 12.5px;
+    font-size: 13px;
   }
 }

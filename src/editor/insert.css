@@ -35,7 +35,7 @@
 }
 .suggestions button {
   font: inherit;
-  font-weight: 480;
+  font-weight: 500;
   color: var(--body);
   border-radius: 10px;
   display: flex;
@@ -145,7 +145,6 @@
   gap: 4px;
   height: 58px;
   font-size: 12px;
-  letter-spacing: -0.02em;
   text-align: center;
 }
 .block-grid .insert-mark {
@@ -165,13 +164,12 @@
 }
 .suggestions strong {
   font-weight: 550;
-  letter-spacing: -0.015em;
   font-size: 13px;
 }
 .suggestions small {
   margin-top: 2px;
   color: var(--secondary);
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.35;
 }
 .insert-filter,
@@ -204,7 +202,7 @@
 .insert-caption {
   flex-shrink: 0;
   padding-bottom: 4px;
-  font-weight: 510;
+  font-weight: 500;
 }
 .suggestions:not(.block-grid) button {
   padding: 7px 11px;

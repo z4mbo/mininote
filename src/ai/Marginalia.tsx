@@ -33,6 +33,8 @@ const light = (name: string, ranges: Range[]) =>
     : undefined
 // The same remark, though its words or its count have changed.
 const same = (s: Spark) => s.act ?? s.note?.id ?? s.label
+// Words need this much of the screen to hold a thread.
+const edge = 12
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 const moves = (el?: Element | null) => !!el?.getAnimations().some((a) => a.playState === 'running')
 // Where the line these words end on runs out, if it goes on after them.
@@ -128,8 +130,16 @@ export function Marginalia({
     const ready = ranges.flatMap((range, i) =>
       range && inside(list.children[i].firstElementChild!, list.getBoundingClientRect()) ? [i] : [],
     )
-    const seen = ready.filter((i) => inside(ranges[i]!, page.getBoundingClientRect()))
-    const first = seen.find((i) => sparks[i].note) ?? seen.at(-1) ?? ready[0]
+    const sheet = page.getBoundingClientRect()
+    const seen = ready.filter((i) => inside(ranges[i]!, sheet))
+    // A small sheet goes aside by the width of this leaf, and some words with it.
+    const leaf = list.closest<HTMLElement>('.assistant')!
+    const gone = leaf.parentElement!.offsetWidth < 1000 ? sheet.left + leaf.offsetWidth : -Infinity
+    const stay = seen.filter((i) =>
+      [...ranges[i]!.getClientRects()].some((r) => r.right - gone > edge),
+    )
+    const pick = (list: number[]) => list.find((i) => sparks[i].note) ?? list.at(-1)
+    const first = pick(stay) ?? pick(seen) ?? ready[0]
     approach((i) => i ?? first)
     const under = (e: PointerEvent | MouseEvent) =>
       ranges.findLastIndex(
@@ -174,6 +184,8 @@ export function Marginalia({
     const prose = page?.querySelector('.prose')
     const range = passages.current[at]
     if (!layer) return
+    // The marks go with the remarks while the commands cover them.
+    if (hushed) return
     light('mininote-cited', passages.current.filter((r) => !!r && r !== range) as Range[])
     const [path, dot] = layer.children as unknown as SVGGraphicsElement[]
     // It is drawn once for each remark, and only follows along afterwards.
@@ -199,50 +211,53 @@ export function Marginalia({
         const blocked = last && beyond(range!, last)
         const free =
           last &&
-          (blocked || last.right <= 12) &&
-          words.findLast((r) => r.bottom < last.top + 4 && r.right > 12)
+          (blocked || last.right <= edge) &&
+          words.findLast((r) => r.bottom < last.top + 4 && r.right > edge)
         const end = free || last
+        const bottom = Math.min(sheet.bottom, innerHeight)
+        const below = !!end && end.bottom > bottom - 8
+        const above = !!end && end.top < sheet.top + 8
+        // On a small screen the words slide off with the page. With nothing left
+        // to tie, there is no thread.
         const visible =
           !!end &&
+          end.right > edge &&
+          (sheet.left >= 0 || !(below || above)) &&
           row.left > sheet.right - 4 &&
           row.top > column.top - 4 &&
           row.top < column.bottom - 20 &&
           !desk!.hasAttribute('data-sliding')
         layer!.style.opacity = visible ? '1' : '0'
         if (!visible) return
-        const bottom = Math.min(sheet.bottom, innerHeight)
         const [x2, y2] = [row.left, row.top + 9]
         const margin = (prose ?? page!).getBoundingClientRect().right
-        const below = end.bottom > bottom - 8
-        const above = end.top < sheet.top + 8
-        const aside = end.right <= 12 || (sheet.left < 0 && (below || above))
-        let x = Math.round((!free && blocked) || end.right) + 5
-        let y = Math.round(end.bottom) - 5
-        let start = `M${x} ${y}`
-        if (aside) {
-          // A small page has slid off with the words. A pencil stroke as tall as
-          // they are marks their place on the edge of the paper.
-          const hold = (y: number) => Math.round(Math.max(sheet.top + 28, Math.min(y, bottom - 28)))
-          const from = Math.min(hold(words[0].top), hold(Infinity) - 18)
-          const to = Math.max(hold(end.bottom), from + 18)
-          x = Math.round(sheet.right) - 7
-          y = Math.round((from + to) / 2)
-          start = `M${x} ${from}V${to}V${y}`
-        }
+        const x = Math.round((!free && blocked) || end.right) + 5
+        const y = Math.round(end.bottom) - 5
         // Level with the line until the text ends, then one easy bend.
         const bend = Math.max(x, Math.min(Math.max(sheet.right - 84, margin + 6), x2 - 40))
         const middle = (bend + x2) / 2
+        const fresh = drawn.current !== name && !still()
+        // The last thread lets go while this one is drawn, as far as it had got.
+        if (fresh && drawn.current) {
+          const last = layer!.cloneNode(true) as SVGSVGElement
+          const { opacity } = getComputedStyle(layer!)
+          last.classList.replace('spark-thread', 'last-thread')
+          ;(last.children[0] as SVGElement).style.strokeDashoffset =
+            getComputedStyle(path).strokeDashoffset
+          layer!.after(last)
+          last.animate({ opacity: [opacity, 0] }, 140).onfinish = () => last.remove()
+        }
         path.setAttribute(
           'd',
-          !aside && (below || above)
+          below || above
             ? // Out of view, the words are still somewhere past this edge.
               `M${bend} ${below ? bottom : sheet.top}Q${bend} ${y2} ${x2} ${y2}`
-            : `${start}H${bend}C${middle} ${y} ${middle} ${y2} ${x2} ${y2}`,
+            : `M${x} ${y}H${bend}C${middle} ${y} ${middle} ${y2} ${x2} ${y2}`,
         )
         dot.setAttribute('cx', String(x))
         dot.setAttribute('cy', String(y))
-        dot.style.display = aside || below || above ? 'none' : ''
-        if (drawn.current !== name && !still()) {
+        dot.style.display = below || above ? 'none' : ''
+        if (fresh) {
           // The nib touches down, then the line runs out to the remark.
           const duration = drawn.current ? 520 : 640
           layer!.animate({ opacity: [1, 1] }, 300)
@@ -276,8 +291,10 @@ export function Marginalia({
     observer.observe(list!)
     window.addEventListener('scroll', settle, true)
     window.addEventListener('resize', settle)
-    // The sheet leans while a corner is hovered, and later returns.
+    // The sheet leans while a corner is hovered, and later returns. The remarks
+    // may still be rising when the thread is first drawn.
     window.addEventListener('transitionend', settle)
+    window.addEventListener('animationend', settle)
     return () => {
       clearTimeout(timer)
       cancelAnimationFrame(frame)
@@ -285,10 +302,11 @@ export function Marginalia({
       window.removeEventListener('scroll', settle, true)
       window.removeEventListener('resize', settle)
       window.removeEventListener('transitionend', settle)
+      window.removeEventListener('animationend', settle)
       light('mininote-spark', [])
       light('mininote-cited', [])
     }
-  }, [sparks, at, current, pulled, source, leaving])
+  }, [sparks, at, current, pulled, source, leaving, hushed])
 
   if (vault !== undefined && !sparks.length) return children
   return (
@@ -323,10 +341,11 @@ export function Marginalia({
               onFocus={() => approach(i)}
             >
               <h4>{s.label}</h4>
-              <p>
+              <p dir="auto">
                 {s.quote ? (
                   <button
                     type="button"
+                    dir="auto"
                     title="Show on the page"
                     onClick={() => {
                       pull((n) => n + 1)

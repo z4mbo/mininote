@@ -112,8 +112,8 @@
   overflow-wrap: anywhere;
 }
 .ai-review.ai-connections .term details input.field {
-  font: 500 24px/1.26 var(--display);
-  letter-spacing: -0.035em;
+  font: 500 25px/1.26 var(--display);
+  letter-spacing: -0.02em;
   padding: 6px 0 4px;
   border-bottom: 1px solid var(--line);
 }
@@ -151,7 +151,7 @@
   font-size: 13px;
 }
 .term .existing-term p {
-  font: 425 17px/1.38 var(--display);
+  font: 450 17px/1.38 var(--display);
   margin: 7px 0;
 }
 .term .existing-term small {
@@ -182,7 +182,7 @@
 }
 .add-term button.button {
   padding: 9px 5px;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 .ai-connections .ai-apply {
   margin-top: 5px;
@@ -204,7 +204,7 @@
 .ai-connected > button {
   width: 100%;
   padding-block: 12px;
-  font-size: 13.5px;
+  font-size: 14px;
   margin-top: 8px;
 }
 .connected-list {
@@ -217,7 +217,7 @@
   align-items: center;
   gap: 12px;
   text-align: left;
-  font-weight: 530;
+  font-weight: 550;
   width: 100%;
   font-size: 14px;
   padding: 11px 2px;
@@ -245,7 +245,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   font-size: 12px;
-  font-weight: 410;
+  font-weight: 400;
   color: var(--secondary);
   display: block;
   margin-top: 3px;

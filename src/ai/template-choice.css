@@ -15,8 +15,7 @@
   border-radius: 10px;
   text-align: left;
   color: var(--ink);
-  font: 480 14px/1.35 var(--sans);
-  letter-spacing: -0.02em;
+  font: 500 14px/1.35 var(--sans);
 }
 .draft-as > button:first-child:hover,
 .pattern-index button:hover {
@@ -94,8 +93,7 @@
   color: var(--secondary);
   font-size: 12px;
   line-height: 1.55;
-  font-weight: 420;
-  letter-spacing: -0.012em;
+  font-weight: 400;
   margin-top: 3px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -119,8 +117,7 @@
   flex: none;
 }
 .template-choice .dialog-heading h2 {
-  font-size: 16px;
-  font-weight: 560;
+  font-size: 17px;
 }
 .pattern-split {
   display: grid;
@@ -167,7 +164,6 @@
   font-size: 12px;
   line-height: 1.55;
   color: var(--secondary);
-  letter-spacing: -0.008em;
   text-wrap: pretty;
 }
 .pattern-picker > p {
@@ -231,8 +227,8 @@
   padding: 0 8% 12px;
 }
 .form-paper h3 {
-  font: 465 36px/1.15 var(--display);
-  letter-spacing: -0.048em;
+  font: 450 36px/1.15 var(--display);
+  letter-spacing: -0.035em;
   overflow-wrap: anywhere;
   margin-bottom: 16px;
 }
@@ -247,7 +243,7 @@
   min-width: 0;
 }
 .form-paper legend {
-  font-weight: 490;
+  font-weight: 500;
   color: var(--secondary);
   font-size: 13px;
   margin: 0 0 6px;
@@ -304,7 +300,6 @@
 }
 .form-paper small {
   font-size: 12px;
-  letter-spacing: -0.012em;
 }
 .pattern-apply {
   padding: 16px 8% 22px;
@@ -355,9 +350,9 @@
   overflow: hidden;
   resize: none;
   color: var(--ink);
-  font: 485 clamp(30px, 2.38vw, 38px)/1.13 var(--display);
+  font: 500 clamp(30px, 2.38vw, 38px)/1.13 var(--display);
   padding: 4px 0 1px;
-  letter-spacing: -0.043em;
+  letter-spacing: -0.035em;
   caret-color: var(--accent);
   border-radius: 0;
 }
@@ -390,7 +385,7 @@
   width: auto;
   gap: 6px;
   padding: 8px 7px;
-  font: 470 13px/1.4 var(--sans);
+  font: 450 13px/1.4 var(--sans);
   color: var(--body);
 }
 .page-review .draft-tools .ai-directory:focus-within {
@@ -421,10 +416,9 @@
   gap: 6px;
   min-height: 33px;
   padding: 6px 8px;
-  letter-spacing: -0.01em;
   border-radius: 8px;
   font-size: 12px;
-  font-weight: 470;
+  font-weight: 450;
   color: var(--secondary);
 }
 .page-review .draft-switch {
@@ -447,7 +441,7 @@
   min-height: 36px;
   padding: 8px 11px;
   font-size: 12px;
-  font-weight: 520;
+  font-weight: 500;
   margin-block: 8px;
 }
 .dialog.manual-fields {
@@ -492,14 +486,14 @@
   align-items: center;
   gap: 10px;
   font-size: 13px;
-  font-weight: 510;
+  font-weight: 500;
   margin-bottom: 7px;
   overflow-wrap: anywhere;
 }
 .manual-inputs input,
 .manual-inputs textarea {
   width: 100%;
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.55;
   display: block;
 }
@@ -508,8 +502,8 @@
   min-height: 71px;
 }
 .manual-inputs small {
-  font-size: 11.5px;
-  font-weight: 490;
+  font-size: 12px;
+  font-weight: 500;
   color: var(--accent-fg);
   flex: none;
 }
@@ -567,9 +561,6 @@
   .template-choice .dialog-heading {
     padding: 12px 20px;
   }
-  .template-choice .dialog-heading h2 {
-    font-size: 17px;
-  }
   .pattern-split {
     display: flex;
   }
@@ -591,7 +582,6 @@
   }
   .pattern-index button {
     min-height: 57px;
-    font-size: 15px;
   }
   .pattern-index button[aria-pressed='true'] {
     background: none;
@@ -617,7 +607,7 @@
     font-size: 16px;
   }
   .form-paper h3 {
-    font-size: 32px;
+    font-size: 30px;
   }
   .form-painting {
     height: 116px;
@@ -626,11 +616,8 @@
     padding-inline: 7%;
   }
   .form-paper label {
-    font-size: 15px;
+    font-size: 16px;
     min-height: 46px;
-  }
-  .form-paper small {
-    font-size: 11.5px;
   }
   .pattern-apply {
     padding: 12px 7% 18px;

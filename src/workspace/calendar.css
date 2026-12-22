@@ -96,12 +96,12 @@
 }
 .calendar-title h3 {
   margin: 4px auto 0 0;
-  font: 470 28px/1.1 var(--display);
-  letter-spacing: -0.043em;
+  font: 450 25px/1.1 var(--display);
+  letter-spacing: -0.02em;
 }
 .calendar-title h3 span {
   color: var(--secondary);
-  font-weight: 405;
+  font-weight: 400;
 }
 .calendar-days {
   font-variant-numeric: tabular-nums;
@@ -117,9 +117,8 @@
   min-height: 27px;
 }
 .calendar-days [role='columnheader'] {
-  font: 490 11.5px/1.2 var(--sans);
+  font: 500 12px/1.2 var(--sans);
   color: var(--secondary);
-  letter-spacing: -0.01em;
 }
 .calendar-days button {
   position: relative;
@@ -127,8 +126,7 @@
   place-items: center;
   aspect-ratio: 1;
   width: 36px;
-  font: 460 13.5px var(--sans);
-  letter-spacing: -0.02em;
+  font: 450 14px var(--sans);
   color: var(--body);
   border-radius: 50%;
   transition:
@@ -138,7 +136,7 @@
 }
 .calendar-days button.outside {
   color: var(--muted);
-  font-weight: 360;
+  font-weight: 400;
 }
 .calendar-days button:hover {
   background: var(--hover);
@@ -147,7 +145,7 @@
   transform: scale(0.92);
 }
 .calendar-days button[aria-current='date'] {
-  font-weight: 630;
+  font-weight: 600;
   color: var(--accent-fg);
 }
 .calendar-days button.selected {
@@ -281,11 +279,10 @@
 .calendar-when {
   color: var(--secondary);
   font-size: 13px;
-  letter-spacing: -0.015em;
 }
 .calendar-agenda h3 {
   font: 450 44px/1.08 var(--display);
-  letter-spacing: -0.052em;
+  letter-spacing: -0.035em;
   margin: 8px 0 19px -1px;
 }
 .calendar .calendar-write {
@@ -293,8 +290,8 @@
   border-radius: 99px;
   box-shadow: none;
   padding: 10px 16px;
-  font-size: 13.5px;
-  font-weight: 520;
+  font-size: 14px;
+  font-weight: 500;
   min-height: 40px;
 }
 .calendar .calendar-write svg {
@@ -313,8 +310,7 @@
   -webkit-line-clamp: 5;
   -webkit-box-orient: vertical;
   overflow-wrap: anywhere;
-  font: 385 23px/1.44 var(--display);
-  letter-spacing: -0.02em;
+  font: 400 21px/1.44 var(--display);
   color: var(--body);
   margin: 0 10px 24px 0;
   text-wrap: pretty;
@@ -349,8 +345,7 @@
   -webkit-line-clamp: 2;
 }
 .calendar-entry strong {
-  font: 530 15px/1.3 var(--sans);
-  letter-spacing: -0.022em;
+  font: 550 16px/1.3 var(--sans);
 }
 .calendar-entry small {
   color: var(--secondary);
@@ -375,9 +370,8 @@
   font-size: 12px;
   line-height: 1.35;
   color: var(--secondary);
-  font-weight: 480;
+  font-weight: 500;
   margin-bottom: 12px;
-  letter-spacing: -0.01em;
 }
 .calendar-pages button {
   width: calc(100% + 16px);
@@ -387,7 +381,6 @@
   gap: 12px;
   border-radius: 9px;
   font-size: 14px;
-  letter-spacing: -0.018em;
   text-align: left;
 }
 .calendar-pages button:hover {
@@ -407,7 +400,7 @@
   margin-left: auto;
   flex: none;
   color: var(--secondary);
-  font-size: 11.5px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 .calendar-pages button.calendar-rest {
@@ -425,7 +418,6 @@
 .calendar-empty .calendar-link {
   color: var(--accent-fg);
   font: 13px/1.7 var(--mono);
-  letter-spacing: -0.025em;
   margin-top: 9px;
 }
 .calendar-empty .calendar-link:hover > span {
@@ -483,9 +475,6 @@
   .calendar-title {
     margin: 0 0 5px 6px;
   }
-  .calendar-title h3 {
-    font-size: 26px;
-  }
   .calendar-days [role='row'] {
     min-height: clamp(34px, 4.7dvh, 42px);
   }
@@ -506,7 +495,6 @@
     padding: 22px clamp(19px, 6.6vw, 27px) 24px;
   }
   .calendar-excerpt {
-    font-size: 21px;
     margin-bottom: 16px;
     -webkit-line-clamp: 3;
   }

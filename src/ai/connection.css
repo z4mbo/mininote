@@ -8,10 +8,6 @@
 .ai-settings .dialog-heading {
   margin-bottom: 0;
 }
-.ai-settings .dialog-heading h2 {
-  font: 520 26px/1.1 var(--display);
-  letter-spacing: -0.04em;
-}
 .ai-settings .thread-art {
   display: block;
   color: var(--accent);
@@ -50,7 +46,7 @@
 .connection-tabs button[aria-selected='true'],
 .connection-tabs button:hover {
   color: var(--ink);
-  font-weight: 590;
+  font-weight: 600;
 }
 .connection-tabs button:focus-visible {
   outline-offset: -4px;
@@ -107,7 +103,7 @@
   min-height: 26px;
 }
 .ai-settings .connection-caption {
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.55;
 }
 .ai-settings .connection-caption .ai-link {
@@ -124,7 +120,7 @@
   gap: 10px;
 }
 .connection-steps p span {
-  font: italic 510 15px/1.25 var(--display);
+  font: italic 500 15px/1.25 var(--display);
   color: var(--accent-fg);
   text-align: center;
   min-width: 16px;
@@ -170,7 +166,7 @@
   margin-top: 5px;
   border-top: 1px solid var(--line);
   color: var(--secondary);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 .connection-join .ai-link {
   color: var(--secondary);

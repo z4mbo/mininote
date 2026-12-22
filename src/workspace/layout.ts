@@ -38,7 +38,8 @@ type Config = {
 }
 export function layout(graph: NoteGraph, config: Config) {
   const { width, height, current, focus, candidates, tags } = config
-  const portrait = width < 570
+  // A phone, upright or on its side.
+  const tight = width < 570 || height < 330
   if (!width || !height)
     return {
       nodes: [] as Dot[],
@@ -55,7 +56,7 @@ export function layout(graph: NoteGraph, config: Config) {
   const live = [...neighborhood(graph, items, current, limit)]
   live.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
   const compact = live.length > 42 || (width * height) / live.length < 9500
-  const crowded = portrait && compact
+  const crowded = tight && compact
   const dense = live.length > 120
   const nodes = live.map<Dot>((n) => {
     const degree = graph.neighbors.get(n.id)?.size ?? 0
@@ -63,10 +64,10 @@ export function layout(graph: NoteGraph, config: Config) {
     const hasArt = n.cover && (!compact || hot)
     const radius = hasArt
       ? hot
-        ? portrait
+        ? tight
           ? 26
           : 40
-        : portrait
+        : tight
           ? 17
           : 24
       : hot
@@ -85,10 +86,7 @@ export function layout(graph: NoteGraph, config: Config) {
       y: NaN,
       w: Math.max(
         radius + 8,
-        Math.min(
-          portrait ? (crowded ? 42 : 58) : 95,
-          name.length * (hot ? 4.6 : portrait ? 3 : 3.6) + 6,
-        ),
+        Math.min(tight ? (crowded ? 42 : 58) : 95, name.length * (hot ? 4.6 : tight ? 3 : 3.6) + 6),
       ),
     }
   })
@@ -152,8 +150,8 @@ export function layout(graph: NoteGraph, config: Config) {
     .force('center', forceCenter(0, 0).strength(0.12))
     .stop()
   sim.tick(nodes.length > 100 ? 78 : 172)
-  const roomX = Math.max(40, Math.min(655, width * 0.5 - (portrait ? 53 : 112)))
-  const roomY = Math.max(30, Math.min(515, height * 0.5 - (portrait ? 53 : 61)))
+  const roomX = Math.max(40, Math.min(655, width * 0.5 - (tight ? 53 : 112)))
+  const roomY = Math.max(30, Math.min(515, height * 0.5 - (tight ? 53 : 61)))
   let extentX = 1,
     extentY = 1
   for (const n of nodes) {
@@ -176,8 +174,12 @@ export function layout(graph: NoteGraph, config: Config) {
           const b = nodes[j]
           const dx = a.x - b.x,
             dy = a.y - b.y
-          const overlapX = a.w + b.w + (portrait ? 5 : 21) - Math.abs(dx)
-          const overlapY = a.radius + b.radius + (crowded ? 26 : portrait ? 33 : 47) - Math.abs(dy)
+          const overlapX = a.w + b.w + (tight ? 5 : 21) - Math.abs(dx)
+          // The name under the note in the middle is larger than the others.
+          const gap =
+            (crowded ? 26 : tight ? 33 : 47) +
+            (a === center || b === center ? (tight ? 16 : 28) : 0)
+          const overlapY = a.radius + b.radius + gap - Math.abs(dy)
           if (overlapX <= 0 || overlapY <= 0) continue
           const pushX = overlapX < overlapY ? (dx < 0 ? -1 : 1) * overlapX * 0.55 : 0
           const pushY = overlapX >= overlapY ? (dy < 0 ? -1 : 1) * overlapY * 0.55 : 0
@@ -190,8 +192,8 @@ export function layout(graph: NoteGraph, config: Config) {
             b.y -= pushY
           }
         }
-        const mx = Math.max(0, width * 0.5 - a.w - (portrait ? 7 : 28))
-        const my = Math.max(0, height * 0.5 - a.radius - (portrait ? 27 : 33))
+        const mx = Math.max(0, width * 0.5 - a.w - (tight ? 7 : 28))
+        const my = Math.max(0, height * 0.5 - a.radius - (tight ? 27 : 33))
         a.x = Math.min(mx, Math.max(-mx, a.x))
         a.y = Math.min(my, Math.max(-my, a.y))
       }

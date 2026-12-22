@@ -57,8 +57,7 @@
   justify-content: center;
   gap: 8px;
   min-height: 36px;
-  font: 490 13px/1.35 var(--sans);
-  letter-spacing: -0.02em;
+  font: 500 13px/1.35 var(--sans);
 }
 .trail-lead {
   gap: 18px;
@@ -212,8 +211,8 @@
   overflow: hidden;
   overflow-wrap: anywhere;
   width: min(var(--span), min(228px, 27cqw));
-  font: 490 clamp(17px, 2.1cqw, 26px)/1.07 var(--display);
-  letter-spacing: -0.04em;
+  font: 500 clamp(17px, 2.1cqw, 26px)/1.07 var(--display);
+  letter-spacing: -0.02em;
   animation: fade 0.6s var(--wait) both;
 }
 .trail-overflow {
@@ -265,8 +264,8 @@
 }
 .trail-caption blockquote,
 .trail-caption h3 {
-  font: 410 clamp(24px, 2.45cqw, 32px)/1.26 var(--display);
-  letter-spacing: -0.032em;
+  font: 400 clamp(24px, 2.45cqw, 32px)/1.26 var(--display);
+  letter-spacing: -0.02em;
   margin: 0;
   text-wrap: balance;
   overflow-wrap: anywhere;
@@ -283,7 +282,6 @@
   display: inline;
   font: inherit;
   font-style: italic;
-  letter-spacing: inherit;
   color: var(--accent-fg);
   overflow-wrap: anywhere;
   max-width: 100%;
@@ -348,8 +346,7 @@
     gap: 6px;
   }
   .trail-name {
-    font: 530 clamp(12px, 3.3cqw, 16px)/1.22 var(--sans);
-    letter-spacing: -0.025em;
+    font: 550 clamp(12px, 3.3cqw, 16px)/1.22 var(--sans);
     top: calc(100% + 16px);
   }
   .trail-choices {

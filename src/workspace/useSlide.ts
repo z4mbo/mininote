@@ -11,7 +11,7 @@ type Slide = {
 }
 // Graph and Study lie over the page, so they come first.
 const sheetOf = (desk: HTMLElement) =>
-  desk.querySelector<HTMLElement>(':scope > :is(.graph-view, .study-view)') ??
+  desk.querySelector<HTMLElement>(':scope > :is(.graph-view, .study-view):not(.leaving)') ??
   desk.querySelector<HTMLElement>(':scope > .work-area')
 // Anything that already uses sideways movement keeps it.
 function claimed(target: EventTarget | null, desk: HTMLElement) {

@@ -31,6 +31,14 @@ try {
       const still = await progress()
       await page.waitForTimeout(280)
       assert.equal(await progress(), still)
+      // Without motion the opening scene stands complete, with the picture of the poster.
+      await target.locator('.note-cover img').evaluate((el) => el.decode())
+      for (const part of ['.tour-companion', '.tour-remarks .near', '.demo-thread circle'])
+        assert.equal(
+          await target.locator(part).evaluate((el) => getComputedStyle(el).opacity),
+          '1',
+          part + ' at ' + width,
+        )
       await play.click()
       await page.waitForTimeout(370)
       await pause.click()
@@ -42,13 +50,30 @@ try {
       await page.emulateMedia({ reducedMotion: 'no-preference' })
       await pause.waitFor()
       const nextState = {
+        margin: '.tour-remarks article:nth-child(2).near',
         blocks: '.tour-list .tour-done',
         links: '.tour-resolved',
         passage: '.tour-saved',
         edit: '.prose ins',
       }
+      // The thread is tied to words on the page, wherever that has come to rest.
+      const tied = async () => {
+        const start = await target.evaluate((el) => {
+          const d = el.querySelector('.demo-thread path').getAttribute('d') ?? ''
+          const [x, y] = d.match(/[\d.]+/g).map(Number)
+          const book = el.querySelector('.tour-book').getBoundingClientRect()
+          const sheet = el.querySelector('.work-area').getBoundingClientRect()
+          return (
+            book.left + x > sheet.left &&
+            book.left + x < sheet.right &&
+            book.top + y > sheet.top &&
+            book.top + y < sheet.bottom
+          )
+        })
+        assert.ok(start, 'thread at ' + width)
+      }
       for (const frame of [
-        'write',
+        'margin',
         'blocks',
         'links',
         'passage',
@@ -62,10 +87,11 @@ try {
         'together',
         'sync',
         'write',
+        'margin',
       ]) {
         await page.locator('[data-scene="' + frame + '"]').waitFor({ timeout: 38000 })
         await page.waitForTimeout(
-          ['scan', 'together', 'card', 'quiz', 'sync'].includes(frame) ? 2450 : 1360,
+          ['margin', 'scan', 'together', 'card', 'quiz', 'sync'].includes(frame) ? 2450 : 1360,
         )
         if (frame === 'blocks' || frame === 'links') {
           const card = target.locator(
@@ -82,6 +108,20 @@ try {
           )
           if (frame === 'blocks') assert.equal(await card.locator('.print-grid > span').count(), 16)
         }
+        if (frame === 'margin') {
+          await tied()
+          // On the second round too, after the line was typed in the last scene.
+          assert.equal(
+            await target.locator('.tour-writing').textContent(),
+            'Leave a little room in the day for getting lost.',
+          )
+        }
+        // The page under the dialog keeps what was typed on it.
+        if (frame === 'sync')
+          assert.match(
+            await target.locator('.tour-shared').textContent(),
+            /Meet at the tea house at ten/,
+          )
         await target.screenshot({ path: 'artifacts/screens/tour-' + width + '-' + frame + '.png' })
         if ((await page.locator('[data-scene]').getAttribute('data-scene')) !== frame)
           throw Error('Tour skipped ' + frame)
@@ -89,7 +129,8 @@ try {
           await target
             .locator('[data-scene="' + frame + '"] ' + nextState[frame])
             .waitFor({ timeout: 2600 })
-          await page.waitForTimeout(frame === 'passage' ? 1300 : 540)
+          await page.waitForTimeout({ passage: 1300, margin: 900 }[frame] ?? 540)
+          if (frame === 'margin') await tied()
           await target.screenshot({
             path: 'artifacts/screens/tour-' + width + '-' + frame + '-after.png',
           })

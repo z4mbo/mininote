@@ -6,8 +6,7 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  font: 430 14px/1.48 var(--sans);
-  letter-spacing: -0.016em;
+  font: 450 14px/1.48 var(--sans);
   color: var(--ink);
   background: var(--canvas);
 }
@@ -26,8 +25,8 @@ aside.outline {
 }
 .outline-heading h2,
 .outline-sheet .dialog-heading h2 {
-  font: 465 29px/1.13 var(--display);
-  letter-spacing: -0.045em;
+  font: 450 25px/1.13 var(--display);
+  letter-spacing: -0.02em;
 }
 .outline :is(.icon-button, .outline-switch button, .outline-foot button) {
   color: var(--secondary);
@@ -117,7 +116,7 @@ aside.outline {
 }
 .outline-nav .outline-top {
   font-size: 14px;
-  font-weight: 510;
+  font-weight: 500;
   color: var(--ink);
 }
 .outline-switch {
@@ -130,8 +129,7 @@ aside.outline {
   display: flex;
   align-items: center;
   gap: 5px;
-  font-weight: 480;
-  letter-spacing: -0.016em;
+  font-weight: 500;
   min-height: 42px;
   border-bottom: 1px solid transparent;
   margin-bottom: -1px;
@@ -143,7 +141,7 @@ aside.outline {
 }
 .outline-switch button span {
   color: var(--secondary);
-  font-size: 11.5px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 .outline-edges {
@@ -219,9 +217,8 @@ aside.outline {
   display: block;
   margin-right: 12px;
   color: var(--ink);
-  font-weight: 560;
+  font-weight: 550;
   font-size: 14px;
-  letter-spacing: -0.02em;
   line-height: 1.42;
   text-overflow: ellipsis;
   overflow: hidden;
@@ -230,7 +227,7 @@ aside.outline {
 .outline-copy small {
   display: block;
   color: var(--secondary);
-  font-size: 11.5px;
+  font-size: 12px;
   margin-top: 1px;
   overflow: hidden;
   white-space: nowrap;
@@ -241,9 +238,8 @@ aside.outline {
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  font: 430 12.5px/1.54 var(--sans);
+  font: 450 13px/1.54 var(--sans);
   margin-top: 6px;
-  letter-spacing: -0.008em;
   color: var(--secondary);
   overflow-wrap: anywhere;
 }
@@ -330,17 +326,17 @@ aside.outline {
     font-size: 14px;
   }
   .outline-nav .outline-top {
-    font-size: 15px;
+    font-size: 16px;
   }
   .outline-switch {
     margin-top: 12px;
     gap: 24px;
   }
   .outline-copy strong {
-    font-size: 15px;
+    font-size: 16px;
   }
   .outline-copy > span {
-    font-size: 13.5px;
+    font-size: 14px;
   }
   .outline-go {
     opacity: 1;

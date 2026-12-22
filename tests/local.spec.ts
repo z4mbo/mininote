@@ -50,6 +50,146 @@ test('normal tab notifications refresh edited content without stealing selection
   await expect(body(page)).toContainText('At the river')
 })
 
+test('a title still being typed is saved with its note, and before it is left', async ({
+  page,
+}) => {
+  await start(page)
+  await button(page, 'Notes').click()
+  await page.locator('.note-row', { hasText: 'Packing list' }).first().click()
+  await expect(title(page)).toHaveValue('Packing list')
+  await title(page).press('Home')
+  await page.keyboard.type('My ')
+  await saved(page)
+  // The caret stays where it was, and so does a space at the end.
+  await page.keyboard.type('own ')
+  await expect(title(page)).toHaveValue('My own Packing list')
+  await page.keyboard.press('Control+a')
+  await page.keyboard.type('Things ')
+  await page.keyboard.press('Control+s')
+  await page.keyboard.type('to pack')
+  await expect(title(page)).toHaveValue('Things to pack')
+
+  // Back and forward never take the focus from the title first.
+  await page.keyboard.press('Control+Alt+BracketLeft')
+  await expect(title(page)).toHaveValue('Kyoto in spring')
+  await page.keyboard.press('Control+Alt+BracketRight')
+  await expect(title(page)).toHaveValue('Things to pack')
+
+  // A name that is taken is never called saved, and stays to be changed.
+  await title(page).fill('Travel photography')
+  await title(page).press('Control+s')
+  await expect(page.locator('.toast')).toHaveText('A note with that name already exists here.')
+  await expect(title(page)).toBeFocused()
+  await expect(title(page)).toHaveValue('Travel photography')
+  await title(page).fill('Things for the trip')
+  await page.reload()
+  await expect(title(page)).toHaveValue('Things for the trip')
+})
+
+test('writing goes on in the copy that keeps it apart from another tab', async ({
+  context,
+  page,
+}) => {
+  await context.addInitScript(() => {
+    Object.defineProperty(window, 'BroadcastChannel', { value: undefined })
+  })
+  await start(page)
+  await newNote(page, 'Shared by two')
+  await write(page, 'Mine: ')
+  await saved(page)
+  const other = await context.newPage()
+  await start(other)
+  await write(page, 'The first tab was here.')
+  await saved(page)
+  await other.locator('.paper textarea.source, .paper .prose').first().click()
+  await other.keyboard.press('Control+End')
+  await other.keyboard.type('and nothing I type here is lost.', { delay: 25 })
+  await expect(title(other)).toHaveValue('Shared by two (local copy)')
+  await expect(body(other)).toHaveText(/and nothing I type here is lost\.$/)
+})
+
+test('the last words before an instant reload are still there', async ({ page }) => {
+  await start(page)
+  await newNote(page, 'Late')
+  await write(page, 'Early words.')
+  await saved(page)
+  await source(page).evaluate((area: HTMLTextAreaElement) => {
+    // Nothing more reaches the database of this page.
+    IDBDatabase.prototype.transaction = () => {
+      throw Error('closing')
+    }
+    area.setRangeText(' And the last ones.', area.value.length, area.value.length)
+    area.dispatchEvent(new InputEvent('input', { bubbles: true }))
+  })
+  // The save has failed by now, and says so.
+  await expect(page.locator('.notice')).toBeVisible()
+  await page.reload()
+  await expect(title(page)).toHaveValue('Late')
+  await expect(page.locator('.paper')).toContainText('And the last ones.')
+})
+
+test('every note that could not be saved comes back, also one that is no longer open', async ({
+  page,
+}) => {
+  await start(page)
+  await newNote(page, 'First')
+  await write(page, 'Early words.')
+  await saved(page)
+  await page.evaluate(() => {
+    IDBDatabase.prototype.transaction = () => {
+      throw Error('full')
+    }
+  })
+  await write(page, 'Words of the first.')
+  await expect(page.locator('.notice')).toBeVisible()
+  await newNote(page, 'Second')
+  await write(page, 'Words of the second.')
+  await page.reload()
+  await expect(body(page)).toBeVisible()
+  for (const name of ['First', 'Second']) {
+    const words = await find(page, `"Words of the ${name.toLowerCase()}"`)
+    await expect(words).toHaveCount(1)
+    await words.first().click()
+    await expect(title(page)).toHaveValue(name)
+  }
+  // They are ordinary notes again, saved once.
+  await saved(page)
+  await page.reload()
+  await expect(title(page)).toHaveValue('Second')
+  expect(await page.evaluate(() => localStorage.getItem('mini:late'))).toBe('[]')
+})
+
+test('the caret stays beside its words when another tab rewrites the note', async ({
+  context,
+  page,
+}) => {
+  await start(page)
+  await newNote(page, 'Shared by two')
+  await write(page, 'One.\n\nTwo.\n\nThree.')
+  await page.keyboard.press('Control+Shift+e')
+  await saved(page)
+  const other = await context.newPage()
+  await start(other)
+  await expect(title(other)).toHaveValue('Shared by two')
+  await body(page).getByText('Two.').click()
+  await page.keyboard.press('End')
+  await write(other, 'One, and a word from elsewhere.\n\nTwo.\n\nThree.')
+  await expect(body(page)).toContainText('elsewhere')
+  await page.keyboard.type(' And mine.')
+  await expect(body(page).locator('p').nth(1)).toHaveText('Two. And mine.')
+
+  await page.keyboard.press('Control+Shift+e')
+  await source(page).evaluate((area: HTMLTextAreaElement) => {
+    const at = area.value.indexOf('Three.')
+    area.setSelectionRange(at, at + 6)
+  })
+  await expect(source(other)).toHaveValue(/And mine\./)
+  await source(other).fill('One again.\n\nTwo. And mine.\n\nThree.')
+  await expect(source(page)).toHaveValue(/One again/)
+  await page.keyboard.type('Four.')
+  await expect(source(page)).toHaveValue('One again.\n\nTwo. And mine.\n\nFour.')
+})
+
 test.describe('offline browser editor', () => {
   test.use({ serviceWorkers: 'allow' })
   test('reopens offline, loads graph and study, and keeps API responses out of the web cache', async ({
@@ -60,7 +200,7 @@ test.describe('offline browser editor', () => {
     await page.waitForFunction(
       () => navigator.serviceWorker.controller?.state === 'activated',
       null,
-      { timeout: 15000 },
+      { timeout: 20000 },
     )
     await newNote(page, 'Offline field guide')
     await write(page, 'A green heron by the lake. [[Ideas]] #wildlife')

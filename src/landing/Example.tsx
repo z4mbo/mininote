@@ -2,10 +2,16 @@ import { Corners } from '../workspace/Corners'
 import { PrintedBlocks } from './PrintedBlocks'
 import { BookmarkArt } from '../BookmarkArt'
 import { tourArt } from './paintings'
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import {
-  ArrowRight,
-  ArrowUpRight,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react'
+import {
+  ArrowUp,
   BookOpen,
   Bookmark,
   Copy,
@@ -14,19 +20,21 @@ import {
   ChevronDown,
   ChevronRight,
   Cloud,
+  FilePlus2,
   FileText,
   Folder,
+  FolderPlus,
   GraduationCap,
   LayoutTemplate,
   Link2,
   Monitor,
   Pause,
   Play,
+  Plus,
   Users,
   UserRoundPlus,
   X,
 } from 'lucide-react'
-import { thread } from '../core/thread'
 import { starters } from '../core/starters'
 import { coverUrl } from '../core/catalog'
 import { Pond } from '../study/Pond'
@@ -34,14 +42,16 @@ import { Horizon } from '../study/Horizon'
 import { starterNotes } from '../core/starter'
 import { makeNote } from '../core/model'
 import { Graph } from '../workspace/Graph'
+import { IconButton, leaves } from '../ui'
 import '../workspace/workspace.css'
 import '../workspace/writing.css'
+import '../workspace/compose.css'
 import '../editor/editor.css'
 import '../study/study.css'
 import './tour.css'
 
 const frames = [
-  ['write', 'A quiet page for your thoughts', 3900],
+  ['margin', 'Notes in the margin, tied to your words', 6400],
   ['blocks', 'Type / to build a checklist', 3650],
   ['links', 'Connect pages with [[links]]', 3100],
   ['passage', 'Save a passage with its source', 4770],
@@ -54,6 +64,8 @@ const frames = [
   ['template', 'Start again with your own template', 3000],
   ['together', 'Write together in a shared workspace', 4200],
   ['sync', 'Take your files to another device', 3600],
+  // It comes round to the first scene, which answers what is written here.
+  ['write', 'A quiet page for your thoughts', 3900],
 ] as const
 const total = frames.reduce((n, f) => n + f[2], 0)
 const keywords = ['Fushimi Inari', 'Philosopher’s Path', 'Hōnen-in']
@@ -62,9 +74,20 @@ const sample = starterNotes()
 const linked = sample.concat(
   keywords.map((t) => makeNote('Connections/' + t + '.md', 'From [[Kyoto in spring]]')),
 )
+const closing = 'Leave a little room in the day for getting lost.'
+// A small stage has room for the notes nearest to the open one.
+const few = linked.filter(
+  (n) => n === linked[0] || /^(Connections\/|Travel\/Travel ph|Journal\/Evening)/.test(n.path),
+)
 const blank = () => {}
+// The picture the poster has loaded. A new one would be blank for a moment.
+const picture = document.querySelector('.tour-poster img, .tour-book .note-cover img')!
+function hang(cover: HTMLElement | null) {
+  cover?.append(picture)
+}
 type Scene = (typeof frames)[number][0]
 const cues: Partial<Record<Scene, readonly number[]>> = {
+  margin: [3500],
   blocks: [740, 2360],
   links: [2020],
   passage: [2650],
@@ -79,45 +102,80 @@ function cueAt(scene: Scene, elapsed: number) {
   return index
 }
 
-function Tracing() {
+/** The leader from words on the page to what the assistant says about them. */
+function Tracing({ from, to }: { from: string; to: string }) {
   const node = useRef<SVGSVGElement>(null)
-  useEffect(() => {
+  // Only a layout effect is cleaned up before the words it measures are gone.
+  useLayoutEffect(() => {
     const el = node.current!
     const root = el.closest('.tour-book')!
+    const page = root.querySelector('.work-area')!
     let frame = 0
     function measure() {
       cancelAnimationFrame(frame)
       frame = requestAnimationFrame(() => {
+        // Nothing is tied to a sheet that still slides.
+        const moving = page.getAnimations().some((a) => a.playState === 'running')
+        el.style.visibility = moving ? 'hidden' : ''
+        if (moving) return
         const origin = el.getBoundingClientRect()
-        const source = root.querySelectorAll('mark')[2].getBoundingClientRect()
-        const target = root.querySelectorAll('.tour-choice')[2].getBoundingClientRect()
-        const x = source.right - origin.left + 1,
-          y = source.bottom - origin.top + 3
-        const x2 = target.left - origin.left - 8,
-          y2 = target.top + target.height / 2 - origin.top
-        el.querySelector('path')!.setAttribute('d', thread(x, y, x2, y2, x2 - 14))
+        const words = root.querySelector(from)!
+        const source = [...words.getClientRects()].at(-1)!
+        const end = root.querySelector(to)!
+        const target = end.getBoundingClientRect()
+        const remark = end.closest('article')?.getBoundingClientRect()
+        const sheet = page.getBoundingClientRect()
+        // It sets out where the line of text ends, never through the words.
+        const line = document.createRange()
+        line.selectNodeContents(words.closest('p, .tour-list > div')!)
+        const text = [...line.getClientRects()]
+        const ends = text.filter((r) => r.top < source.bottom && r.bottom > source.top)
+        const x = Math.round(Math.max(...ends.map((r) => r.right)) - origin.left) + 5
+        const y = Math.round(source.bottom - origin.top) - 5
+        const y2 = Math.round(target.top + target.height / 2 - origin.top)
+        let d: string
+        if (target.left < sheet.right) {
+          // On a phone the margin is below, and the line runs down beside the text.
+          const x2 = Math.round(target.right - origin.left) + 7
+          const edge = Math.round(origin.width) - 11
+          d = `M${x} ${y}H${edge - 9}Q${edge} ${y} ${edge} ${y + 9}V${y2 - 9}Q${edge} ${y2} ${edge - 9} ${y2}H${x2}`
+        } else {
+          const x2 = Math.round((remark?.left ?? target.left - 8) - origin.left)
+          // It only rises once it is clear of the longer lines above.
+          const edge = Math.max(...text.map((r) => r.right)) - origin.left + 6
+          const bend = Math.round(Math.max(x, Math.min(Math.max(x2 - 116, edge), x2 - 40)))
+          const middle = (bend + x2) / 2
+          d = `M${x} ${y}H${bend}C${middle} ${y} ${middle} ${y2} ${x2} ${y2}`
+        }
+        el.querySelector('path')!.setAttribute('d', d)
+        el.querySelector('circle')!.setAttribute('cx', String(x))
+        el.querySelector('circle')!.setAttribute('cy', String(y))
       })
     }
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(root)
     root.addEventListener('animationend', measure)
+    root.addEventListener('transitionend', measure)
     return () => {
+      leaves(el as Element as HTMLElement)()
       cancelAnimationFrame(frame)
       observer.disconnect()
       root.removeEventListener('animationend', measure)
+      root.removeEventListener('transitionend', measure)
     }
-  }, [])
+  }, [from, to])
   return (
     <svg ref={node} className="demo-thread">
       <path stroke="currentColor" fill="none" pathLength={1} strokeDasharray={1} />
+      <circle fill="currentColor" r={2} />
     </svg>
   )
 }
 
-function SharedPage() {
+function SharedPage({ typing }: { typing: boolean }) {
   return (
-    <div className="tour-shared">
+    <div className="tour-shared" ref={leaves}>
       <div className="tour-room">
         <Users size={16} />
         Spring trip <ChevronDown size={14} />
@@ -142,7 +200,7 @@ function SharedPage() {
           </span>
         </p>
         <p>
-          <span data-typewriter="Meet at the tea house at ten."></span>
+          <span data-typewriter={typing ? 'Meet at the tea house at ten.' : undefined}></span>
           <span className="tour-cursor">
             <b>Mina</b>
           </span>
@@ -154,33 +212,32 @@ function SharedPage() {
 
 function SavedPage() {
   return (
-    <div className="tour-book">
-      <div className="work-area">
-        <div className="document-scroll">
-          <div className="paper tour-saved">
-            <div className="note-title">Before Kyoto wakes</div>
-            <div className="prose">
-              <blockquote>
-                <p>The city is quietest just before sunrise.</p>
-              </blockquote>
-              <p>
-                — <span>Kyoto in spring</span>
-              </p>
-              <p>Walk the canal at first light.</p>
-            </div>
-          </div>
-        </div>
-        <Corners />
+    <div className="paper tour-saved">
+      <div className="note-title">Before Kyoto wakes</div>
+      <div className="prose">
+        <blockquote>
+          <p>The city is quietest just before sunrise.</p>
+        </blockquote>
+        <p>
+          — <span>Kyoto in spring</span>
+        </p>
+        <p>Walk the canal at first light.</p>
       </div>
+    </div>
+  )
+}
+function Heading({ children }: { children: ReactNode }) {
+  return (
+    <div className="dialog-heading">
+      <h2>{children}</h2>
+      <IconButton icon={X} label="Close" />
     </div>
   )
 }
 function Passage() {
   return (
-    <div className="tour-sheet tour-passage">
-      <h3>
-        Save a passage <X size={15} />
-      </h3>
+    <div className="dialog tour-sheet tour-passage">
+      <Heading>Save a passage</Heading>
       <div className="tour-excerpt">
         <BookmarkArt>
           <img {...tourArt} alt="" />
@@ -229,130 +286,225 @@ function Corrections({ selected }: { selected: boolean }) {
     </>
   )
 }
-function Page({ scene, cue }: { scene: Scene; cue: number }) {
-  const ai = scene === 'scan' || (scene === 'edit' && cue !== 2)
+function Remarks({ near }: { near: number }) {
   return (
-    <div className={'tour-book ' + (ai ? 'tour-ai' : '')}>
+    <>
+      <div className="tour-remarks">
+        {[
+          [
+            'Also in Evening walk',
+            <>
+              Bring the <mark>pocket notebook</mark> from Travel photography.
+            </>,
+            ['Open', 'Link these notes'],
+          ],
+          ['First of 2 open tasks', 'Walk the Philosopher’s Path', ['Show on the page']],
+          ['A line to follow', closing, ['Ask how to continue']],
+        ].map(([label, text, actions], i) => (
+          <article
+            key={i}
+            className={i === near ? 'near' : ''}
+            style={{ '--i': i } as CSSProperties}
+          >
+            <h4>
+              <span>{label}</span>
+            </h4>
+            <p>{text}</p>
+            {(actions as string[]).map((name) => (
+              <small key={name}>{name}</small>
+            ))}
+          </article>
+        ))}
+      </div>
+      <div className="tour-ask">
+        Ask, or type / for commands…
+        <span>
+          <ArrowUp size={16} />
+        </span>
+      </div>
+    </>
+  )
+}
+function Connections() {
+  return (
+    <>
+      <h3>Find connections</h3>
+      <p>Three places worth a page of their own.</p>
+      <div className="tour-save">
+        Save to{' '}
+        <span>
+          Connections <ChevronDown size={13} />
+        </span>
+      </div>
+      {keywords.map((k, i) => (
+        <div key={k} className="tour-choice" style={{ '--i': i } as CSSProperties}>
+          <Check size={16} />
+          <span>
+            {k}
+            <small>Create note</small>
+          </span>
+          <ChevronRight size={14} />
+        </div>
+      ))}
+      <span className="button primary">
+        <Link2 />
+        Create and link 3 notes
+      </span>
+    </>
+  )
+}
+// What lies under the sheet. It stays for the scene after, until the sheet covers it.
+const sides: Partial<Record<Scene, 'margin' | 'edit' | 'scan'>> = {
+  margin: 'margin',
+  blocks: 'margin',
+  edit: 'edit',
+  scan: 'scan',
+  graph: 'scan',
+}
+function Page({ scene, cue, paused }: { scene: Scene; cue: number; paused: boolean }) {
+  const margin = scene === 'margin'
+  const ai = margin || scene === 'scan' || scene === 'graph' || (scene === 'edit' && cue !== 2)
+  const side = sides[scene]
+  // The quiz waits under the New note dialog.
+  const quiz = scene === 'quiz' || scene === 'template'
+  const view =
+    scene === 'graph' ? (
+      <Graph
+        current={linked[0]}
+        notes={innerWidth < 900 ? few : linked}
+        open={blank}
+        close={blank}
+      />
+    ) : scene === 'study' ? (
+      <PondScene paused={paused} />
+    ) : quiz || scene === 'card' ? (
+      <Cards quiz={quiz} />
+    ) : null
+  return (
+    <div className={'tour-book' + (ai ? ' tour-ai' : '') + (view ? ' tour-covered' : '')}>
       <div className="work-area">
         <div className="document-scroll">
-          <div className="note-cover wash-cover kyoto">
-            <img {...tourArt} alt="" />
-          </div>
-          <div className="paper has-cover">
-            <div className="note-title">Kyoto in spring</div>
-            <div className="prose">
-              <p>
-                The city is quietest just before sunrise.{' '}
-                {scene === 'edit' ? (
-                  <>
-                    The streets{' '}
-                    {cue === 2 ? <ins>are</ins> : <span className="tour-original">is</span>} still
-                    empty.
-                  </>
-                ) : (
-                  <>
-                    Start along the canal with a pocket notebook, when the only sound is water
-                    moving beneath the bridges.
-                  </>
-                )}
-              </p>
-              <h2>A slow morning</h2>
-              {scene === 'blocks' && cue !== 2 ? (
-                <div className="tour-slash">
-                  / <b className="tour-caret" />
-                  <PrintedBlocks check={cue === 1} />
-                </div>
-              ) : (
-                <div className="tour-list">
-                  {places.map((place, i) => (
-                    <div key={i} className={i === 0 ? 'tour-done' : ''}>
-                      <span>{i === 0 && <Check size={11} />}</span>
-                      <div>
-                        {place}
-                        <mark>{keywords[i]}</mark>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-              {scene === 'links' ? (
-                <div className="tour-link">
-                  Check the{' '}
-                  {cue === 1 ? (
-                    <span className="tour-resolved">Packing list</span>
-                  ) : (
-                    <>
-                      <span>
-                        <span data-typewriter="[[Pack" />
-                        <b className="tour-caret" />
-                      </span>
-                      <div className="tour-suggest">
-                        <small>Link to a note</small>
-                        <div>
-                          <span>
-                            <FileText size={15} />
-                          </span>
-                          <div>
-                            Packing list <small>Travel</small>
-                          </div>
-                          <CornerDownLeft size={13} />
-                        </div>
-                      </div>
-                    </>
-                  )}
-                </div>
-              ) : scene === 'write' ? (
-                <p className="tour-writing">
-                  <span data-typewriter="Leave a little room in the day for getting lost.">
-                    Leave a little room in the day for getting lost.
-                  </span>
-                  <b className="tour-caret" />
-                </p>
-              ) : null}
-            </div>
-          </div>
-        </div>
-        <Corners ai={ai} />
-      </div>
-      {ai && (
-        <div className="tour-companion" key={scene}>
-          <strong>Assistant</strong>
-          {scene === 'edit' ? (
-            <Corrections selected={cue === 1} />
+          {scene === 'passage' && cue === 1 ? (
+            <SavedPage />
           ) : (
             <>
-              <h3>Find connections</h3>
-              <p>Three places worth a page of their own.</p>
-              <div className="tour-save">
-                Save to{' '}
-                <span>
-                  Connections <ChevronDown size={13} />
-                </span>
-              </div>
-              {keywords.map((k, i) => (
-                <div key={k} className="tour-choice" style={{ '--i': i } as CSSProperties}>
-                  <Check size={16} />
-                  <span>
-                    {k}
-                    <small>Create note</small>
-                  </span>
-                  <ChevronRight size={14} />
+              <div className="note-cover wash-cover kyoto" ref={hang} />
+              <div className="paper has-cover">
+                <div className="note-title">Kyoto in spring</div>
+                <div className="prose">
+                  <div className="tour-opening">
+                    <p>
+                      The city is quietest just before sunrise. The streets{' '}
+                      {scene !== 'edit' ? (
+                        'are'
+                      ) : cue === 2 ? (
+                        <ins>are</ins>
+                      ) : (
+                        <span className="tour-original">is</span>
+                      )}{' '}
+                      still empty. Start along the canal with a{' '}
+                      <span className="tour-cited">pocket notebook</span>.
+                    </p>
+                  </div>
+                  <h2>A slow morning</h2>
+                  {scene === 'blocks' && cue !== 2 ? (
+                    <div className="tour-slash">
+                      / <b className="tour-caret" />
+                      <PrintedBlocks check={cue === 1} />
+                    </div>
+                  ) : (
+                    <div className="tour-list">
+                      {places.map((place, i) => (
+                        <div key={i} className={i === 0 ? 'tour-done' : ''}>
+                          <span>{i === 0 && <Check size={11} />}</span>
+                          <div>
+                            <span className={i === 1 ? 'tour-cited' : ''}>
+                              {place}
+                              <mark>{keywords[i]}</mark>
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {scene === 'links' ? (
+                    <div className="tour-link">
+                      Check the{' '}
+                      {cue === 1 ? (
+                        <span className="tour-resolved">Packing list</span>
+                      ) : (
+                        <>
+                          <span>
+                            <span data-typewriter="[[Pack" />
+                            <b className="tour-caret" />
+                          </span>
+                          <div className="tour-suggest">
+                            <small>Link to a note</small>
+                            <div>
+                              <span>
+                                <FileText size={15} />
+                              </span>
+                              <div>
+                                Packing list <small>Travel</small>
+                              </div>
+                              <CornerDownLeft size={13} />
+                            </div>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  ) : margin || scene === 'write' ? (
+                    // Its own element in each scene, so none keeps what was typed in another.
+                    <p className="tour-writing" key={scene}>
+                      {margin ? (
+                        <span className="tour-cited">{closing}</span>
+                      ) : (
+                        <>
+                          <span data-typewriter={closing} />
+                          <b className="tour-caret" />
+                        </>
+                      )}
+                    </p>
+                  ) : null}
                 </div>
-              ))}
-              <span className="button primary">
-                <Link2 />
-                Create and link 3 notes
-              </span>
+              </div>
             </>
           )}
         </div>
+      </div>
+      {side && (
+        <div className={'tour-companion tour-' + side} key={side}>
+          <strong>Assistant</strong>
+          {side === 'margin' ? (
+            <Remarks near={margin ? cue : 1} />
+          ) : side === 'edit' ? (
+            <Corrections selected={cue > 0} />
+          ) : (
+            <Connections />
+          )}
+        </div>
       )}
-      {scene === 'scan' && <Tracing />}
+      {view && (
+        <div className="tour-view" key={quiz ? 'quiz' : scene} ref={leaves}>
+          {view}
+        </div>
+      )}
+      <Corners ai={ai} back={view ? blank : undefined} />
+      {scene === 'scan' && (
+        <Tracing from=".tour-list > :last-child mark" to="div.tour-choice:last-of-type" />
+      )}
+      {margin && (
+        <Tracing
+          key={cue}
+          from={cue ? '.tour-list > :nth-child(2) .tour-cited' : 'p .tour-cited'}
+          to=".tour-remarks .near h4 > span"
+        />
+      )}
     </div>
   )
 }
 
-const greeting = 'How do you say “good morning” politely?'
+const greeting = 'How do you say “good\u00a0morning” politely?'
 function PondScene({ paused }: { paused: boolean }) {
   return (
     <div className="tour-pond">
@@ -361,22 +513,20 @@ function PondScene({ paused }: { paused: boolean }) {
         <div className="study-today">
           <time>Saturday, April 4</time>
           <h2>Study</h2>
-          <span className="button primary study-go">
-            Review 5 cards <ArrowRight />
-          </span>
+          <span className="button primary study-go">Review 5 cards</span>
         </div>
       </div>
-      {['Japanese phrases', 'Kyoto in spring'].map((name, i) => (
+      {['Japanese phrases', 'Kyoto in spring · Quiz'].map((name, i) => (
         <div className="deck-row" key={name}>
           <div className="deck-start">
             <span className={'deck-print ' + (i ? 'sheet' : 'stack')}>
               <span>
-                <img src={i ? '/site/spring.webp' : coverUrl('satta', true)} alt="" />
+                <img src={i ? '/site/spring.webp' : coverUrl('summit', true)} alt="" />
               </span>
             </span>
             <span className="deck-name">
               <strong>{name}</strong>
-              <small>{i ? '5 questions' : '5 cards · 5 due today'}</small>
+              <small>{i ? '3 questions' : '5 cards, 5 due'}</small>
             </span>
             <ChevronRight className="deck-chevron" size={16} />
           </div>
@@ -395,10 +545,10 @@ function Cards({ quiz }: { quiz: boolean }) {
       <div className="practice">
         <div className="practice-label">
           <span>{quiz ? 'Quiz' : 'Flashcards'}</span>
-          <span>1 / 5</span>
+          <span>{quiz ? '1 / 3' : '1 / 5'}</span>
         </div>
         <div className="progress-track">
-          {[0, 1, 2, 3, 4].map((i) => (
+          {(quiz ? [0, 1, 2] : [0, 1, 2, 3, 4]).map((i) => (
             <i key={i} className={i === 0 ? 'complete' : ''} />
           ))}
         </div>
@@ -434,8 +584,16 @@ function Cards({ quiz }: { quiz: boolean }) {
               </div>
             </div>
             <div className="tour-grades">
-              {['Again', 'Hard', 'Good', 'Easy'].map((t) => (
-                <span key={t}>{t}</span>
+              {[
+                ['Again', '1 min'],
+                ['Hard', '1 day'],
+                ['Good', '2 days'],
+                ['Easy', '4 days'],
+              ].map(([grade, delay]) => (
+                <span key={grade}>
+                  {grade}
+                  <small>{delay}</small>
+                </span>
               ))}
             </div>
           </div>
@@ -445,59 +603,84 @@ function Cards({ quiz }: { quiz: boolean }) {
   )
 }
 
-function Sheet({ sync }: { sync: boolean }) {
+function Devices() {
   return (
-    <div className="tour-sheet">
-      {sync ? (
-        <>
-          <div className="tour-devices">
-            <Monitor />
-            <span />
-            <Cloud />
-            <span />
-            <Monitor />
+    <div className="dialog tour-sheet">
+      <div className="tour-devices">
+        <Monitor />
+        <span />
+        <Cloud />
+        <span />
+        <Monitor />
+      </div>
+      <h3>Personal</h3>
+      <p>Vault on your server</p>
+      {['Windows', 'macOS', 'Linux'].map((system, i) => (
+        <div key={i} className="tour-device" style={{ '--i': i } as CSSProperties}>
+          <Monitor size={17} />
+          {system}
+          <span>
+            <Check size={14} />
+            Synced
+          </span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** The New note dialog of the app, in its own styles. */
+function Compose() {
+  return (
+    <div className="dialog compose">
+      <div className="dialog-inside">
+        <Heading>New note</Heading>
+        <div className="form">
+          <div className="compose-name">
+            <div className="tour-name">
+              <span data-typewriter="A day in Nara" />
+              <b className="tour-caret" />
+            </div>
+            <span className="format-select">
+              .md
+              <ChevronDown size={11} />
+            </span>
           </div>
-          <h3>Personal</h3>
-          <p>Vault on your server</p>
-          {['Windows', 'macOS', 'Linux'].map((system, i) => (
-            <div key={i} className="tour-device" style={{ '--i': i } as CSSProperties}>
-              <Monitor size={17} />
-              {system}
-              <span>
-                <Check size={14} />
-                Synced
-              </span>
+          {(
+            [
+              [Folder, 'Save to', 'Travel (default)', FolderPlus, 'New folder'],
+              [LayoutTemplate, 'Template', 'City guide', Plus, 'Create template'],
+            ] as const
+          ).map(([Icon, label, value, More, more]) => (
+            <div className="compose-line" key={label}>
+              <label>
+                <Icon size={16} />
+                {label}
+              </label>
+              <select>
+                <option>{value}</option>
+              </select>
+              <ChevronDown size={13} />
+              <IconButton icon={More} label={more} />
             </div>
           ))}
-        </>
-      ) : (
-        <>
-          <h3>New note</h3>
-          <div className="tour-filename">
-            <span data-typewriter="A day in Nara">A day in Nara</span>
-            <b className="tour-caret" />
-            <small>.md</small>
-          </div>
-          <div className="tour-field">
-            <Folder size={16} />
-            Save to <span>Travel</span>
-            <ChevronDown size={14} />
-          </div>
-          <div className="tour-field">
-            <LayoutTemplate size={16} />
-            Template <span>City guide</span>
-            <ChevronDown size={14} />
-          </div>
-          <div className="tour-samples">
+          <div className="pattern-strip">
             {starters.map((item) => (
-              <img alt="" key={item.slug} src={coverUrl(item.art, true)} />
+              <button key={item.slug}>
+                <img alt="" src={coverUrl(item.art, true)} />
+                <span>{item.short}</span>
+              </button>
             ))}
           </div>
-          <span className="button primary">
-            Create note <ArrowRight />
-          </span>
-        </>
-      )}
+          <div className="form-end">
+            <span className="button quiet">
+              <FilePlus2 />
+              Templates
+            </span>
+            <span className="button primary">Create note</span>
+          </div>
+        </div>
+      </div>
     </div>
   )
 }
@@ -553,7 +736,10 @@ export default function Example() {
           display({ index: i, cue: part })
         }
         if (line.current) line.current.style.transform = 'scaleX(' + elapsed.current / total + ')'
-        const field = host.current?.querySelector<HTMLElement>('[data-typewriter]')
+        // Never the field of the scene before, which may still be on the page.
+        const field = host.current?.querySelector<HTMLElement>(
+          `[data-scene="${name}"] [data-typewriter]:not(.leaving *)`,
+        )
         const text = field?.dataset.typewriter
         if (field && text) {
           const n = Math.max(
@@ -578,27 +764,18 @@ export default function Example() {
         ref={host}
         inert
         aria-hidden="true"
-        className={'demo-border ' + (paused || !visible ? 'tour-paused' : '')}
+        // Out of view a scene waits where it is. At rest it finishes what it began.
+        className={'demo-border' + (paused ? ' tour-resting' : visible ? '' : ' tour-waiting')}
       >
         <div className={'workspace demo frame-' + scene} data-scene={scene} data-cue={cue}>
-          {scene === 'graph' ? (
-            <Graph current={linked[0]} notes={linked} open={blank} close={blank} />
-          ) : scene === 'study' ? (
-            <PondScene paused={!visible || paused} />
-          ) : scene === 'passage' && cue === 1 ? (
-            <SavedPage />
-          ) : scene === 'together' ? (
-            <SharedPage />
-          ) : scene === 'card' || scene === 'quiz' ? (
-            <Cards quiz={scene === 'quiz'} key={scene} />
-          ) : (
-            <>
-              <Page scene={scene} cue={cue} />
-              {scene === 'passage' && <Passage />}
-              {(scene === 'template' || scene === 'sync') && (
-                <Sheet key={scene} sync={scene === 'sync'} />
-              )}
-            </>
+          <Page scene={scene} cue={cue} paused={!visible || paused} />
+          {(scene === 'together' || scene === 'sync') && (
+            <SharedPage typing={scene === 'together'} />
+          )}
+          {(scene === 'template' || scene === 'sync' || (scene === 'passage' && cue === 0)) && (
+            <div className="tour-veil" key={scene} ref={leaves}>
+              {scene === 'template' ? <Compose /> : scene === 'sync' ? <Devices /> : <Passage />}
+            </div>
           )}
         </div>
       </div>
@@ -613,9 +790,7 @@ export default function Example() {
           <div ref={line} />
         </div>
         <span key={scene}>{frame[1]}</span>
-        <a href="/app">
-          Open Mininote <ArrowUpRight size={14} />
-        </a>
+        <a href="/app">Open Mininote</a>
       </div>
     </>
   )

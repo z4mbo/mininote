@@ -55,7 +55,7 @@
     visibility 0s;
 }
 .desk:is(.with-notes, .with-ai) > :is(.work-area, .graph-view, .study-view),
-.desk:has(> :is(.graph-view, .study-view)) > .work-area {
+.desk:has(> :is(.graph-view, .study-view):not(:where(.leaving))) > .work-area {
   margin: var(--lift);
   border-radius: 14px;
   box-shadow: var(--sheet-shadow);
@@ -64,35 +64,40 @@
 .desk > :is(.graph-view, .study-view) {
   position: absolute;
   inset: 0;
-  z-index: 3;
+  z-index: 4;
   margin: var(--lift);
   padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
   border-radius: 14px;
   box-shadow: var(--sheet-shadow);
-  animation:
-    lay 0.55s var(--spring),
-    fade 0.14s ease-out;
+  animation: lay 0.5s var(--ease);
 }
 .desk.with-notes > :is(.work-area, .graph-view, .study-view) {
   margin-left: var(--rail);
 }
-/* The page waits beneath until it is covered, and dims so two titles never
-   show at once. Back on top it is there from the first frame, still faint. */
-.desk > .work-area > .document-shell {
-  transition: opacity 0.3s var(--ease);
-}
-.desk:has(> :is(.graph-view, .study-view)) > .work-area {
+/* The page waits beneath until it is covered, and is there from the first
+   frame when the sheet comes off again. */
+.desk:has(> :is(.graph-view, .study-view):not(:where(.leaving))) > .work-area {
   visibility: hidden;
-  transition-delay: 0s, 0s, 0s, 0s, 0.34s;
-}
-.desk:has(> :is(.graph-view, .study-view)) > .work-area > .document-shell {
-  opacity: 0.3;
-  transition: opacity 0.1s;
+  transition-delay: 0s, 0s, 0s, 0s, 0.5s;
 }
 @keyframes lay {
   from {
-    transform: translateY(26px) scale(0.988);
+    transform: translateY(calc(100% + 24px));
   }
+}
+@keyframes slip {
+  to {
+    transform: translateY(calc(100% + 24px));
+  }
+}
+/* The sheet that comes off, a copy made by leave() in ui.tsx. When another one
+   arrives it stops where it is until that has covered it. */
+.desk > main.leaving {
+  z-index: 3;
+  animation: slip 0.34s cubic-bezier(0.5, 0, 0.8, 0.4) forwards !important;
+}
+.desk:has(> :is(.graph-view, .study-view):not(:where(.leaving))) > main.leaving {
+  animation-play-state: paused !important;
 }
 
 .desk > :is(.sidebar, .assistant) {
@@ -187,7 +192,7 @@
   box-shadow: none;
 }
 /* Glass is for artwork. Over a view the corners match its own controls. */
-.desk:has(> :is(.graph-view, .study-view)) > .corner {
+.desk:has(> :is(.graph-view, .study-view):not(:where(.leaving))) > .corner {
   background: color-mix(in srgb, var(--ink) 5%, transparent);
   backdrop-filter: none;
   box-shadow: none;
@@ -258,7 +263,6 @@
   background: var(--ink);
   color: var(--leaf);
   font: 500 12px/1.35 var(--sans);
-  letter-spacing: -0.01em;
   white-space: nowrap;
   opacity: 0;
   visibility: hidden;
@@ -277,11 +281,11 @@
 .corner:is(.corner-ai, .corner-back) .corner-hint {
   right: calc(100% + 8px);
 }
-.desk:has(> :is(.graph-view, .study-view)) > .corner .corner-hint {
+.desk:has(> :is(.graph-view, .study-view):not(:where(.leaving))) > .corner .corner-hint {
   inset: calc(100% + 8px) auto auto 0;
   translate: none;
 }
-.desk:has(> :is(.graph-view, .study-view)) > .corner-back .corner-hint {
+.desk:has(> :is(.graph-view, .study-view):not(:where(.leaving))) > .corner-back .corner-hint {
   inset: calc(100% + 8px) 0 auto auto;
 }
 .corner:focus-visible .corner-hint {
@@ -296,7 +300,7 @@
     background: var(--leaf);
   }
   .corner[aria-expanded='true']:hover,
-  .desk:has(> :is(.graph-view, .study-view)) > .corner:hover {
+  .desk:has(> :is(.graph-view, .study-view):not(:where(.leaving))) > .corner:hover {
     background: var(--selected);
   }
   .corner-notes:hover[aria-expanded='false'] .spine {
@@ -346,7 +350,6 @@
   height: 32px;
   margin: 0 0 26px;
   font: 450 13px/1.4 var(--sans);
-  letter-spacing: -0.008em;
   color: var(--muted);
   user-select: none;
   transition: opacity 0.5s;
@@ -359,10 +362,8 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.byline > :is(span, time) + :is(span, time)::before {
-  content: '·';
-  margin: 0 8px;
-  color: var(--faint);
+.byline > :is(span, time) + :is(span, time) {
+  margin-left: 18px;
 }
 .byline .menu-anchor {
   position: relative;
@@ -416,7 +417,7 @@
     --bar: 68px;
   }
   .desk > :is(.graph-view, .study-view),
-  .desk:has(> :is(.graph-view, .study-view)) > .work-area {
+  .desk:has(> :is(.graph-view, .study-view):not(:where(.leaving))) > .work-area {
     margin: 0;
     border-radius: 0;
   }
@@ -493,10 +494,9 @@
 }
 .workspace.desk .note-title {
   font-size: clamp(42px, 4.4vw, 62px);
-  font-weight: 430;
   line-height: 1.04;
-  letter-spacing: -0.036em;
   margin-bottom: 10px;
+  text-wrap: balance;
 }
 /* Sized by the window, so the title holds its height as the sheet moves. */
 @container writing (min-width: 1000px) {
@@ -505,52 +505,17 @@
     margin-bottom: max(-126px, -12vw);
   }
 }
-.workspace.desk .prose {
-  line-height: 1.62;
-  letter-spacing: -0.003em;
-  hanging-punctuation: first allow-end;
-  text-wrap: pretty;
-}
 .workspace.desk .prose > p:first-child:not(:only-child) {
   font-size: 1.16em;
   line-height: 1.5;
-  letter-spacing: -0.012em;
+  letter-spacing: -0.02em;
   color: var(--ink);
   margin-bottom: 1.1em;
 }
-.workspace.desk .prose :is(h1, h2, h3) {
-  font-family: var(--display);
-  font-weight: 520;
-  line-height: 1.2;
-  letter-spacing: -0.022em;
-}
-.workspace.desk .prose h2 {
-  font-size: 1.42em;
-  margin: 1.4em 0 0.4em;
-}
-.workspace.desk .prose h3 {
-  font-size: 1.16em;
-}
-.workspace.desk .prose blockquote {
-  margin: 1.15em 0;
-  padding-left: 1.05em;
-  border-left-width: 1.5px;
-  font-size: 1.24em;
-  line-height: 1.42;
-  color: var(--ink);
-}
-.workspace.desk .prose :is(pre, .code-block pre) {
-  font-size: 13.5px;
-  line-height: 1.75;
+.workspace.desk .prose pre {
   background: var(--desk);
   border-color: transparent;
   border-radius: 12px;
-}
-.workspace.desk .prose code {
-  font-size: 0.8em;
-}
-.workspace.desk .prose pre code {
-  font-size: inherit;
 }
 .workspace .toast {
   bottom: max(28px, env(safe-area-inset-bottom));
@@ -616,6 +581,13 @@
   }
 }
 
+/* While the theme changes. */
+:root[data-turning] *,
+:root[data-turning] *::before,
+:root[data-turning] *::after {
+  transition: none !important;
+}
+
 /* Names and remarks arrive one after another. Without motion they are in place
    from the first frame, where the thread looks for them. */
 @media (prefers-reduced-motion: no-preference) {
@@ -668,7 +640,7 @@
 }
 /* The commands belong to the field beneath, so they rise from it as one. */
 .assistant .ai-commands {
-  animation: rise 0.16s var(--ease);
+  animation: rise 0.18s 0.05s var(--ease) both;
 }
 .assistant .ai-commands > * {
   animation: none;

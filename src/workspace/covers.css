@@ -17,7 +17,7 @@
   flex-shrink: 0;
 }
 .cover-studio .dialog-heading h2 {
-  font-size: 16px;
+  font-size: 17px;
 }
 .cover-sample {
   position: relative;
@@ -51,7 +51,7 @@
   left: var(--gutter);
   right: var(--gutter);
   font: 500 clamp(26px, 4vw, 36px)/1.18 var(--display);
-  letter-spacing: -0.043em;
+  letter-spacing: -0.035em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -108,9 +108,8 @@
   padding: 7px 10px;
   border-radius: 8px;
   font-size: 13px;
-  letter-spacing: -0.02em;
   color: var(--secondary);
-  font-weight: 490;
+  font-weight: 500;
 }
 .cover-sections button[aria-pressed='true'] {
   color: var(--ink);
@@ -153,8 +152,7 @@
   color: var(--secondary);
   font-size: 12px;
   line-height: 1.6;
-  font-weight: 510;
-  letter-spacing: -0.017em;
+  font-weight: 500;
 }
 .covers-grid {
   display: grid;
@@ -206,8 +204,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 12px;
-  font-weight: 520;
-  letter-spacing: -0.012em;
+  font-weight: 500;
   text-shadow: 0 1px 5px #23201a66;
 }
 .cover-tile > i {
@@ -238,14 +235,14 @@
   background: var(--sidebar);
   border-radius: 11px;
   font-size: 14px;
-  font-weight: 510;
+  font-weight: 500;
 }
 .upload-hint:hover {
   background: var(--hover);
 }
 .upload-hint small {
   display: block;
-  font-weight: 420;
+  font-weight: 400;
   font-size: 12px;
   color: var(--secondary);
   margin-top: 3px;
@@ -272,7 +269,7 @@
   font-size: 14px;
 }
 .cover-search button[type='submit'] {
-  font-weight: 540;
+  font-weight: 550;
   font-size: 13px;
   color: var(--ink);
   padding: 4px;

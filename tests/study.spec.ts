@@ -177,7 +177,7 @@ test('writes a deck by hand and restores scheduled cards after reloading the app
   await expect(title(page)).toHaveValue('Language practice')
   await study(page)
   const row = page.locator('.deck-row').filter({ hasText: 'Language practice' })
-  await expect(row).toContainText('2 cards · 1 due')
+  await expect(row).toContainText('2 cards, 1 due')
   await row.locator('strong').click()
   await expect(page.locator('.study-card')).toContainText('Two?')
 })
@@ -195,6 +195,26 @@ test('the library opens on its heading and a tab stays under the pointer', async
   await expect(page.locator('.quiz-step')).toBeVisible()
   await button(page, 'Study').click()
   await expect(page.getByRole('heading', { name: 'Study', level: 1 })).toBeFocused()
+})
+
+test('a quoted phrase keeps to one line on a card, and to its own spaces in the file', async ({
+  page,
+}) => {
+  await start(page)
+  await newNote(page, 'Two phrases')
+  await write(
+    page,
+    '---\nmininote: flashcards\n---\n\n## Say “good morning” for $x$ and “good night”\nTwo greetings\n',
+  )
+  await saved(page)
+  await button(page, 'Practice flashcards').click()
+  const front = page.locator('.card-front, .card-face').first()
+  await expect(front).toContainText('good night')
+  expect(await front.evaluate((face) => face.textContent)).toMatch(
+    /“good\u00a0morning”.*“good\u00a0night”/s,
+  )
+  await page.keyboard.press('Escape')
+  await expect(source(page)).toHaveValue(/“good morning”/)
 })
 
 test('a finger on the library moves the sheet, since nothing in it goes sideways', async ({
@@ -254,4 +274,26 @@ test('an answer never slips from under a pointer on its edge', async ({ page }) 
   await button(page, 'Review 5 cards').click()
   await page.keyboard.press('Space')
   await still(page.locator('.score-row button').first())
+})
+
+test('a graded card goes on its way without its keys, its place or the next answer', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await start(page)
+  await study(page)
+  await button(page, 'Review 5 cards').click()
+  await page.keyboard.press('Space')
+  await expect(page.locator('.score-row')).toBeVisible()
+  const seen = await page.evaluate(async () => {
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: '1', bubbles: true }))
+    await new Promise((done) => requestAnimationFrame(done))
+    const old = document.querySelector<HTMLElement>('.graded')!
+    return [old.inert, old.textContent!.includes('Answer'), old.textContent!.includes('Question')]
+  })
+  expect(seen).toEqual([true, true, false])
+  await expect(page.locator('.graded')).toHaveCount(0)
+  await expect(page.locator('.study-card')).toHaveCount(1)
+  await expect(page.locator('.practice-label')).toContainText('2 / 5')
+  await expect(page.locator('.study-stage')).toBeFocused()
 })

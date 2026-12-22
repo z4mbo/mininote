@@ -31,8 +31,8 @@
   align-items: center;
 }
 .downloads .dialog-heading h2 {
-  font: 445 32px/1.05 var(--display);
-  letter-spacing: -0.055em;
+  font: 450 30px/1.05 var(--display);
+  letter-spacing: -0.035em;
   padding-top: 5px;
 }
 .downloads .dialog-heading .icon-button {
@@ -167,13 +167,13 @@
   font-size: 15.5cqw;
   margin-left: 14%;
   color: #302c22;
-  letter-spacing: -0.063em;
-  font-weight: 650;
+  letter-spacing: -0.05em;
+  font-weight: 600;
 }
 .edition-imprint {
   display: flex;
   align-items: center;
-  font: 510 5.3cqw/1 var(--mono);
+  font: 500 5.3cqw/1 var(--mono);
   letter-spacing: -0.05em;
   justify-content: space-between;
   padding: 1% 18% 0 14%;
@@ -233,7 +233,7 @@
 .release-version {
   gap: 10px;
   font-size: 13px;
-  font-weight: 480;
+  font-weight: 500;
   color: #626057;
 }
 .release-version a {
@@ -271,15 +271,15 @@
   display: block;
 }
 .build-info strong {
-  font-weight: 585;
+  font-weight: 600;
   font-size: 15px;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.035em;
 }
 .build-info small,
 .build-size {
-  font: 440 12.5px/1.4 var(--sans);
+  font: 450 12px/1.4 var(--sans);
   color: #64635c;
-  letter-spacing: -0.013em;
+  letter-spacing: -0.01em;
 }
 .build-size {
   font-variant-numeric: tabular-nums;
@@ -303,7 +303,7 @@
   flex-wrap: wrap;
   justify-content: space-between;
   font-size: 13px;
-  font-weight: 515;
+  font-weight: 500;
 }
 .download-footer > * {
   min-height: 44px;
@@ -343,10 +343,10 @@
   min-height: 37px;
   align-self: start;
   font-size: 13px;
-  font-weight: 510;
+  font-weight: 500;
 }
 .file-check {
-  font: 435 13.5px/1.53 var(--sans);
+  font: 450 13px/1.53 var(--sans);
   color: #54554e;
   margin-top: 8px;
 }
@@ -371,8 +371,8 @@
   font-size: 13px;
 }
 .check-target strong {
-  font: 485 23px/1.2 var(--display);
-  letter-spacing: -0.04em;
+  font: 500 25px/1.2 var(--display);
+  letter-spacing: -0.035em;
 }
 .check-target svg {
   margin-bottom: 10px;
@@ -419,7 +419,7 @@
   list-style: none;
   justify-content: space-between;
   color: #262720;
-  font-weight: 535;
+  font-weight: 550;
   font-size: 13px;
 }
 .hash-list summary::-webkit-details-marker {
@@ -444,7 +444,7 @@
   min-height: 34px;
 }
 .published-hash strong {
-  font-weight: 525;
+  font-weight: 500;
   font-size: 13px;
   color: #303129;
 }
@@ -481,7 +481,7 @@
     padding-top: 24px;
   }
   .downloads .dialog-heading h2 {
-    font-size: 26px;
+    font-size: 25px;
   }
   .downloads .dialog-heading .icon-button {
     margin-top: 0;
@@ -566,7 +566,7 @@
     padding-top: 14px;
   }
   .downloads .dialog-heading h2 {
-    font-size: 22px;
+    font-size: 21px;
   }
   .edition {
     height: 80px;
@@ -577,11 +577,11 @@
   .release-version,
   .back-to-list {
     margin-left: 51px;
-    font-size: 11.5px;
+    font-size: 12px;
     gap: 6px;
   }
   .release-version span {
-    font-size: 11.5px;
+    font-size: 12px;
     padding-left: 6px;
   }
   .build-list {
@@ -597,7 +597,7 @@
   }
   .build-info small,
   .build-size {
-    font-size: 11.5px;
+    font-size: 12px;
   }
   .download-row a > svg:last-child {
     margin: 0;
@@ -626,7 +626,7 @@
     margin-left: 0;
   }
   .downloads .dialog-heading h2 {
-    font-size: 24px;
+    font-size: 25px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -6,8 +6,7 @@
 }
 .share-dialog .dialog-heading h2 {
   overflow-wrap: anywhere;
-  letter-spacing: -0.034em;
-  font-size: 19px;
+  font-size: 17px;
 }
 .share-dialog .button,
 .shared-home .button {
@@ -35,7 +34,6 @@
   line-height: 1.6;
   color: var(--secondary);
   text-wrap: pretty;
-  letter-spacing: -0.01em;
 }
 .share-loading {
   padding: 27px 0;
@@ -55,9 +53,8 @@
 }
 .share-tabs button {
   font-size: 13px;
-  letter-spacing: -0.016em;
   padding: 3px 0 10px;
-  font-weight: 490;
+  font-weight: 500;
   color: var(--secondary);
   position: relative;
 }
@@ -116,16 +113,14 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  letter-spacing: -0.02em;
 }
 .share-line {
   font-size: 14px;
-  font-weight: 485;
+  font-weight: 500;
 }
 .share-line small,
 .share-option small {
-  font-weight: 420;
-  letter-spacing: -0.008em;
+  font-weight: 400;
   font-size: 12px;
   color: var(--secondary);
   display: block;
@@ -179,8 +174,8 @@
   height: 13px;
 }
 .share-title h3 {
-  font: 500 29px/1.1 var(--display);
-  letter-spacing: -0.04em;
+  font: 500 25px/1.1 var(--display);
+  letter-spacing: -0.02em;
   white-space: normal;
   overflow-wrap: anywhere;
 }
@@ -230,7 +225,7 @@
 .share-option {
   width: 100%;
   font-size: 13px;
-  font-weight: 480;
+  font-weight: 500;
   padding: 10px 0;
   line-height: 1.4;
   border-bottom: 1px solid var(--line);
@@ -244,7 +239,7 @@
 .share-label {
   color: var(--secondary);
   font-size: 12px;
-  font-weight: 510;
+  font-weight: 500;
   margin-top: 4px;
 }
 .share-manage {
@@ -295,8 +290,8 @@
 .sharing-absent h1,
 .shared-home h1,
 .room-empty h1 {
-  font: 485 clamp(40px, 6vw, 57px)/1.07 var(--display);
-  letter-spacing: -0.047em;
+  font: 500 clamp(40px, 6vw, 57px)/1.07 var(--display);
+  letter-spacing: -0.035em;
   text-wrap: balance;
 }
 .shared-home {
@@ -321,7 +316,7 @@
   height: 81px;
 }
 .shared-home > header .brand {
-  font-size: 20px;
+  font-size: 16px;
 }
 .shared-welcome {
   max-width: 365px;
@@ -372,9 +367,8 @@
   padding-bottom: 14px;
 }
 .hub-heading h2 {
-  font-size: 15px;
-  font-weight: 540;
-  letter-spacing: -0.032em;
+  font-size: 16px;
+  font-weight: 550;
 }
 .hub-heading h2 svg,
 .hub-group .share-line > svg,
@@ -391,7 +385,7 @@
 .hub-group .share-option,
 .hub-group .share-line {
   padding: 13px 0;
-  font-size: 15px;
+  font-size: 16px;
 }
 .hub-group .share-line > a {
   display: block;
@@ -453,7 +447,7 @@
   padding: 10px 12px;
 }
 .reader-foot .brand {
-  font-size: 20px;
+  font-size: 16px;
 }
 @media (max-width: 600px) {
   .share-dialog .dialog-inside {
@@ -461,9 +455,6 @@
   }
   .share-tabs {
     gap: 18px;
-  }
-  .share-title h3 {
-    font-size: 24px;
   }
   .share-line {
     gap: 7px;

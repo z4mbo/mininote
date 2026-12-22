@@ -3,7 +3,7 @@
   border-block: 1px solid var(--line);
   overflow-wrap: anywhere;
   color: var(--body);
-  font: 414 15.5px/1.65 var(--sans);
+  font: 400 16px/1.65 var(--sans);
   animation: arrive 0.33s var(--ease);
 }
 .draft-page p,
@@ -15,17 +15,16 @@
 }
 .draft-page h4 {
   margin: 1.25em 0 0.45em;
-  font: 465 23px/1.25 var(--display);
-  letter-spacing: -0.025em;
+  font: 450 21px/1.25 var(--display);
   text-wrap: balance;
   color: var(--ink);
 }
 .draft-page h4[data-depth='1'] {
-  font-size: 27px;
+  font-size: 25px;
 }
 .draft-page strong {
   color: var(--ink);
-  font-weight: 610;
+  font-weight: 600;
 }
 .draft-page hr {
   width: 30%;
@@ -37,7 +36,7 @@
   margin: 22px 0;
   padding-inline-start: 16px;
   border-inline-start: 1.5px solid var(--accent);
-  font: italic 420 19px/1.4 var(--display);
+  font: italic 400 19px/1.4 var(--display);
   color: var(--secondary);
 }
 .draft-page :is(ul, ol) {
@@ -81,7 +80,7 @@
 .draft-page pre,
 .draft-page code {
   white-space: pre-wrap;
-  font: 12.5px/1.7 var(--mono);
+  font: 13px/1.7 var(--mono);
   background: var(--sidebar);
   border-radius: 4px;
   padding: 0.18em 0.31em;
@@ -136,15 +135,12 @@
   gap: 6px;
   min-height: 34px;
   font-size: 12px;
-  font-weight: 490;
+  font-weight: 500;
 }
 .draft-switch:hover {
   color: var(--accent-fg);
 }
 @media (max-width: 540px) {
-  .draft-page {
-    font-size: 16px;
-  }
   .draft-switch {
     min-height: 40px;
   }

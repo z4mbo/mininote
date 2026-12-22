@@ -3,8 +3,7 @@ import type { Starter } from '../core/starters'
 type Guide = {
   title: string
   description: string
-  opening: string
-  emphasis: string
+  headline: string
   intro: string
   example: string
   sample: string[]
@@ -17,8 +16,7 @@ export const guides: Record<Starter['slug'], Guide> = {
     title: 'How to build a second brain in Markdown',
     description:
       'Start a personal knowledge base with local Markdown notes, backlinks and a graph. Try a free connected ideas template in Mininote.',
-    opening: 'Build a second',
-    emphasis: 'brain.',
+    headline: 'Build a second brain.',
     intro:
       'A second brain is a place to put an idea today and find it again when it becomes useful. Start with one sentence you want to keep.',
     example: 'Quiet photographs',
@@ -56,8 +54,7 @@ export const guides: Record<Starter['slug'], Guide> = {
     title: 'Turn study notes into flashcards and quizzes',
     description:
       'Write study notes in Markdown, add LaTeX equations and review flashcards or a multiple-choice quiz. Start with a free study template.',
-    opening: 'Study from',
-    emphasis: 'your notes.',
+    headline: 'Study from your notes.',
     intro:
       'Start with a question. Write down what you remember, compare it with your source, then turn the part you missed into a short practice set.',
     example: 'Why is the photo blurry?',
@@ -96,8 +93,7 @@ export const guides: Record<Starter['slug'], Guide> = {
     title: 'Build a personal recipe book in Markdown',
     description:
       'Build a searchable recipe book with a free Markdown template. Check ingredients and cook one step at a time on your phone, even offline.',
-    opening: 'Keep a recipe',
-    emphasis: 'book.',
+    headline: 'Keep a recipe book.',
     intro:
       'Remember which version you cooked. Keep the ingredients, the steps and the one small change that made everyone ask for seconds.',
     example: 'Spaghetti al limone',
@@ -140,8 +136,7 @@ export const guides: Record<Starter['slug'], Guide> = {
     title: 'A reading journal and book notes in Markdown',
     description:
       'Keep a reading journal in Markdown. Save quotes with links to their sources, connect book notes and turn passages into flashcards. Free template included.',
-    opening: 'Remember what',
-    emphasis: 'you read.',
+    headline: 'Remember what you read.',
     intro:
       'You can finish a book and forget most of the plot while one scene stays with you for years. Give that scene a page of its own.',
     example: 'The Secret Garden',
@@ -180,8 +175,7 @@ export const guides: Record<Starter['slug'], Guide> = {
     title: 'Keep a private daily journal in Markdown',
     description:
       'Start a private diary on your device with a simple daily journal template. Add dates, cover pictures and links between entries in plain Markdown.',
-    opening: 'Keep a private',
-    emphasis: 'journal.',
+    headline: 'Keep a private journal.',
     intro:
       'A single detail is enough for an entry. Begin with something you heard or saw today and leave the rest of the page open.',
     example: 'A little before eight',
@@ -219,8 +213,7 @@ export const guides: Record<Starter['slug'], Guide> = {
     title: 'Daily notes and task lists in Markdown',
     description:
       'Organize quick notes, checklists and tomorrow’s first task in a daily Markdown page. Try a free daily notes template for work or home.',
-    opening: 'Make a little room',
-    emphasis: 'for today.',
+    headline: 'Make a little room for today.',
     intro:
       'Keep one page open for the errands, half-formed ideas and reminders that arrive between everything else.',
     example: 'Friday, on the train',

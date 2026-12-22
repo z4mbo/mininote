@@ -11,8 +11,8 @@
   text-align: left;
   word-spacing: 0;
   white-space: nowrap;
-  font: 470 12px/1.26 var(--sans);
-  letter-spacing: -0.012em;
+  font: 450 12px/1.26 var(--sans);
+  letter-spacing: -0.01em;
 }
 .printed-blocks .print-sample {
   display: flex;
@@ -27,12 +27,12 @@
   display: grid;
   gap: 0.22em;
   font-size: 1.04em;
-  font-weight: 580;
+  font-weight: 600;
 }
 .print-sample small {
   color: #63655f;
   font-size: 0.88em;
-  font-weight: 435;
+  font-weight: 450;
 }
 .print-sample > svg {
   margin-left: auto;

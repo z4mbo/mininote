@@ -20,6 +20,9 @@
   overflow-y: hidden;
   text-align: center;
 }
+.prose .katex {
+  font-size: 1.02em;
+}
 .prose .katex-display {
   margin: 0.5em 0;
 }
@@ -31,7 +34,7 @@
   color: var(--secondary);
   background: var(--sidebar);
   border-radius: 8px;
-  font: 470 13px var(--sans);
+  font: 450 13px var(--sans);
 }
 .image-load:before {
   content: '';
@@ -93,7 +96,7 @@
   background: var(--sidebar);
   border-radius: 12px;
   overflow: auto;
-  font-size: 18px;
+  font-size: 17px;
 }
 .equation-preview:empty::before {
   content: 'Preview';
@@ -102,9 +105,8 @@
 }
 .blocks {
   position: relative;
-  --line-height: 1.78;
-  letter-spacing: -0.01em;
-  line-height: var(--line-height);
+  letter-spacing: 0;
+  line-height: 1.62;
   color: var(--body);
   cursor: text;
 }
@@ -143,32 +145,45 @@
 .prose h5,
 .prose h6 {
   color: var(--ink);
-  font-weight: 620;
-  letter-spacing: -0.038em;
-  line-height: 1.35;
+  font-family: var(--display);
+  font-weight: 550;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
   margin: 1.48em 0 0.45em;
+}
+.prose :is(h1, h2, h3) {
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
 }
 .prose h1 {
   font-size: 1.9em;
 }
 .prose h2 {
-  font-size: 1.46em;
+  font-size: 1.42em;
+  margin-block: 1.4em 0.4em;
 }
 .prose h3 {
-  font-size: 1.19em;
+  font-size: 1.16em;
 }
-.prose h4,
-.prose h5,
-.prose h6 {
+.prose h4 {
+  font-size: 1.05em;
+}
+.prose h5 {
   font-size: 1em;
+  font-style: italic;
+}
+.prose h6 {
+  font-size: 0.9em;
+  color: var(--secondary);
 }
 .prose :is(ul, ol) {
-  padding-left: 1.4em;
+  padding-inline-start: 1.4em;
   margin: 0.55em 0;
 }
 .prose li {
   margin: 0.22em 0;
-  padding-left: 0.18em;
+  padding-inline-start: 0.18em;
 }
 .prose li > p,
 .prose li > div > p {
@@ -180,12 +195,12 @@
 }
 .prose ul[data-type='taskList'] {
   list-style: none;
-  padding-left: 0;
+  padding-inline-start: 0;
 }
 .prose ul[data-type='taskList'] li {
   display: flex;
   gap: 0.68em;
-  padding-left: 0;
+  padding-inline-start: 0;
   align-items: flex-start;
 }
 .prose ul[data-type='taskList'] li > label {
@@ -210,7 +225,7 @@
     content: '';
     position: absolute;
     inset: calc((1lh - max(1lh, 36px)) / 2) -0.68em;
-    left: calc(1.72em - 44px);
+    inset-inline-start: calc(1.72em - 44px);
   }
 }
 .prose ul[data-type='taskList'] li > div {
@@ -297,7 +312,7 @@
   }
 }
 .prose strong {
-  font-weight: 630;
+  font-weight: 600;
   color: var(--ink);
 }
 /* Keep the caret on the correct side of the link. display:none makes
@@ -333,14 +348,18 @@
   border-radius: 3px;
 }
 .prose blockquote {
-  margin: 1.3em 0;
-  padding: 0.1em 0 0.1em 1.1em;
-  border-left: 3px solid var(--accent);
-  color: var(--secondary);
-  font: italic 1.22em/1.55 var(--display);
+  margin: 1em 0;
+  padding: 0.1em 0;
+  padding-inline-start: 1.05em;
+  border-inline-start: 1.5px solid var(--accent);
+  color: var(--ink);
+  font: italic 1.24em/1.42 var(--display);
 }
 .prose blockquote p {
   margin: 0;
+}
+.prose blockquote em {
+  font-style: normal;
 }
 .prose hr {
   border: none;
@@ -348,14 +367,14 @@
   margin: 1.8em 0;
 }
 .prose code {
-  font: 0.9em/1.55 var(--mono);
+  font: 0.8em/1.55 var(--mono);
   border-radius: 5px;
   padding: 0.13em 0.32em;
   background: var(--hover);
 }
 .prose pre,
 .frontmatter pre {
-  font: 0.9em/1.65 var(--mono);
+  font: 12px/1.6 var(--mono);
   color: var(--body);
   background: var(--sidebar);
   padding: 17px 19px;
@@ -365,9 +384,10 @@
   border: 1px solid var(--line);
 }
 .prose pre {
+  font-size: 0.8em;
+  margin: 1.5em 0;
   padding: 20px 22px;
   tab-size: 4;
-  line-height: 1.75;
 }
 .prose pre code {
   white-space: pre;
@@ -391,7 +411,7 @@
 }
 .hljs-comment,
 .hljs-quote {
-  color: var(--muted);
+  color: var(--secondary);
   font-style: italic;
 }
 .hljs-number,
@@ -410,8 +430,12 @@
   background: none;
   font: inherit;
 }
+/* Columns take the room their words need. A table too wide for the page scrolls. */
+.prose .tableWrapper {
+  overflow-x: auto;
+}
 .prose table {
-  table-layout: fixed;
+  overflow-wrap: break-word;
   border-collapse: collapse;
   width: 100%;
   margin: 1em 0;
@@ -419,6 +443,8 @@
 .prose :is(th, td) {
   position: relative;
   min-width: 48px;
+  /* One long address would otherwise push the other columns off the page. */
+  max-width: min(22em, 56vw);
   border: 1px solid var(--border);
   padding: 0.4em 0.72em;
   vertical-align: top;
@@ -509,5 +535,10 @@
   .block-tools,
   .blocks::before {
     display: none;
+  }
+}
+@media (max-width: 650px) {
+  .prose pre {
+    padding-inline: 16px;
   }
 }

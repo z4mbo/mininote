@@ -1,7 +1,6 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react'
 import {
   ArrowDownToLine,
-  ArrowRight,
   ArrowUpRight,
   ChevronDown,
   Cloud,
@@ -19,8 +18,6 @@ import { Waitlist } from '../Waitlist'
 import { Brand, Dialog, IconButton } from '../ui'
 const Downloads = lazy(() => import('./Downloads'))
 // Styles are bundled at the page entry for the browser.
-
-const Example = lazy(() => import('./Example'))
 
 const questions = [
   [
@@ -59,28 +56,22 @@ const questions = [
 
 function Pricing({ join }: { join: () => void }) {
   return (
-    <section id="pricing" className="section pricing reveal">
-      <h2>
-        Choose where your notes <em>live.</em>
-      </h2>
+    <section id="pricing" className="section pricing">
+      <h2>Choose where your notes live.</h2>
       <div className="plans">
         <div>
           <HardDrive />
           <h3>On your device</h3>
           <strong>Free</strong>
           <p>Full editor, local folders and Markdown export. No account needed.</p>
-          <a href="/app">
-            Start writing <ArrowRight />
-          </a>
+          <a href="/app">Start writing</a>
         </div>
         <div>
           <Server />
           <h3>On your server</h3>
           <strong>Free</strong>
           <p>Sync through a server you control. You provide the storage and hosting.</p>
-          <a href="/app?panel=sync">
-            Connect a server <ArrowRight />
-          </a>
+          <a href="/app?panel=sync">Connect a server</a>
         </div>
         <div>
           <Cloud />
@@ -88,7 +79,7 @@ function Pricing({ join }: { join: () => void }) {
           <strong>Early access</strong>
           <p>The same vault on every device. We run the sync server for you.</p>
           <button className="early" onClick={join}>
-            Join the list <ArrowRight />
+            Join the list
           </button>
         </div>
       </div>
@@ -96,16 +87,26 @@ function Pricing({ join }: { join: () => void }) {
   )
 }
 
+// The first page of the tour before it has loaded, set to the same measures as in tour.css.
 function TourPoster() {
   return (
     <div className="demo-border" aria-hidden="true">
       <div className="demo-load tour-poster">
         <img {...tourArt} alt="" />
-        <span>Kyoto in spring</span>
-        <p>
-          The city is quietest just before sunrise. Start along the canal with a pocket notebook,
-          when the only sound is water moving beneath the bridges.
-        </p>
+        <div>
+          <strong>Kyoto in spring</strong>
+          <p>
+            The city is quietest just before sunrise. The streets are still empty. Start along the
+            canal with a pocket notebook.
+          </p>
+          <b>A slow morning</b>
+          <ul>
+            <li>Catch the first train to Fushimi Inari</li>
+            <li>Walk the Philosopher’s Path</li>
+            <li>Find a seat by the garden at Hōnen-in</li>
+          </ul>
+          <em>Leave a little room in the day for getting lost.</em>
+        </div>
       </div>
     </div>
   )
@@ -113,24 +114,25 @@ function TourPoster() {
 
 export default function Landing() {
   const [modal, setModal] = useState<'download' | 'privacy' | 'menu' | 'waitlist' | null>(null)
-  const [tour, prepare] = useState(false)
+  const [Tour, prepare] = useState<ComponentType>()
   useEffect(() => {
     const params = new URLSearchParams(location.search)
     if (params.has('waitlist')) setModal('waitlist')
     if (params.has('download')) setModal('download')
-    prepare(true)
+    // The poster stays until the tour can take its place, or if it never comes.
+    import('./Example').then((it) => prepare(() => it.default)).catch(() => {})
+    // The drawing in Features waits until enough of it can be seen.
+    const features = document.querySelector('.features')!
+    features.classList.add('waiting')
     const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries)
-          if (entry.isIntersecting) {
-            entry.target.classList.add('visible')
-            observer.unobserve(entry.target)
-          }
+      ([entry]) => {
+        if (!entry.isIntersecting) return
+        features.classList.replace('waiting', 'visible')
+        observer.disconnect()
       },
-      { rootMargin: '0px 0px -30px 0px' },
+      { threshold: 0.35 },
     )
-    document.querySelector('.landing')?.classList.add('enhanced')
-    document.querySelectorAll('.reveal').forEach((el) => observer.observe(el))
+    observer.observe(features.querySelector('.story-plate')!)
     if (location.hash)
       requestAnimationFrame(() => document.getElementById(location.hash.slice(1))?.scrollIntoView())
     return () => observer.disconnect()
@@ -167,7 +169,7 @@ export default function Landing() {
             <div>
               <Star />
               <a href="/app" className="open-app">
-                Open app <ArrowUpRight size={15} />
+                Open app
               </a>
               <IconButton
                 className="mobile-menu"
@@ -178,17 +180,14 @@ export default function Landing() {
             </div>
           </header>
           <div className="hero-copy">
-            <h1>
-              A quiet place to <em>think.</em>
-            </h1>
+            <h1>A quiet place to think.</h1>
             <p>
-              A second brain in plain Markdown.
-              <br />
+              A second brain in plain Markdown. <br />
               Link your notes, study with AI and keep your files.
             </p>
             <div className="hero-buttons">
               <a className="button primary" href="/app">
-                Start writing <ArrowRight />
+                Start writing
               </a>
               <button className="button download" onClick={download}>
                 <ArrowDownToLine /> Download <ChevronDown size={14} />
@@ -196,23 +195,15 @@ export default function Landing() {
             </div>
           </div>
           <div className="demo-wrap" id="tour">
-            {tour ? (
-              <Suspense fallback={<TourPoster />}>
-                <Example />
-              </Suspense>
-            ) : (
-              <TourPoster />
-            )}
+            {Tour ? <Tour /> : <TourPoster />}
           </div>
         </div>
         <Library />
         <Features />
         <OpenSource />
         <Pricing join={() => setModal('waitlist')} />
-        <section className="section faq reveal" id="faq">
-          <h2>
-            A few <em>questions.</em>
-          </h2>
+        <section className="section faq" id="faq">
+          <h2>A few questions.</h2>
           <div>
             {questions.map(([question, answer]) => (
               <details key={question} name="faq">
@@ -229,11 +220,9 @@ export default function Landing() {
           <Atmosphere evening />
           <div className="closing-copy">
             <Brand />
-            <h2>
-              Start with a <em>blank page.</em>
-            </h2>
+            <h2>Start with a blank page.</h2>
             <a href="/app?new=1" className="button primary">
-              Start writing <ArrowRight />
+              Start writing
             </a>
           </div>
         </section>
@@ -249,9 +238,7 @@ export default function Landing() {
           </a>
           <button onClick={download}>Download</button>
           <button onClick={() => setModal('privacy')}>Privacy</button>
-          <a href="/app">
-            Open app <ArrowUpRight size={13} />
-          </a>
+          <a href="/app">Open app</a>
         </nav>
       </footer>
       {modal === 'waitlist' && (
@@ -273,7 +260,7 @@ export default function Landing() {
           </div>
           <nav>{links}</nav>
           <a href="/app" className="button primary">
-            Open app <ArrowRight />
+            Open app
           </a>
         </div>
       )}

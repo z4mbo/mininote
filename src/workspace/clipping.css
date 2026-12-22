@@ -10,8 +10,8 @@
   margin-bottom: 20px;
 }
 .passage-note h2 {
-  font: 530 25px/1.1 var(--display);
-  letter-spacing: -0.04em;
+  font: 550 25px/1.1 var(--display);
+  letter-spacing: -0.02em;
 }
 .clipping-paper {
   border-radius: 6px;
@@ -29,7 +29,7 @@
   align-items: center;
   gap: 8px;
   color: var(--secondary);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 .clipping-from {
   margin-right: 62px;
@@ -49,9 +49,8 @@
   flex: none;
 }
 .clipping-paper blockquote {
-  font: 430 23px/1.39 var(--display);
+  font: 450 21px/1.39 var(--display);
   white-space: pre-wrap;
-  letter-spacing: -0.02em;
   overflow-wrap: anywhere;
   margin: 17px 0 20px;
   max-height: min(226px, 27dvh);
@@ -106,7 +105,6 @@
   grid-area: 1/1;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  letter-spacing: inherit;
   width: 100%;
   margin: 0;
   resize: none;
@@ -147,7 +145,7 @@
   min-width: 0;
   position: relative;
   font-size: 13px;
-  font-weight: 510;
+  font-weight: 500;
   min-height: 40px;
   padding: 0 6px;
   border-radius: 8px;
@@ -204,7 +202,6 @@
     margin-right: 40px;
   }
   .clipping-paper blockquote {
-    font-size: 21px;
     padding-inline-end: 32px;
   }
   .clipping-paper textarea,

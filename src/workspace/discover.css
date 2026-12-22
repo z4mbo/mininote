@@ -11,10 +11,6 @@
   margin: 0;
   gap: 12px;
 }
-.discovery .dialog-heading h2 {
-  font: 460 30px/1.1 var(--display);
-  letter-spacing: -0.043em;
-}
 .related-meta,
 .related-pager,
 .related-actions,
@@ -29,7 +25,7 @@
   justify-content: space-between;
   min-height: 32px;
   color: var(--secondary);
-  font-weight: 440;
+  font-weight: 450;
   font-size: 13px;
 }
 .related-pager {
@@ -80,8 +76,8 @@
   margin-bottom: 6px;
 }
 .related-title > span {
-  font: 465 31px/1.16 var(--display);
-  letter-spacing: -0.04em;
+  font: 450 30px/1.16 var(--display);
+  letter-spacing: -0.02em;
   text-wrap: balance;
   transition: color 0.26s;
 }
@@ -151,7 +147,7 @@
 .related-leaf p {
   margin: 13px 0 0;
   line-height: 1.64;
-  font-size: 15px;
+  font-size: 16px;
   color: var(--body);
   text-wrap: pretty;
   overflow-wrap: anywhere;
@@ -179,7 +175,7 @@
 .related-keywords,
 .related-saved {
   margin-right: auto;
-  font-weight: 480;
+  font-weight: 500;
   font-size: 13px;
   color: var(--secondary);
   gap: 8px;
@@ -243,8 +239,8 @@
   margin: auto;
 }
 .related-empty h3 {
-  font: 465 27px/1.2 var(--display);
-  letter-spacing: -0.03em;
+  font: 450 25px/1.2 var(--display);
+  letter-spacing: -0.02em;
   margin: 19px 0 8px;
 }
 .related-empty p {
@@ -316,7 +312,6 @@
     display: none;
   }
   .related-title small {
-    font-size: 11.5px;
     line-height: 1.35;
   }
   .related-leaf p {
@@ -377,7 +372,7 @@
     margin-block: 20px;
   }
   .related-meta {
-    font-size: 11.5px;
+    font-size: 12px;
     gap: 4px;
   }
   .related-pager {
@@ -392,6 +387,6 @@
     font-size: 13px;
   }
   .related-title > span {
-    font-size: 23px;
+    font-size: 21px;
   }
 }

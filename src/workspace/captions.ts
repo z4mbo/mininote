@@ -23,9 +23,8 @@ const cache = new Map<string, number>()
 function measure(text: string, origin: boolean, small: boolean, tag: boolean) {
   // As in graph.css.
   const font = tag
-    ? '460 13px "Inter Variable",sans-serif'
-    : (origin ? (small ? '480 19px' : '480 25px') : small ? '440 14.5px' : '440 16px') +
-      ' "Newsreader Variable",serif'
+    ? '450 13px "Inter Variable",sans-serif'
+    : (origin ? (small ? '500 19px' : '500 25px') : '450 15px') + ' "Newsreader Variable",serif'
   const key = font + ' ' + text
   let painted = cache.get(key)
   if (painted !== undefined) return painted
@@ -80,6 +79,11 @@ export function captions(nodes: Dot[], p: Projection) {
       [left, y - offset],
       [x + w + r + 8, y],
       [x - w - r - 8, y],
+      // Failing those, above or below with one end level with the seed.
+      ...[offset, -offset].flatMap((v) => [
+        [x + w - r, y + v],
+        [x - w + r, y + v],
+      ]),
     ]
     let best = Infinity,
       chosen: Rect | undefined

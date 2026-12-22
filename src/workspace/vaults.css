@@ -18,8 +18,7 @@
   min-height: 40px;
   color: var(--secondary);
   font-size: 13px;
-  font-weight: 480;
-  letter-spacing: -0.02em;
+  font-weight: 500;
   transition:
     color 0.16s ease,
     background 0.16s ease;
@@ -101,8 +100,7 @@
   overflow: hidden;
 }
 .vault-name strong {
-  letter-spacing: -0.025em;
-  font-size: 15px;
+  font-size: 16px;
 }
 .vault-name small,
 .vault-places p,
@@ -112,7 +110,7 @@
   font-size: 12px;
   line-height: 1.55;
   color: var(--secondary);
-  font-weight: 420;
+  font-weight: 400;
 }
 .vault-places p {
   padding: 9px;
@@ -265,8 +263,7 @@
   border-radius: 12px;
   padding: 11px 9px;
   gap: 15px;
-  letter-spacing: -0.018em;
-  font-weight: 510;
+  font-weight: 500;
 }
 .vault-tools > button:not(.vault-return):hover {
   background: var(--hover);
@@ -298,8 +295,7 @@
   cursor: pointer;
   line-height: 1.55;
   padding: 15px 1px;
-  font-weight: 510;
-  letter-spacing: -0.018em;
+  font-weight: 500;
 }
 .image-copies summary::-webkit-details-marker {
   display: none;

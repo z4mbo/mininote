@@ -21,7 +21,7 @@
   gap: 6px;
   min-height: 34px;
   color: var(--ink);
-  font-weight: 490;
+  font-weight: 500;
 }
 .proof-top button:hover {
   color: var(--accent-fg);
@@ -46,7 +46,7 @@
 .proof-line {
   color: var(--body);
   white-space: pre-wrap;
-  font: 430 18px/1.49 var(--display);
+  font: 450 19px/1.49 var(--display);
   text-wrap: pretty;
   overflow-wrap: anywhere;
   min-width: 0;
@@ -95,7 +95,7 @@
 }
 .proof-line ins {
   position: relative;
-  font-weight: 545;
+  font-weight: 550;
   color: var(--ink);
   text-decoration: none;
 }
@@ -125,7 +125,7 @@
 .proof-list [data-active='false'] ins {
   text-decoration: line-through;
   color: var(--muted);
-  font-weight: 415;
+  font-weight: 400;
 }
 .proof-list [data-active='false'] del {
   color: var(--ink);
@@ -151,9 +151,6 @@
   }
 }
 @media (max-width: 540px) {
-  .proof-line {
-    font-size: 19px;
-  }
   .proof-top {
     gap: 4px 13px;
   }

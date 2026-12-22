@@ -431,9 +431,7 @@ export default function Downloads({ close }: { close: () => void }) {
                   {drag ? 'Drop to check' : 'Check a download'}
                 </button>
               )}
-              <a href="/app">
-                Open web app <ArrowUpRight size={15} />
-              </a>
+              <a href="/app">Open web app</a>
             </div>
           </>
         )}

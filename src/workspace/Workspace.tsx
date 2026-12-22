@@ -63,10 +63,12 @@ import { sourceRecommended } from '../editor/extensions'
 import { desktop } from '../core/disk'
 import { linkIndex } from '../core/links'
 import { wordsIn, type Note } from '../core/model'
+import { storage } from '../core/db'
 import { message, Notebook } from '../core/store'
 import { title, isTex, dirname, basename, cleanTitle } from '../core/paths'
 import { exportNote, exportVault } from '../core/transfer'
-import { Action, IconButton, Mark, Popover, external, mod, usePreference } from '../ui'
+import { Action, IconButton, Mark, Popover, external, leaves, mod, usePreference } from '../ui'
+import { hold } from './hold'
 import { seek, clearMatch, revealQuote, revealSection } from './seek'
 import { quotedText, type PassageNote } from '../core/quotes'
 import { Sidebar } from './Sidebar'
@@ -270,7 +272,7 @@ export default function Workspace({ book }: { book: Notebook }) {
     const timer = setTimeout(() => settle(true), still ? 0 : 520)
     return () => clearTimeout(timer)
   }, [!held])
-  const companion = held ?? (settled || graph || hasStudy ? null : lastHeld.current)
+  const companion = held ?? (settled ? null : lastHeld.current)
   const width = () => root.current?.offsetWidth ?? 0
   // Both leaves fit beside a readable page from 1280px. Below 1000px one
   // leaf covers most of the screen, so choosing a note returns to the page.
@@ -530,6 +532,24 @@ export default function Workspace({ book }: { book: Notebook }) {
       )
   }
   useEffect(() => clearMatch, [active, rev])
+  // The caret outlives an editor that is set up afresh for the same note.
+  const writer = useRef<ReturnType<typeof hold>>(undefined)
+  useLayoutEffect(() => {
+    let last = book.state()
+    return book.subscribe(() => {
+      const [old, now] = [last, book.state()]
+      last = now
+      const text = ({ notes }: typeof now, id: string | null) =>
+        notes.find((n) => n.id === id)?.text
+      // A copy kept beside another tab's version goes on with the same words.
+      if (now.rev !== rev && (now.active === active || text(now, now.active) === text(old, active)))
+        writer.current ??= hold(paper.current!, editor.current)
+    })
+  }, [book, rev, active])
+  useEffect(() => {
+    writer.current?.(editor.current)
+    writer.current = undefined
+  }, [rev])
   function reveal(target: Note, heading: string | undefined, excerpt: string) {
     open(target.id)
     if (heading || excerpt) {
@@ -652,8 +672,13 @@ export default function Workspace({ book }: { book: Notebook }) {
     if (demo && prefs.theme === 'system') return
     const query = matchMedia('(prefers-color-scheme: dark)')
     const update = () => {
-      document.documentElement.dataset.theme =
-        prefs.theme === 'system' ? (query.matches ? 'dark' : 'light') : prefs.theme
+      const { dataset } = document.documentElement
+      // The page turns at once, so colours that fade would lag behind it unread.
+      dataset.turning = ''
+      dataset.theme = prefs.theme === 'system' ? (query.matches ? 'dark' : 'light') : prefs.theme
+      // Reading a size applies the new colours now, while nothing may fade.
+      void document.body.offsetWidth
+      delete dataset.turning
     }
     update()
     query.addEventListener('change', update)
@@ -666,7 +691,9 @@ export default function Workspace({ book }: { book: Notebook }) {
     if (initialSource.id !== note?.id)
       setInitialSource({ id: note?.id, enabled: note ? sourceRecommended(note.text) : false })
     if (headline.current && note) {
-      headline.current.value = title(note.path)
+      // Saved in mid-word, it keeps its caret and the space just typed.
+      if (headline.current.value.trim() !== title(note.path))
+        headline.current.value = title(note.path)
       resizeTitle()
       if (autoFocus.current === note.id) {
         headline.current.focus({ preventScroll: true })
@@ -736,8 +763,11 @@ export default function Workspace({ book }: { book: Notebook }) {
     }
   }, [active, prefs.font])
   useEffect(() => {
-    paper.current?.querySelector('.prose')?.setAttribute('spellcheck', String(prefs.spellcheck))
-  }, [active, prefs.spellcheck, source])
+    const prose = paper.current?.querySelector('.prose')
+    prose?.setAttribute('spellcheck', String(prefs.spellcheck))
+    // Lists and quotations lean the way the note is written.
+    prose?.setAttribute('dir', 'auto')
+  }, [active, rev, prefs.spellcheck, source])
   useEffect(() => {
     if (demo || desktop || (!error && !busy)) return
     const confirm = (event: BeforeUnloadEvent) => {
@@ -751,18 +781,68 @@ export default function Workspace({ book }: { book: Notebook }) {
   }, [book, busy, error, demo])
   useEffect(() => {
     if (demo) return
+    try {
+      const all: [string, Note][] = JSON.parse(localStorage.getItem('mini:late') ?? '[]')
+      const mine = all.filter(([id]) => id === vault.id)
+      if (!mine.length) return
+      localStorage.setItem('mini:late', JSON.stringify(all.filter(([id]) => id !== vault.id)))
+      for (const [, late] of mine) safe(() => recover(late))
+    } catch {
+      // Nothing readable was left behind.
+    }
+    function recover(late: Note) {
+      const find = () => book.state().notes.find((n) => n.id === late.id)
+      const old = find()
+      if (!old) return late.trashed ? undefined : book.addNotes([late], { open: false })
+      if (old.modified >= late.modified) {
+        // Another tab wrote after these words. They stay in the history.
+        if (old.text !== late.text) return storage.checkpoint({ ...old, text: late.text }, true)
+        return
+      }
+      book.edit(old.id, late.text, true)
+      try {
+        if (title(old.path) !== title(late.path)) book.rename(find()!, title(late.path))
+      } catch {
+        // The name was taken in the meantime. The note keeps its own.
+      }
+    }
+  }, [book, demo, vault.id])
+  useEffect(() => {
+    if (demo) return
     const hide = () => {
-      if (document.visibilityState === 'hidden') void book.flush()
+      if (document.visibilityState === 'hidden') void book.save()
     }
     const focusWindow = () => {
       if (book.state().vault.kind !== 'browser' && !book.state().isDetached) void book.refresh()
     }
+    // The database may not answer a page that is closing. What was written at
+    // the last moment is put down where the next page finds it.
     const pagehide = () => {
-      void book.flush()
+      void book.save()
+      const { vault, active, busy, error } = book.state()
+      if (!busy && !error) return
+      const own = book.unsaved().sort((a, b) => +(b.id === active) - +(a.id === active))
+      let all: [string, Note][] = []
+      try {
+        all = JSON.parse(localStorage.getItem('mini:late') ?? '[]')
+      } catch {
+        // Nothing readable was left behind.
+      }
+      const kept = all.filter(([id, n]) => id !== vault.id || !own.some((o) => o.id === n.id))
+      // When there is no room for every note, the open one goes first.
+      for (let count = own.length; count; count >>= 1) {
+        try {
+          const late = own.slice(0, count).map((n) => [vault.id, n])
+          return localStorage.setItem('mini:late', JSON.stringify([...kept, ...late]))
+        } catch {
+          // Without it, the database still has a chance.
+        }
+      }
     }
     document.addEventListener('visibilitychange', hide)
     window.addEventListener('focus', focusWindow)
     window.addEventListener('pagehide', pagehide)
+    window.addEventListener('beforeunload', pagehide)
     let unlisten: (() => void) | undefined
     let disposed = false,
       closing = false
@@ -794,6 +874,7 @@ export default function Workspace({ book }: { book: Notebook }) {
       document.removeEventListener('visibilitychange', hide)
       window.removeEventListener('focus', focusWindow)
       window.removeEventListener('pagehide', pagehide)
+      window.removeEventListener('beforeunload', pagehide)
       unlisten?.()
     }
   }, [book, demo])
@@ -870,8 +951,8 @@ export default function Workspace({ book }: { book: Notebook }) {
       else if (k === 'p' && !e.altKey) show('commands')
       else if (k === 'k') show('search')
       else if (k === 's')
-        void book.flush().then(() => {
-          if (!book.state().error)
+        void book.save().then((saved) => {
+          if (saved)
             notify(
               demo
                 ? 'Sample notebook'
@@ -1030,18 +1111,28 @@ export default function Workspace({ book }: { book: Notebook }) {
     if (shelf && !focus) return leave('notes', () => setShelf(false))
     openShelf()
   }
+  // Gives the note the title that was typed, if it can have it.
   function rename() {
     const input = headline.current
-    if (!note || !input) return
+    const own = book.state().notes.find((n) => n.id === note?.id)
+    if (!note || !own || !input || input.value === title(note.path)) return true
+    let taken = true
+    let name = title(note.path)
     try {
-      book.rename(note, input.value)
-      input.value = title(book.state().notes.find((n) => n.id === note.id)!.path)
+      book.rename(own, input.value)
+      name = title(book.state().notes.find((n) => n.id === own.id)!.path)
     } catch (e) {
       notify(message(e))
-      input.value = title(note.path)
+      taken = false
     }
+    // Whoever is still typing goes on from their own words.
+    if (input !== document.activeElement) input.value = name
     resizeTitle()
+    return taken
   }
+  useLayoutEffect(() => {
+    book.settle = rename
+  })
   useEffect(() => {
     if (demo) return
     const params = new URLSearchParams(location.search)
@@ -1345,7 +1436,7 @@ export default function Workspace({ book }: { book: Notebook }) {
                               <strong>{title(note.path)}</strong>
                               <small>
                                 {count} {count === 1 ? 'word' : 'words'}
-                                {count > 0 && ' · ' + Math.ceil(count / 215) + ' min read'}
+                                {count > 0 && ', ' + Math.ceil(count / 215) + ' min read'}
                               </small>
                             </div>
                             {(back.length > 0 || forward.length > 0) && (
@@ -1685,7 +1776,7 @@ export default function Workspace({ book }: { book: Notebook }) {
         </Suspense>
       )}
       {toast && (
-        <div className="toast" role="status">
+        <div ref={leaves} className="toast" role="status">
           {toast.text}
           {toast.noteId && notes.some((n) => n.id === toast.noteId && !n.trashed) && (
             <button

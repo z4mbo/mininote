@@ -489,7 +489,17 @@ export class Notebook {
     })
     return this.refreshing
   }
+  // The page keeps a title that is still being typed. It hands it over here,
+  // before its note is saved or left, and says whether the name could be used.
+  settle?: () => boolean
+  async save() {
+    const settled = this.settle?.() ?? true
+    await this.flush()
+    return settled && !this.snapshot.error
+  }
+  unsaved = () => (this.shelf && delta(this.shelf, this.snapshot)?.changed) ?? []
   async prepareClose() {
+    this.settle?.()
     // A folder refresh can be reading when the window receives Close.
     // Wait for that pass and any edits made while it was running.
     do {
@@ -628,6 +638,7 @@ export class Notebook {
   select = (id: string | null) => {
     if (id === this.snapshot.active) return
     if (id && !this.snapshot.notes.some((n) => n.id === id && !n.trashed)) return
+    this.settle?.()
     this.notify({ active: id })
     this.updateVault({ selected: id ?? undefined })
   }
@@ -862,7 +873,10 @@ export class Notebook {
   favorite = (n: Note) => this.change(n.id, { favorite: !n.favorite, modified: Date.now() })
   cover = (n: Note, cover: Note['cover'], coverY?: number) =>
     this.change(n.id, { cover, coverY, modified: Date.now() })
-  trash = (n: Note) => this.change(n.id, { trashed: Date.now() })
+  trash = (n: Note) => {
+    this.settle?.()
+    this.change(n.id, { trashed: Date.now() })
+  }
   restore = (n: Note) => {
     const path = availablePath(dirname(n.path), title(n.path), this.paths(n.id), extension(n.path))
     checkCapacity([...this.snapshot.notes, { ...n, trashed: undefined }])

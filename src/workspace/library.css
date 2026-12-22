@@ -26,7 +26,6 @@
   padding: 7px 6px 1px;
   border-radius: 8px;
   font: 500 21px/1.2 var(--display);
-  letter-spacing: -0.03em;
 }
 .vault-switch span {
   overflow: hidden;
@@ -50,8 +49,7 @@
 .side-day > button:last-child {
   height: var(--row);
   border-radius: 7px;
-  font: 440 16px/var(--row) var(--display);
-  letter-spacing: -0.012em;
+  font: 450 17px/var(--row) var(--display);
   color: var(--body);
 }
 .side-place {
@@ -63,7 +61,6 @@
 .side-place kbd,
 .side-day small {
   font: 450 12px/1 var(--sans);
-  letter-spacing: 0;
   color: var(--muted);
 }
 .side-place kbd {
@@ -128,7 +125,7 @@
   left: 0;
 }
 .side-menu .action[aria-pressed='true'] {
-  font-weight: 560;
+  font-weight: 550;
   color: var(--ink);
 }
 .side-menu .sync-link.alert {
@@ -160,8 +157,7 @@
   gap: 8px;
   padding: 0 10px;
   border-radius: 7px;
-  font: 420 16px/var(--row) var(--display);
-  letter-spacing: -0.01em;
+  font: 400 17px/var(--row) var(--display);
   color: var(--body);
   text-align: left;
 }
@@ -192,7 +188,7 @@
 }
 .side-row.selected {
   color: var(--ink);
-  font-weight: 520;
+  font-weight: 500;
 }
 .side-row.selected:not(:active) {
   background: color-mix(in srgb, var(--ink) 5%, transparent);
@@ -205,9 +201,8 @@
 }
 .side-row small,
 .row-recent time {
-  font: 450 11.5px/1.5 var(--sans);
+  font: 450 12px/1.5 var(--sans);
   color: var(--muted);
-  letter-spacing: 0;
 }
 .folder-line {
   position: relative;
@@ -218,7 +213,7 @@
   background: var(--tint);
 }
 .folder-row {
-  font-weight: 520;
+  font-weight: 500;
   color: var(--ink);
 }
 .folder-row > span {
@@ -428,12 +423,12 @@
   position: relative;
   height: 36px;
   font-size: 13px;
-  font-weight: 460;
+  font-weight: 450;
   color: var(--muted);
 }
 .side-view[aria-current] {
   color: var(--ink);
-  font-weight: 560;
+  font-weight: 550;
 }
 .side-more {
   position: relative;
@@ -492,10 +487,6 @@
   .sidebar {
     --row: 44px;
   }
-  .side-row,
-  .side-place {
-    font-size: 18px;
-  }
   .side-row::before {
     top: 12px;
     bottom: 12px;
@@ -511,7 +502,7 @@
   }
   .side-view {
     height: 44px;
-    font-size: 14.5px;
+    font-size: 14px;
   }
   .side-more {
     width: 44px;

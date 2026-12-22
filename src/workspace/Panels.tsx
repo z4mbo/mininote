@@ -117,7 +117,7 @@ export function Panels(props: Props) {
           </p>
           <div className="form-end">
             <a className="button primary" href="/app">
-              Open Mininote <ArrowRight />
+              Open Mininote
             </a>
           </div>
         </div>

@@ -1,15 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import {
-  ArrowRight,
-  CalendarDays,
-  ChevronRight,
-  FilePenLine,
-  Plus,
-  RotateCcw,
-  Search,
-  X,
-} from 'lucide-react'
-import { IconButton } from '../ui'
+import { CalendarDays, ChevronRight, FilePenLine, Plus, RotateCcw, Search, X } from 'lucide-react'
+import { IconButton, leaves } from '../ui'
 import type { Note } from '../core/model'
 import { title } from '../core/paths'
 import type { Task } from '../ai/tasks'
@@ -117,8 +108,7 @@ function DeckRow({
             {quantity(items.length, flash ? 'card' : 'question')}
             {status && (
               <>
-                {' '}
-                · <span>{status}</span>
+                , <span>{status}</span>
               </>
             )}
           </small>
@@ -219,7 +209,7 @@ export function Study({ book, covered, source, open, ask, initial, notify, safe 
   const count = total || missed
   const practice = () => start(dailySession(sets, hasDue ? 'due' : 'missed'))
   return (
-    <main className="study-view" aria-label="Study" inert={covered}>
+    <main ref={leaves} className="study-view" aria-label="Study" inert={covered}>
       {session ? (
         <Practice
           key={session.items[0].noteId + Boolean(session.daily)}
@@ -253,14 +243,12 @@ export function Study({ book, covered, source, open, ask, initial, notify, safe 
                       {hasDue
                         ? 'Review ' + quantity(count, 'card')
                         : 'Retry ' + quantity(count, 'question')}
-                      <ArrowRight />
                     </button>
                   ) : !sets.length ? (
                     <>
                       <p>Turn a note into flashcards or a quiz, or write your own cards.</p>
                       <button className="button primary study-go" onClick={newSet}>
                         Make a set
-                        <ArrowRight />
                       </button>
                     </>
                   ) : (
@@ -357,12 +345,8 @@ export function Study({ book, covered, source, open, ask, initial, notify, safe 
                     <Ink /> From <strong>{title(source.path)}</strong>
                   </p>
                   <div>
-                    <button onClick={() => ask('flashcards')}>
-                      Make flashcards <ArrowRight />
-                    </button>
-                    <button onClick={() => ask('quiz')}>
-                      Make a quiz <ArrowRight />
-                    </button>
+                    <button onClick={() => ask('flashcards')}>Make flashcards</button>
+                    <button onClick={() => ask('quiz')}>Make a quiz</button>
                   </div>
                 </div>
               )}

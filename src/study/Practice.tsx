@@ -31,6 +31,40 @@ import { StudyText } from './StudyText'
 const StudyHelp = lazy(() => import('./StudyHelp').then((m) => ({ default: m.StudyHelp })))
 const grades: Grade[] = ['again', 'hard', 'good', 'easy']
 
+// A graded card goes on its way, to the left when it comes again and to the
+// right when it is known. The next one is already in its place.
+function send(from: HTMLElement | null, grade: Grade) {
+  const card = from?.querySelector<HTMLElement>('.study-card')
+  const view = card?.closest('.study-view')
+  if (!card || !view || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  // Only the answer side goes, laid flat, since a fading card loses its depth.
+  const copy = card.cloneNode(true) as HTMLElement
+  copy.firstElementChild!.remove()
+  const [desk, place] = [view, card.parentElement!].map((el) => el.getBoundingClientRect())
+  copy.classList.replace('flipped', 'graded')
+  copy.setAttribute('aria-hidden', 'true')
+  copy.inert = true
+  Object.assign(copy.style, {
+    left: place.left - desk.left + 'px',
+    top: place.top - desk.top + 'px',
+    width: place.width + 'px',
+    height: place.height + 'px',
+  })
+  view.append(copy)
+  const side = grade === 'again' || grade === 'hard' ? -1 : 1
+  const { style } = card
+  copy.animate(
+    [
+      {
+        transform: `translateX(${style.getPropertyValue('--shift') || '0px'}) rotate(${style.getPropertyValue('--tilt') || '0deg'})`,
+      },
+      { opacity: 1, offset: 0.5 },
+      { opacity: 0, transform: `translateX(${side * 70}%) rotate(${side * 8}deg)` },
+    ],
+    { duration: 260, easing: 'cubic-bezier(.3,.2,.7,1)' },
+  ).onfinish = () => copy.remove()
+}
+
 function Flashcard({
   question,
   answer,
@@ -63,10 +97,11 @@ function Flashcard({
     if (gesture.current?.id !== e.pointerId) return
     const dir = e.currentTarget.dataset.direction
     gesture.current = undefined
+    // Before it is put back, since it leaves from under the finger.
+    if (e.type === 'pointerup' && (dir === 'again' || dir === 'good')) return grade(dir)
     e.currentTarget.style.removeProperty('--shift')
     e.currentTarget.style.removeProperty('--tilt')
     delete e.currentTarget.dataset.direction
-    if (e.type === 'pointerup' && (dir === 'again' || dir === 'good')) grade(dir)
   }
   const visible = reveal ? answer : question
   const phrase =
@@ -166,6 +201,7 @@ export function Practice({ session, book, exit, open, saveMistakes }: PracticePr
     if ('choices' in card) {
       if (choice === undefined) return
     } else if (g) {
+      send(scroll.current, g)
       book.review(item.noteId, item.key, g)
       if (g === 'again') miss((a) => [...a, item])
     } else return
@@ -282,7 +318,7 @@ export function Practice({ session, book, exit, open, saveMistakes }: PracticePr
               <div className="study-missed">
                 <button className="study-make" onClick={() => saveMistakes(missed)}>
                   <Layers size={16} />
-                  Make flashcards from mistakes <ArrowRight size={16} />
+                  Make flashcards from mistakes
                 </button>
                 {missed.map(
                   ({ card }, i) =>

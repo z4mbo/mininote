@@ -130,6 +130,36 @@ describe('remarks in the margin', () => {
     expect(quotes('- [ ] Run `npm test`')).toEqual(['Run npm test'])
   })
 
+  it('points at the plain words of a task, beside math, pictures and entities', () => {
+    for (const [task, name, quote] of [
+      ['Solve $x^2 = 4$ before Monday', 'Solve $x^2 = 4$ before Monday', 'before Monday'],
+      ['Buy ![A bag](bag.png) for the trip', 'Buy for the trip', 'for the trip'],
+      ['Ask Tom &amp; Ana &lt; 9', 'Ask Tom & Ana < 9', 'Ask Tom'],
+      ['Pay $5 and then $10 more', 'Pay $5 and then $10 more', 'Pay $5 and then $10 more'],
+    ])
+      expect(observe(page('- [ ] ' + task))).toMatchObject([
+        { before: name, quote, act: 'Show on the page' },
+      ])
+    // Nor does it point at the same words said somewhere else.
+    const [vague] = observe(page('The proof was long.\n\n- [ ] $E = mc^2$ proof'))
+    expect(vague).toMatchObject({ before: '$E = mc^2$ proof', quote: '' })
+    // With no plain words there is nothing to show.
+    const [bare] = observe(page('- [ ] $x^2 = 4$.'))
+    expect(bare).toMatchObject({ before: '$x^2 = 4$.', quote: '' })
+    expect(bare.act).toBeFalsy()
+    expect(observe(page('> The tide &amp; all it brings to us.'))).toMatchObject([
+      { before: 'The tide & all it brings to us.', quote: 'all it brings to us.' },
+    ])
+  })
+
+  it('takes a question mark inside an address for what it is', () => {
+    const line = 'Read https://ferry.example/a/path?with=query&and=more and say what you think.'
+    expect(observe(page(line))).toMatchObject([{ label: 'A line to follow', quote: line }])
+    expect(quotes('We left early. Did it rain? Where did they go after that?')[0]).toBe(
+      'Where did they go after that?',
+    )
+  })
+
   it('reads a paragraph that opens with a link or holds an alias', () => {
     expect(quotes('[The ferry](https://ferry.example/a_(b)) leaves at dawn every day.')).toEqual([
       'The ferry leaves at dawn every day.',

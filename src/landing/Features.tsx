@@ -320,10 +320,8 @@ export function Features() {
   const [active, pick] = useState(0)
   const Illustration = drawings[active]
   return (
-    <section id="features" className="section features reveal" aria-labelledby="features-title">
-      <h2 id="features-title">
-        One note, <em>many paths.</em>
-      </h2>
+    <section id="features" className="section features" aria-labelledby="features-title">
+      <h2 id="features-title">One note, many paths.</h2>
       <div
         className="story-index"
         role="group"

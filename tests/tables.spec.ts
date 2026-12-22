@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { start, body, saved, source, button, newNote } from './helpers'
+import { start, body, saved, source, button, newNote, write } from './helpers'
 
 const table = (p: Page) => body(p).locator('table')
 const options = (p: Page) => p.getByRole('dialog', { name: 'Table options' })
@@ -28,6 +28,7 @@ test('align one column, insert columns, and persist Markdown alignment across an
   await expect(button(page, 'Align column left')).toBeFocused()
   await button(page, 'Align column right').click()
   await expect(options(page)).toHaveCount(0)
+  await expect(table(page).getByText('1988')).toHaveCSS('text-align', 'right')
   await expect(body(page)).toBeFocused()
   for (const locator of [table(page).locator('th').last(), table(page).locator('td').nth(2)]) {
     await expect(locator).toHaveCSS('text-align', 'right')
@@ -101,6 +102,36 @@ test('table cleanup confirms the range, supports cancellation and allows Undo', 
   await expect(table(page)).toHaveCount(0)
   await page.keyboard.press('Control+z')
   await expect(table(page)).toContainText('Banana Yoshimoto')
+})
+test('a column takes the room its words need, and one long address keeps to its own', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await start(page)
+  await newNote(page, 'Morning walk')
+  await write(
+    page,
+    `| Stop | Time | Page |
+| --- | ---: | --- |
+| Philosopher’s | 07:10 | https://example.com/${'garden/'.repeat(20)} |`,
+  )
+  await page.keyboard.press('Control+Shift+e')
+  const cells = table(page).locator('td')
+  await expect(cells).toHaveCount(3)
+  const lines = (n: number) =>
+    cells
+      .nth(n)
+      .locator('p')
+      .evaluate((p) => {
+        const range = document.createRange()
+        range.selectNodeContents(p)
+        return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size
+      })
+  expect(await lines(0)).toBe(1)
+  expect(await lines(2)).toBeGreaterThan(1)
+  const width = async (n: number) => (await cells.nth(n).boundingBox())!.width
+  expect(await width(1)).toBeLessThan(await width(0))
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
 })
 test('wide tables scroll inside the note, the current cell follows Tab, and mobile actions stay visible', async ({
   page,

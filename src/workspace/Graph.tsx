@@ -1,4 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent,
+} from 'react'
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -16,7 +24,7 @@ import { graphData } from '../core/links'
 import { dirname, title } from '../core/paths'
 import { matchGraph, pathsFrom } from '../core/trails'
 import { Trail } from './Trail'
-import { IconButton } from '../ui'
+import { IconButton, leaves } from '../ui'
 import { Ink } from '../ai/Ink'
 import { Artwork } from './Covers'
 import { captions, radius as projectedRadius } from './captions'
@@ -230,7 +238,8 @@ export function Graph({
     } else if (tracing) mode('vault')
     else close()
   }
-  useEffect(() => {
+  // The heading has the focus from the first moment, and so do its keys.
+  useLayoutEffect(() => {
     const el = area.current!
     const ro = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect
@@ -380,6 +389,7 @@ export function Graph({
   })
   return (
     <main
+      ref={leaves}
       className={'graph-view' + (tracing ? ' tracing' : '') + (to ? ' route-open' : '')}
       aria-label="Graph view"
       inert={covered}
@@ -399,7 +409,11 @@ export function Graph({
           Graph
         </h1>
         <span>
-          {shown} {shown === 1 ? 'note' : 'notes'} · {links} {links === 1 ? 'link' : 'links'}
+          {!!size.width && (
+            <>
+              {shown} {shown === 1 ? 'note' : 'notes'}, {links} {links === 1 ? 'link' : 'links'}
+            </>
+          )}
         </span>
         <div className="map-filters">
           <button aria-pressed={!local && !tracing} onClick={() => mode('vault')}>

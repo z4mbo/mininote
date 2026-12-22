@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowRight, ArrowUpRight, Check, ChevronDown, Copy, FilePlus2, Square } from 'lucide-react'
+import { ArrowUpRight, Check, ChevronDown, Copy, FilePlus2, Square } from 'lucide-react'
 import { Artwork } from '../workspace/Covers'
 import { Waitlist } from '../Waitlist'
 import { Dialog } from '../ui'
@@ -349,7 +349,7 @@ export function StudyHelp(props: Props & { showSource: boolean }) {
               Back
             </button>
             <button className="button primary" disabled={!paste.trim()}>
-              Read answer <ArrowRight />
+              Read answer
             </button>
           </div>
         </form>

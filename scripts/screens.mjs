@@ -814,7 +814,9 @@ try {
     }
     if (name === 'full')
       await page.evaluate(() =>
-        document.querySelectorAll('.reveal').forEach((el) => el.classList.add('visible')),
+        document
+          .querySelectorAll('.features')
+          .forEach((el) => el.classList.replace('waiting', 'visible')),
       )
     await page.waitForTimeout(140)
     await page.screenshot({

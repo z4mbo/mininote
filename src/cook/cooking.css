@@ -46,7 +46,7 @@
   color: var(--ink);
   font: 500 clamp(31px, 3.4vw, 45px)/1.07 var(--display);
   text-wrap: balance;
-  letter-spacing: -0.05em;
+  letter-spacing: -0.035em;
   overflow-wrap: anywhere;
   display: -webkit-box;
   -webkit-line-clamp: 3;
@@ -75,8 +75,7 @@
 }
 .prep-progress h3 {
   font-weight: 550;
-  font-size: 15px;
-  letter-spacing: -0.03em;
+  font-size: 16px;
 }
 .prep-progress span {
   color: var(--secondary);
@@ -110,7 +109,7 @@
   align-items: flex-start;
   gap: 14px;
   min-height: 44px;
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.5;
   padding: 11px 1px;
   cursor: pointer;
@@ -119,7 +118,7 @@
 }
 .prep-checks h4 {
   font-size: 13px;
-  font-weight: 510;
+  font-weight: 500;
   color: var(--secondary);
   margin-top: 10px;
   overflow-wrap: anywhere;
@@ -358,14 +357,14 @@
 .directions > span {
   display: block;
   font-size: 13px;
-  font-weight: 520;
+  font-weight: 500;
   color: var(--accent-fg);
   margin: 0 auto 17px;
 }
 .directions > p,
 .directions > h3 {
   font: 450 clamp(26px, 2.4vw, 34px)/1.3 var(--display);
-  letter-spacing: -0.028em;
+  letter-spacing: -0.035em;
   max-width: 463px;
   margin: auto;
   text-wrap: balance;
@@ -375,18 +374,16 @@
   font-size: clamp(23px, 2.08vw, 29px);
 }
 .directions > p.verbose {
-  font-family: var(--sans);
   text-align: left;
   text-wrap: pretty;
-  font-size: 19px;
-  line-height: 1.56;
-  font-weight: 400;
-  letter-spacing: -0.018em;
+  font-size: 21px;
+  line-height: 1.5;
+  letter-spacing: -0.01em;
 }
 .recipe-after {
   margin: 18px auto 0;
   color: var(--secondary);
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.64;
   max-width: 390px;
   overflow-wrap: anywhere;
@@ -394,7 +391,7 @@
 .recipe-after h4 {
   font-size: 13px;
   color: var(--ink);
-  font-weight: 520;
+  font-weight: 500;
 }
 .recipe-timing {
   min-height: 46px;
@@ -437,7 +434,7 @@
 }
 .timer-state {
   font-size: 13px;
-  font-weight: 510;
+  font-weight: 500;
   color: var(--accent-fg);
   margin-right: 4px;
 }
@@ -446,8 +443,7 @@
 }
 .recipe-clock [role='timer'] {
   font-weight: 550;
-  font-size: 22px;
-  letter-spacing: -0.028em;
+  font-size: 21px;
   margin-inline: 8px;
 }
 .recipe-clock.complete {
@@ -473,7 +469,7 @@
 .recipe-start-steps {
   font-size: 14px;
   min-height: 42px;
-  font-weight: 520;
+  font-weight: 500;
   gap: 10px;
   color: var(--ink);
 }
@@ -680,20 +676,15 @@
     }
   }
   .recipe-prep header p {
-    font-size: 15px;
+    font-size: 16px;
   }
   .prep-progress {
     margin-top: clamp(20px, 4dvh, 45px);
   }
-  .prep-progress h3 {
-    font-size: 16px;
-  }
   .prep-checks label {
     min-height: 53px;
-    font-size: 17px;
     gap: 16px;
     padding-block: 13px;
-    letter-spacing: -0.024em;
   }
   .prep-checks .prep-box {
     width: 22px;
@@ -787,7 +778,7 @@
     display: none;
   }
   .recipe-prep h2 {
-    font-size: 26px;
+    font-size: 25px;
     -webkit-line-clamp: 1;
   }
   .prep-progress {
@@ -815,7 +806,7 @@
   }
   .directions > p,
   .directions > p.medium {
-    font-size: 22px;
+    font-size: 21px;
   }
   .directions > span {
     margin-bottom: 7px;

@@ -30,6 +30,17 @@ const naming = {
 const words = (text: string) => text.trim().split(/\s+/).length
 // Code and math stay in a quotation. Only what the page hides is left out.
 const readable = (text: string) => proseMask(text, true).replace(/\0/g, ' ')
+// What the page draws otherwise than it is written. No quotation runs across it.
+const drawn = /!\[\[[^\]\n]*\]\]|!\[[^\]\n]*\]\([^)\n]*\)|<\/?[A-Za-z][^<>\n]*>/g
+const math = /\$(?!\s)(?:\\.|[^\n$\\])*[^\s$\\]\$(?!\d)/g
+const signs: Record<string, string> = { lt: '<', gt: '>', amp: '&', nbsp: ' ' }
+const decode = (text: string) => text.replace(/&(lt|gt|amp|nbsp);/g, (_, sign) => signs[sign])
+// The longest run of words that the page shows just as they are.
+const run = (text: string) =>
+  text
+    .split(/\0|&(?:#\w+|[A-Za-z]\w*);/)
+    .map((part) => part.trim())
+    .reduce((a, b) => (/[\p{L}\p{N}]/u.test(b) && b.length > a.length ? b : a), '')
 function around({ text }: Note, { from, to }: Span, word = text.slice(from, to)) {
   return { ...fragment(readable(text), from, to), word }
 }
@@ -94,9 +105,15 @@ export function standing(spark: Spark, source: Note, notes: Note[]): Spark | und
 
 function sentences(text: string) {
   if (typeof Intl.Segmenter !== 'function') return text.split(/(?<=[.!?])\s+/)
-  return [...new Intl.Segmenter(undefined, { granularity: 'sentence' }).segment(text)].map((s) =>
-    s.segment.trim(),
-  )
+  const parts: string[] = []
+  for (const { segment } of new Intl.Segmenter(undefined, { granularity: 'sentence' }).segment(
+    text,
+  )) {
+    // A mark with no space after it is inside a word or an address.
+    if (/[.!?]$/.test(parts.at(-1) ?? '')) parts.push(parts.pop() + segment)
+    else parts.push(segment)
+  }
+  return parts.map((s) => s.trim())
 }
 
 // The end of a long note is where the writing is. Start on a line of its own.
@@ -113,9 +130,7 @@ export function observe(note: Note): Spark[] {
   const from = start(note.text)
   // Mask the whole note first, or a cut could turn a code block inside out.
   // What cannot be quoted keeps its place, so no sentence closes over a gap.
-  const text = proseMask(note.text)
-    .slice(from)
-    .replace(/!\[\[[^\]\n]*\]\]|!\[[^\]\n]*\]\([^)\n]*\)|<\/?[A-Za-z][^<>\n]*>/g, '\0')
+  const text = proseMask(note.text).slice(from).replace(drawn, '\0')
   if (!/[^\s\0]/.test(text))
     return [
       { label: 'To begin, on the page', before: 'What did you notice today?', word: '', after: '' },
@@ -125,8 +140,12 @@ export function observe(note: Note): Spark[] {
   const prose: string[] = []
   const cited: string[] = []
   const tasks = unwrap(readable(note.text).slice(from)).flatMap((row) => {
-    const task = /^\s*[-*+]\s+\[ \]\s+(.+)/.exec(row)
-    return task ? plain(task[1]).trim() : []
+    const task = /^\s*[-*+]\s+\[ \]\s+(.+)/.exec(row)?.[1]
+    if (!task) return []
+    return {
+      name: decode(plain(task)).trim(),
+      quote: run(plain(task.replace(math, '\0').replace(drawn, '\0'))),
+    }
   })
   for (const row of unwrap(text)) {
     const line = row.replace(/^[\s>]+/, '')
@@ -140,10 +159,10 @@ export function observe(note: Note): Spark[] {
   if (question)
     found.push({
       label: 'A question left open',
-      before: question,
+      before: decode(question),
       word: '',
       after: '',
-      quote: question,
+      quote: run(question),
       act: 'Ask about this',
       ask: 'Help me think through this question from my note: “' + question + '”',
     })
@@ -152,10 +171,10 @@ export function observe(note: Note): Spark[] {
     const opening = long.split(/\s+/).slice(0, 7).join(' ')
     found.push({
       label: 'A long breath',
-      before: '“' + opening + '…” runs to ',
+      before: '“' + decode(opening) + '…” runs to ',
       word: words(long) + ' words',
       after: '.',
-      quote: opening,
+      quote: run(opening),
       act: 'Ask for a shorter version',
       ask: 'Suggest a shorter version of this sentence in the same voice: “' + long + '”',
     })
@@ -170,15 +189,20 @@ export function observe(note: Note): Spark[] {
       act: 'Ask for headings',
       ask: 'Suggest a few plain headings for this note and where each one belongs.',
     })
-  if (tasks.length)
+  if (tasks.length) {
+    // A part of a task that is also said elsewhere could point there instead.
+    const [{ name, quote }] = tasks
+    const said = plain(readable(note.text)).toLowerCase().split(quote.toLowerCase()).length - 1
+    const cited = quote === name || said < 2 ? quote : ''
     found.push({
       label: tasks.length === 1 ? 'Still open' : 'First of ' + tasks.length + ' open tasks',
-      before: tasks[0],
+      before: name,
       word: '',
       after: '',
-      quote: tasks[0],
-      act: 'Show on the page',
+      quote: cited,
+      act: cited && 'Show on the page',
     })
+  }
   // Words set apart by the writer say more than the last sentence.
   const thought = [...prose, ...cited].findLast(
     (s) => s !== question && words(s) > 4 && s.length < 150,
@@ -186,10 +210,10 @@ export function observe(note: Note): Spark[] {
   if (thought)
     found.push({
       label: 'A line to follow',
-      before: thought,
+      before: decode(thought),
       word: '',
       after: '',
-      quote: thought,
+      quote: run(thought),
       act: 'Ask how to continue',
       ask: 'Suggest three ways to continue from this line: “' + thought + '”',
     })

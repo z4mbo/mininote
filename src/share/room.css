@@ -33,7 +33,7 @@
   border-radius: 8px;
   padding: 8px 9px;
   font-size: 14px;
-  font-weight: 495;
+  font-weight: 500;
   max-width: 100%;
 }
 .room-name span {
@@ -98,9 +98,8 @@
   border-radius: 100%;
   background: color-mix(in srgb, var(--peer) 14%, var(--canvas));
   color: color-mix(in srgb, var(--peer) 83%, var(--ink));
-  font: 590 12px/1 var(--sans);
+  font: 600 12px/1 var(--sans);
   animation: arrive 0.33s var(--ease);
-  letter-spacing: 0;
 }
 :root[data-theme='dark'] .peer-avatar {
   color: color-mix(in srgb, var(--peer) 38%, white);
@@ -130,7 +129,6 @@
   color: white;
   background: var(--peer);
   font: 500 11px/1.5 var(--sans);
-  letter-spacing: -0.01em;
   padding: 1px 5px 2px;
   border-radius: 5px 5px 5px 0;
   white-space: nowrap;

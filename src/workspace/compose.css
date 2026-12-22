@@ -22,14 +22,14 @@
   text-decoration: underline;
 }
 .compose .compose-name input[aria-label] {
-  font: 490 28px/1.26 var(--display);
+  font: 500 25px/1.26 var(--display);
   border-color: transparent;
   background: transparent;
   padding: 9px 65px 6px 0;
   box-shadow: none;
   border-radius: 0;
   border-bottom: 1px solid var(--line);
-  letter-spacing: -0.043em;
+  letter-spacing: -0.02em;
 }
 .compose .compose-name input[aria-label]:focus {
   box-shadow: none;
@@ -44,7 +44,7 @@
   appearance: none;
   background: var(--hover);
   border-color: transparent;
-  font-weight: 470;
+  font-weight: 450;
   cursor: pointer;
 }
 .compose .compose-line > svg {
@@ -86,9 +86,8 @@
   display: grid;
   place-items: center;
   gap: 8px;
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.5;
-  letter-spacing: -0.02em;
   color: var(--secondary);
 }
 .pattern-strip button img {
@@ -127,7 +126,7 @@
   position: absolute;
   top: 0;
   right: 0;
-  font: 430 12px/1.5 var(--sans);
+  font: 450 12px/1.5 var(--sans);
   color: var(--secondary);
   cursor: pointer;
   display: flex;
@@ -216,7 +215,6 @@
 .compose .compose-line :is(select, input) {
   padding: 9px 30px 9px 9px;
   font-size: 13px;
-  letter-spacing: -0.015em;
   overflow: hidden;
   text-overflow: ellipsis;
 }

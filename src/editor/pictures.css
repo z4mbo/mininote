@@ -89,7 +89,6 @@
   gap: 18px;
   font-size: 13px;
   font-weight: 450;
-  letter-spacing: -0.01em;
   line-height: 1.45;
 }
 .picture-bar .icon-button,
@@ -156,7 +155,6 @@
 .picture-zoom button:not(.icon-button) {
   width: 46px;
   text-align: center;
-  letter-spacing: 0.015em;
 }
 @media (max-width: 680px) {
   .picture-stage {

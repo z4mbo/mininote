@@ -55,7 +55,7 @@
   gap: 4px;
 }
 .copy-request summary small {
-  font-size: 11.5px;
+  font-size: 12px;
   margin-left: auto;
   color: var(--muted);
 }
@@ -74,7 +74,7 @@
 }
 .copy-request .chat-apps button {
   justify-content: space-between;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 .copy-request .chat-apps button svg {
   color: var(--muted);
@@ -101,7 +101,7 @@
   gap: 3px;
   min-height: 38px;
   font-size: 13px;
-  font-weight: 510;
+  font-weight: 500;
   color: var(--accent-fg);
 }
 .copy-next .open-chat:hover {
@@ -110,7 +110,7 @@
 }
 .chat-reply {
   font-size: 13px;
-  font-weight: 520;
+  font-weight: 500;
 }
 .ai-copy.form p.danger {
   color: var(--danger);

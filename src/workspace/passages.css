@@ -18,10 +18,6 @@
   margin: 0;
   padding: 20px 26px 8px;
 }
-.passage-book .dialog-heading h2 {
-  font: 490 28px/1.12 var(--display);
-  letter-spacing: -0.04em;
-}
 .passage-library {
   display: grid;
   min-height: 0;
@@ -81,8 +77,7 @@
   color: var(--ink);
   outline: none;
   border: none;
-  font: 435 14px/1.4 var(--sans);
-  letter-spacing: -0.015em;
+  font: 450 14px/1.4 var(--sans);
   min-width: 0;
 }
 .passage-find input::placeholder {
@@ -93,7 +88,7 @@
   justify-content: space-between;
   height: 44px;
   padding: 0 4px;
-  font: 480 12px var(--sans);
+  font: 500 12px var(--sans);
   color: var(--secondary);
 }
 .passage-filter label {
@@ -162,13 +157,12 @@
   align-items: center;
   text-align: left;
   min-height: 63px;
-  font: 530 14px/1.28 var(--sans);
-  letter-spacing: -0.02em;
+  font: 550 14px/1.28 var(--sans);
 }
 .passage-row small {
   font-size: 12px;
   color: var(--secondary);
-  font-weight: 420;
+  font-weight: 400;
 }
 .passage-pick {
   justify-content: center;
@@ -269,22 +263,20 @@
   font-size: 12px;
 }
 .passage-leaf h3 {
-  font: 520 17px/1.35 var(--sans);
-  letter-spacing: -0.032em;
+  font: 500 16px/1.35 var(--sans);
   margin: 5px 62px 0 0;
 }
 .passage-leaf blockquote {
-  font: 440 clamp(24px, 2.45vw, 28px)/1.32 var(--display);
-  letter-spacing: -0.031em;
+  font: 450 clamp(24px, 2.45vw, 28px)/1.32 var(--display);
+  letter-spacing: -0.02em;
   color: var(--ink);
   margin: 29px 0 9px;
   text-wrap: pretty;
 }
 .passage-attribution {
   padding: 6px 0;
-  font: 470 13px/1.44 var(--sans);
+  font: 450 13px/1.44 var(--sans);
   color: var(--accent-fg);
-  letter-spacing: -0.015em;
   text-align: left;
 }
 .passage-attribution:not(:disabled)::before {
@@ -309,7 +301,7 @@
   border-top: 1px solid var(--seam);
   padding: 17px 0 10px;
   margin-top: 15px;
-  font: 425 15px/1.68 var(--sans);
+  font: 450 16px/1.68 var(--sans);
   color: var(--body);
 }
 .passage-open {
@@ -320,8 +312,7 @@
 .passage-open button,
 .passage-mode button,
 .passage-buttons button:not(.primary) {
-  font: 485 13.5px/1.2 var(--sans);
-  letter-spacing: -0.022em;
+  font: 500 14px/1.2 var(--sans);
   min-height: 36px;
   border-radius: 7px;
   padding: 0 9px;
@@ -369,7 +360,7 @@
 .passage-buttons .button.primary {
   margin-left: 7px;
   min-height: 40px;
-  font-size: 13.5px;
+  font-size: 14px;
 }
 .passage-buttons .ink-symbol {
   width: 19px;
@@ -384,8 +375,8 @@
   width: 540px;
 }
 .passage-empty h3 {
-  font: 480 32px/1.2 var(--display);
-  letter-spacing: -0.043em;
+  font: 500 30px/1.2 var(--display);
+  letter-spacing: -0.02em;
 }
 .passage-empty p {
   margin: 12px 0 26px;
@@ -444,9 +435,6 @@
   }
   .passage-book .dialog-heading {
     padding: 18px 19px 0;
-  }
-  .passage-book .dialog-heading h2 {
-    font-size: 25px;
   }
   .passage-library {
     padding: 0 18px;
@@ -519,7 +507,7 @@
     margin: 39px 18px 18px;
   }
   .passage-empty h3 {
-    font-size: 27px;
+    font-size: 25px;
   }
 }
 @media (max-width: 354px) {
@@ -529,7 +517,6 @@
   }
   .passage-actions button:not(.primary) {
     padding: 0 4px;
-    font-size: 12.5px;
   }
   .passage-buttons {
     gap: 2px;
@@ -560,9 +547,6 @@
     margin: 24px 0 6px;
     font-size: 21px;
   }
-  .passage-leaf h3 {
-    font-size: 15px;
-  }
   .passage-leaf p {
     font-size: 13px;
     line-height: 1.55;
@@ -582,9 +566,6 @@
 @media (max-height: 520px) {
   .passage-book .dialog-heading {
     padding-top: 8px;
-  }
-  .passage-book .dialog-heading h2 {
-    font-size: 22px;
   }
   .passage-nav {
     height: 33px;
@@ -607,7 +588,6 @@
   }
   .passage-leaf blockquote {
     margin: 12px 0 6px;
-    font-size: 20px;
   }
   .passage-empty {
     overflow: auto;

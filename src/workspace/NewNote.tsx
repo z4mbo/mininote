@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import {
-  ArrowRight,
   ChevronDown,
   FilePlus2,
   FileText,
@@ -489,9 +488,7 @@ export function NewNote({
                 Create document
               </>
             ) : (
-              <>
-                Create note <ArrowRight />
-              </>
+              <>Create note</>
             )}
           </button>
         </div>

@@ -226,7 +226,7 @@ try {
   for (const [i, item] of starters.entries()) {
     const width = [320, 390, 540, 768, 1024, 1440][i]
     await p.setViewportSize({ width, height: 820 })
-    await p.getByRole('button', { name: item.name, exact: true }).click()
+    await p.getByRole('button', { name: item.name + ', mininote', exact: true }).click()
     const guide = p.locator('.leaf-actions a').last()
     assert.equal(await guide.getAttribute('href'), '/uses/' + item.slug)
     assert.ok(await p.evaluate(() => document.body.scrollWidth <= innerWidth))

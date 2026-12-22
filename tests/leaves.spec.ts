@@ -235,6 +235,32 @@ test('a tap right after a swipe still counts', async ({ page }) => {
   await expect(notes(page)).toHaveAttribute('aria-expanded', 'true')
 })
 
+for (const width of [1180, 820, 390])
+  test(`a quick swipe back over a new view leaves no page to one side at ${width}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 820 })
+    await start(page)
+    const study = page.locator('.study-view')
+    // Once opened, Study comes at once the next time.
+    await page.keyboard.press('Control+Shift+l')
+    await expect(study).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(study).toHaveCount(0)
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    // It arrives while the first swipe still carries the page.
+    await drag(page, width * 0.2, width * 0.85)
+    await page.keyboard.press('Control+Shift+l')
+    await study.waitFor()
+    await drag(page, width * 0.85, width * 0.3)
+    await expect(page.locator('.workspace')).not.toHaveAttribute('data-sliding')
+    await page.keyboard.press('Escape')
+    await expect(study).toHaveCount(0)
+    await expanded(page, false, false)
+    await expect.poll(() => edge(page)).toBe(0)
+    await expect(page.locator('.work-area')).not.toHaveAttribute('style', /./)
+  })
+
 test('a short pull on the assistant keeps what it made', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await start(page)
@@ -395,7 +421,13 @@ test('the thread answers from both ends, on the page and in the margin', async (
   await expect(sparks.first()).toHaveClass('near')
   const line = () => page.locator('.spark-thread path').getAttribute('d')
   await page.mouse.move(700, 20)
-  await page.waitForTimeout(1200) // the sheet and the line come to rest
+  // The sheet and the line come to rest.
+  const settled = async () => {
+    const before = await line()
+    await page.waitForTimeout(300)
+    return before === (await line())
+  }
+  await expect.poll(settled).toBe(true)
   const open = await line()
 
   const task = body(page).getByText('Walk the Philosopher’s Path', { exact: true })
@@ -531,4 +563,92 @@ test('a view is laid over the page, never over an empty desk', async ({ page }) 
     await page.keyboard.press('Escape')
     await expect(body(page)).toBeVisible()
   }
+})
+
+test('a view on its way out is only a picture, and may be called back', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 })
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await start(page)
+  const old = page.locator('main.leaving')
+  for (const [key, view, name] of [
+    ['g', '.graph-view', 'Graph'],
+    ['L', '.study-view', 'Study'],
+  ]) {
+    await page.keyboard.press(key === 'g' ? 'Control+g' : 'Control+Shift+l')
+    await expect(page.getByRole('heading', { name, level: 1 })).toBeFocused()
+    await expect(page.locator('.work-area')).toBeHidden()
+    // In one go, since the picture is there for half a second only.
+    const seen = await page.evaluate(async (view) => {
+      const frame = () => new Promise((done) => requestAnimationFrame(done))
+      const sheet = document.querySelector<HTMLElement>('.work-area')!
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+      )
+      await frame()
+      const copy = document.querySelector<HTMLElement>(view)!
+      const touch = (type: string, clientX: number) =>
+        sheet.dispatchEvent(
+          new PointerEvent(type, {
+            pointerId: 7,
+            pointerType: 'touch',
+            isPrimary: true,
+            bubbles: true,
+            clientX,
+            clientY: 500,
+          }),
+        )
+      const before = copy.style.translate
+      touch('pointerdown', 60)
+      touch('pointermove', 90)
+      touch('pointermove', 140)
+      const result = {
+        leaving: copy.matches('main.leaving[inert][aria-hidden]'),
+        focus: !copy.contains(document.activeElement) && document.activeElement !== document.body,
+        page: getComputedStyle(sheet).visibility + sheet.inert,
+        moved: [sheet.style.translate, copy.style.translate === before],
+        headings: [...document.querySelectorAll('h1')].filter((h) => !h.closest('[inert]')).length,
+      }
+      touch('pointermove', 60)
+      touch('pointercancel', 60)
+      return result
+    }, view)
+    expect(seen).toEqual({
+      leaving: true,
+      focus: true,
+      page: 'visiblefalse',
+      moved: ['50px', true],
+      headings: 1,
+    })
+    await expect(page).toHaveTitle('Kyoto in spring — Mininote')
+    await expect(old).toHaveCount(0)
+  }
+
+  // Closed and called back at once, it is a new sheet that has the keyboard.
+  await page.keyboard.press('Control+g')
+  for (const key of ['Escape', 'Control+g']) await page.keyboard.press(key)
+  const graph = page.locator('.graph-view:not(.leaving)')
+  await expect(graph.getByRole('heading', { level: 1 })).toBeFocused()
+  await expect(page).toHaveTitle('Graph — Mininote')
+  await expect(old).toHaveCount(0)
+  await expect(page.locator('.work-area')).toBeHidden()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.graph-view')).toHaveCount(0)
+  await expect(body(page)).toBeVisible()
+})
+
+test('the theme turns in one frame, and motion is back after it', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference', colorScheme: 'light' })
+  await start(page)
+  const root = page.locator('html')
+  await page.evaluate(() =>
+    document.addEventListener('transitionrun', (e) => {
+      if (/color/.test(e.propertyName)) document.body.dataset.faded = e.propertyName
+    }),
+  )
+  await page.emulateMedia({ reducedMotion: 'no-preference', colorScheme: 'dark' })
+  await expect(root).toHaveAttribute('data-theme', 'dark')
+  await expect(root).not.toHaveAttribute('data-turning')
+  await expect(page.locator('body')).not.toHaveAttribute('data-faded')
+  await button(page, 'Notes').hover()
+  await expect(page.locator('body')).toHaveAttribute('data-faded')
 })

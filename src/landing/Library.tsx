@@ -45,11 +45,10 @@ export function Star() {
   )
 }
 
-function Cover({ item, i, open = false }: { item: Starter; i: number; open?: boolean }) {
+function Cover({ item, open = false }: { item: Starter; open?: boolean }) {
   return (
     <span aria-hidden="true" className="volume" style={{ '--cloth': item.tone } as CSSProperties}>
       <span className="binding">
-        <span>{serial(i)}</span>
         <strong>{item.name}</strong>
         <i />
       </span>
@@ -67,8 +66,7 @@ function Cover({ item, i, open = false }: { item: Starter; i: number; open?: boo
           draggable={false}
         />
         <span className="bookplate">
-          <b>{item.name}</b>
-          <small>mininote</small>
+          <b>{item.name}</b> <small>mininote</small>
         </span>
       </span>
     </span>
@@ -79,7 +77,6 @@ function StepLink({ children, href }: { children: ReactNode; href: string }) {
   return (
     <a className="page-link" href={href}>
       {children}
-      <ArrowRight size={16} />
     </a>
   )
 }
@@ -91,10 +88,8 @@ export function Library() {
     pick((active + step + starters.length) % starters.length)
   }
   return (
-    <section className="section library reveal" id="templates">
-      <h2>
-        For the things worth <em>keeping.</em>
-      </h2>
+    <section className="section library" id="templates">
+      <h2>For the things worth keeping.</h2>
       <div className="library-spread">
         <div
           className="shelf"
@@ -114,19 +109,16 @@ export function Library() {
               type="button"
               className="book"
               key={item.slug}
-              aria-label={item.name}
+              aria-label={item.name + ', mininote'}
               aria-pressed={i === active}
               onClick={() => pick(i)}
             >
-              <Cover item={item} i={i} open={i === active} />
+              <Cover item={item} open={i === active} />
             </button>
           ))}
         </div>
         <div className="leaf">
           <div className="turner">
-            <span>
-              {serial(active)} <i /> {serial(starters.length - 1)}
-            </span>
             <button aria-label="Previous template" onClick={() => cycle(-1)}>
               <ChevronLeft size={17} />
             </button>
@@ -139,9 +131,7 @@ export function Library() {
             <p>{current.hint}</p>
             <div className="leaf-actions">
               <StepLink href={launch(current)}>Use template</StepLink>
-              <a href={url(current)}>
-                Read guide <ArrowUpRight size={15} />
-              </a>
+              <a href={url(current)}>Read guide</a>
             </div>
           </div>
         </div>
@@ -190,7 +180,6 @@ function ExamplePage({ item }: { item: Starter }) {
           <button className="try-cooking" onClick={() => open(true)}>
             <CookingPot size={17} />
             Try cooking mode
-            <ArrowRight size={15} />
           </button>
         )}
         {cooking && (
@@ -201,7 +190,7 @@ function ExamplePage({ item }: { item: Starter }) {
       </div>
       <figcaption>
         <a href={artist.source} target="_blank" rel="noreferrer">
-          {artist.label} · {artist.artist}
+          {artist.label}, {artist.artist}
           <ArrowUpRight size={12} />
         </a>
       </figcaption>
@@ -222,7 +211,7 @@ export function Guide({ item }: { item: Starter }) {
         <div>
           <Star />
           <a className="open-app" href="/app">
-            Open app <ArrowUpRight size={15} />
+            Open app
           </a>
         </div>
       </header>
@@ -233,13 +222,11 @@ export function Guide({ item }: { item: Starter }) {
               <ArrowLeft size={14} />
               All templates
             </a>
-            <h1>
-              {guide.opening} <em>{guide.emphasis}</em>
-            </h1>
+            <h1>{guide.headline}</h1>
             <p>{guide.intro}</p>
             <div className="guide-actions">
               <a className="button primary" href={launch(item)}>
-                Use template <ArrowRight size={16} />
+                Use template
               </a>
               <a href={'/templates/' + item.slug + '.md'} download>
                 <ArrowDownToLine size={16} />
@@ -252,7 +239,7 @@ export function Guide({ item }: { item: Starter }) {
         <article className="guide-body">
           <aside>
             <div className="chapter">
-              <Cover item={item} i={index} open />
+              <Cover item={item} open />
               <span>{item.label}</span>
               <StepLink href={launch(item)}>Open in Mininote</StepLink>
             </div>
@@ -291,9 +278,7 @@ export function Guide({ item }: { item: Starter }) {
           </a>
           <a href="/#pricing">Pricing</a>
           <a href="/#faq">FAQ</a>
-          <a href="/app">
-            Open app <ArrowUpRight size={14} />
-          </a>
+          <a href="/app">Open app</a>
         </nav>
       </footer>
     </div>
@@ -302,11 +287,9 @@ export function Guide({ item }: { item: Starter }) {
 
 export function OpenSource() {
   return (
-    <section className="section open-source reveal" id="source">
+    <section className="section open-source" id="source">
       <div className="source-words">
-        <h2>
-          Open by <em>design.</em>
-        </h2>
+        <h2>Open by design.</h2>
         <p>
           Mininote is free and open source under the MIT license. Read the code, build the desktop
           app or run your own sync server.

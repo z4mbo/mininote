@@ -217,6 +217,7 @@ test('a slash takes a command with its instruction, and stops at an unknown one'
   await field(page).pressSequentially('/')
   await expect(status(page)).toHaveText('6 commands. Enter for Ask your vault, arrows to browse.')
   await expect(thread(page)).toHaveCSS('opacity', '0')
+  expect([...(await lit(page, 'spark')), ...(await lit(page, 'cited'))]).toEqual([])
   // Above a phone's keyboard the list still begins at its first row.
   const size = page.viewportSize()!
   await page.setViewportSize({ width: 390, height: 450 })
@@ -331,14 +332,42 @@ test('an empty note keeps the caret, and a command without a connection offers o
   await expect(page.getByRole('dialog', { name: 'AI connection' })).toBeVisible()
 })
 
-for (const [width, height] of [
-  [390, 664],
-  [360, 640],
-  [375, 553],
-  [844, 390],
-  [820, 1180],
-])
-  test(`the first remark at hand is tied to the page at ${width}x${height}`, async ({
+test('Stop puts the caret back in the question, which can be asked again', async ({ page }) => {
+  // The provider never answers, and nothing leaves this machine.
+  let asked = 0
+  await page.route(
+    (url) => /^http/.test(url.protocol) && !['127.0.0.1', 'localhost'].includes(url.hostname),
+    () => void asked++,
+  )
+  await open(page)
+  await button(page, 'AI connection').click()
+  await page.getByRole('tab', { name: 'API keys', exact: true }).click()
+  await page.getByLabel('API key', { exact: true }).fill('test-only')
+  await button(page, 'Use connection').click()
+  for (const how of ['Enter', 'click']) {
+    await field(page).fill('Where should I start?')
+    await page.keyboard.press('Enter')
+    const stop = button(page, 'Stop')
+    await expect(stop).toBeVisible()
+    await expect.poll(() => asked).toBeGreaterThan(0)
+    if (how === 'click') await stop.click()
+    else await stop.press('Enter')
+    await expect(stop).toBeHidden()
+    await expect(field(page)).toBeFocused()
+    asked = 0
+  }
+})
+
+for (const [width, height, tied] of [
+  [390, 664, false],
+  [360, 640, false],
+  [375, 553, false],
+  [844, 390, false],
+  // The words shared with another note slide off here. Another remark's stay.
+  [768, 1024, true],
+  [820, 1180, true],
+] as const)
+  test(`the first remark is ${tied ? 'tied to its words' : 'loose from words out of sight'} at ${width}x${height}`, async ({
     browser,
     baseURL,
   }) => {
@@ -352,15 +381,19 @@ for (const [width, height] of [
     const page = await context.newPage()
     await start(page)
     await assistant(page).tap()
-    await expect(thread(page)).toHaveCSS('opacity', '1')
-    const tie = await thread(page)
-      .locator('path')
-      .evaluate((path: SVGPathElement) => {
-        const { x, y } = path.getPointAtLength(0)
-        const paper = document.querySelector('.document-scroll')!.getBoundingClientRect()
-        return y >= 8 && y <= innerHeight - 8 && x > 0 && x < paper.right
-      })
-    expect(tie).toBe(true)
+    await expect(sparks(page).nth(width === 768 ? 2 : 0)).toHaveClass('near')
+    if (!tied) await page.waitForTimeout(600)
+    await expect(thread(page)).toHaveCSS('opacity', tied ? '1' : '0')
+    if (tied) {
+      const tie = await thread(page)
+        .locator('path')
+        .evaluate((path: SVGPathElement) => {
+          const { x, y } = path.getPointAtLength(0)
+          const paper = document.querySelector('.document-scroll')!.getBoundingClientRect()
+          return y >= 8 && y <= innerHeight - 8 && x > 0 && x < paper.right
+        })
+      expect(tie).toBe(true)
+    }
     // Every control has room for a finger, on one line.
     const tops = new Set<number>()
     for (const name of ['Attach notes', 'Commands', 'Send']) {
@@ -371,3 +404,30 @@ for (const [width, height] of [
     expect(tops.size).toBe(1)
     await context.close()
   })
+
+test('an old thread lets go and is gone, and without motion there is none', async ({ page }) => {
+  await open(page)
+  await expect(thread(page)).toHaveCSS('opacity', '1')
+  await page.evaluate(() => {
+    const seen = ((globalThis as unknown as { old: number[] }).old = [] as number[])
+    new MutationObserver(() => seen.push(document.querySelectorAll('.last-thread').length)).observe(
+      document.body,
+      { childList: true },
+    )
+  })
+  const old = () => page.evaluate(() => (globalThis as unknown as { old: number[] }).old)
+  const line = thread(page).locator('path')
+  const next = async (i: number) => {
+    const before = await line.getAttribute('d')
+    await sparks(page).nth(i).hover()
+    await expect(line).not.toHaveAttribute('d', before!)
+  }
+  await next(1)
+  await next(2)
+  expect(await old()).toEqual([])
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await next(1)
+  await expect.poll(old).toContain(1)
+  await expect(page.locator('.last-thread')).toHaveCount(0)
+  await expect(thread(page)).toHaveCSS('opacity', '1')
+})

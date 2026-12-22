@@ -10,9 +10,6 @@
   grid-area: heading;
   align-self: end;
 }
-.features h2 em {
-  display: block;
-}
 .story-index {
   grid-area: index;
   align-self: start;
@@ -29,8 +26,8 @@
   align-items: center;
   justify-content: space-between;
   color: #534f48;
-  font: 500 18px/1.35 var(--sans);
-  letter-spacing: -0.03em;
+  font: 500 17px/1.35 var(--sans);
+  letter-spacing: -0.035em;
   text-align: left;
   transition:
     color 0.28s,
@@ -80,8 +77,8 @@
 .story-detail p {
   margin: 0;
   padding: 0 12px 19px 0;
-  font: 410 15px/1.68 var(--sans);
-  letter-spacing: -0.012em;
+  font: 400 15px/1.68 var(--sans);
+  letter-spacing: -0.01em;
   color: #625e56;
   max-width: 415px;
   text-wrap: pretty;
@@ -132,11 +129,11 @@
 }
 .story-page b {
   display: block;
-  font: 490 5.85cqw/1.18 var(--display);
-  letter-spacing: -0.045em;
+  font: 500 5.85cqw/1.18 var(--display);
+  letter-spacing: -0.035em;
 }
 .story-page p {
-  font: 425 3.2cqw/1.57 var(--sans);
+  font: 400 3.2cqw/1.57 var(--sans);
   color: #514e47;
   margin-top: 1.7cqw;
 }
@@ -175,7 +172,7 @@
   align-items: center;
   gap: 1.1cqw;
   color: #696457;
-  font: 480 2.67cqw/1.25 var(--sans);
+  font: 500 2.67cqw/1.25 var(--sans);
   margin-bottom: 3.35cqw;
 }
 .story-kicker .ink-symbol {
@@ -191,15 +188,15 @@
   color: var(--ink);
 }
 .story-graph text {
-  font: 510 16px var(--sans);
+  font: 500 16px var(--sans);
   stroke: var(--paper);
   stroke-width: 5px;
   paint-order: stroke;
   stroke-linejoin: round;
 }
 .story-graph .story-graph-title {
-  font: 515 25px var(--display);
-  letter-spacing: -0.025em;
+  font: 500 25px var(--display);
+  letter-spacing: -0.02em;
 }
 .story-trace {
   stroke: var(--accent);
@@ -269,7 +266,7 @@
 .story-answer {
   padding-top: 3.7cqw;
   border-top: 1px solid #35312426;
-  font: italic 435 4.65cqw/1.15 var(--display);
+  font: italic 450 4.65cqw/1.15 var(--display);
   color: var(--rouge);
 }
 .story-write,
@@ -290,7 +287,7 @@
   vertical-align: -0.5cqw;
 }
 .story-files {
-  font: 455 3cqw/1.25 var(--sans);
+  font: 450 3cqw/1.25 var(--sans);
   color: #534f48;
 }
 .story-write {
@@ -359,9 +356,6 @@
     grid-template-columns: 100%;
     grid-template-areas: 'heading' 'print' 'index';
     text-align: center;
-  }
-  .features h2 em {
-    display: inline;
   }
   .story-plate {
     max-width: 415px;
@@ -432,7 +426,7 @@
     font-size: 19px;
   }
   .story-graph .story-graph-title {
-    font-size: 28px;
+    font-size: 30px;
   }
 }
 @media (max-width: 359px) {
@@ -507,8 +501,11 @@
   .features.visible .story-cut {
     animation: open-print 0.88s var(--ease) both;
   }
+  .features.waiting .story-view {
+    opacity: 0;
+  }
   .features.visible .story-page,
-  .features.visible .story-detail {
+  .features .story-detail {
     animation: open-leaf 0.74s var(--ease) both;
   }
   .features.visible .story-for-ai .story-page {

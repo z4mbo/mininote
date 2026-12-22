@@ -102,17 +102,22 @@ function leave(node: HTMLElement) {
     copy.popover = 'manual'
     copy.showPopover?.()
   }
+  // It sets off from where it is, even while it was still arriving.
+  const { margin, transform, translate } = getComputedStyle(node)
+  Object.assign(copy.style, { margin, transform, translate })
   // A copy keeps neither its scroll position nor the choice in a list.
   for (const [i, from] of [node, ...node.querySelectorAll('*')].entries()) {
     if (from.scrollTop || from.scrollLeft) parts[i].scrollTo(from.scrollLeft, from.scrollTop)
     if (from instanceof HTMLSelectElement) (parts[i] as HTMLSelectElement).value = from.value
   }
   // A copied picture is blank until it loads again. The real one is leaving anyway.
-  const pictures = node.querySelectorAll('img')
-  copy.querySelectorAll('img').forEach((img, i) => img.replaceWith(pictures[i]))
+  const pictures = node.querySelectorAll('img, canvas')
+  copy.querySelectorAll('img, canvas').forEach((img, i) => img.replaceWith(pictures[i]))
   // A hidden tab runs timers but no animations.
-  setTimeout(() => copy.remove(), 240)
+  setTimeout(() => copy.remove(), node.matches('main, [class|=tour]') ? 560 : 240)
 }
+// As a ref, for a surface that needs nothing else on its way out.
+export const leaves = (node: HTMLElement | null) => () => leave(node!)
 
 export function Dialog({
   title,

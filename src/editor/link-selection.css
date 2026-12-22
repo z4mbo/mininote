@@ -9,9 +9,7 @@ body:has(.link-selection[open]) .format-menu {
 }
 .link-selection .dialog-heading h2 {
   color: var(--secondary);
-  font-size: 13px;
-  font-weight: 510;
-  letter-spacing: -0.02em;
+  font-size: 17px;
 }
 .link-selection p {
   margin: 0 0 22px;
@@ -20,8 +18,8 @@ body:has(.link-selection[open]) .format-menu {
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow-wrap: anywhere;
-  letter-spacing: -0.04em;
-  font: italic 440 27px/1.2 var(--display);
+  letter-spacing: -0.02em;
+  font: italic 450 25px/1.2 var(--display);
 }
 .link-filter {
   min-height: 44px;
@@ -37,7 +35,7 @@ body:has(.link-selection[open]) .format-menu {
   flex: 1;
   background: transparent;
   color: var(--ink);
-  font: 440 14px/1.6 var(--sans);
+  font: 450 14px/1.6 var(--sans);
 }
 .link-filter:focus-within {
   box-shadow: 0 0 0 1px var(--border);
@@ -91,8 +89,7 @@ body:has(.link-selection[open]) .format-menu {
   text-overflow: ellipsis;
 }
 #link-results strong {
-  font: 530 14px/1.6 var(--sans);
-  letter-spacing: -0.018em;
+  font: 550 14px/1.6 var(--sans);
 }
 #link-results small {
   font-size: 12px;
