@@ -145,6 +145,7 @@ try {
   await p.locator('#tour .prose').waitFor()
   await p.getByRole('button', { name: 'Download', exact: true }).first().click()
   const builds = p.locator('.download-row a')
+  await builds.first().waitFor()
   assert.equal(await builds.count(), 4)
   for (const a of await builds.all())
     assert.match(

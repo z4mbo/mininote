@@ -25,6 +25,10 @@ const targets = {
   aiSetupBrowser: '/app?panel=ai',
   aiSetupChatSend: '/app?panel=ai',
   home: '/',
+  download: '/?download',
+  downloadCheck: '/?download',
+  downloadHashes: '/?download',
+  downloadFailed: '/?download',
   guide: '/uses/second-brain',
   editor: '/app',
   slash: '/app',
@@ -104,6 +108,17 @@ try {
         const study = path.endsWith('panel=study')
         if (!study && !['home', 'guide', 'graph'].includes(name))
           await p.locator('.prose').first().waitFor()
+        if (name.startsWith('download')) {
+          await p.locator('.download-row a').first().waitFor()
+          if (name !== 'download') await p.getByRole('button', { name: 'Check a download' }).click()
+          if (name === 'downloadHashes') await p.locator('.hash-list summary').click()
+          if (name === 'downloadFailed')
+            await p.locator('.file-check input').setInputFiles({
+              name: 'incomplete.exe',
+              mimeType: 'application/octet-stream',
+              buffer: Buffer.from('test'),
+            })
+        }
         if (name.startsWith('discover')) {
           await p.locator('.related-spread').waitFor()
           if (name === 'discoverConfirm')

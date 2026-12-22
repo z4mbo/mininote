@@ -523,38 +523,6 @@
 .land-foot nav a {
   gap: 6px;
 }
-.downloads .button {
-  margin-top: 24px;
-  width: 100%;
-}
-.download-row {
-  padding: 15px 0 12px;
-  border-bottom: 1px solid var(--line);
-}
-.download-row a {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-.download-row a:hover {
-  color: var(--accent-fg);
-}
-.download-row a > span {
-  flex: 1;
-}
-.download-row small {
-  display: block;
-  color: var(--muted);
-}
-.download-row details {
-  font-size: 11px;
-  color: var(--muted);
-  margin: 4px 0 0 34px;
-  word-break: break-all;
-}
-.download-row summary {
-  cursor: pointer;
-}
 .landing.enhanced .reveal:not(.visible) {
   opacity: 0;
   transform: translateY(25px);

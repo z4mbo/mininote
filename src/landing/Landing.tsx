@@ -5,10 +5,8 @@ import {
   ArrowUpRight,
   ChevronDown,
   Cloud,
-  Download,
   HardDrive,
   Menu,
-  Monitor,
   Plus,
   Server,
   X,
@@ -19,7 +17,7 @@ import { Features } from './Features'
 import { tourArt } from './paintings'
 import { Waitlist } from '../Waitlist'
 import { Brand, Dialog, IconButton } from '../ui'
-import { platform, releases, type Release } from './releases'
+const Downloads = lazy(() => import('./Downloads'))
 // Styles are bundled at the page entry for the browser.
 
 const Example = lazy(() => import('./Example'))
@@ -98,52 +96,6 @@ function Pricing({ join }: { join: () => void }) {
   )
 }
 
-function Downloads({ close, release }: { close: () => void; release?: Release }) {
-  const builds = [...(release?.builds ?? [])].sort(
-    (a, b) => Number(b.os === platform) - Number(a.os === platform),
-  )
-  return (
-    <Dialog title="Download Mininote" close={close} className="downloads">
-      <p className="explain">
-        {builds.length
-          ? 'Desktop preview ' +
-            release?.version +
-            ' · Unsigned builds. Check the file hash before installing.'
-          : 'Desktop packages for Windows, macOS and Linux are being prepared. You can start writing in your browser now.'}
-      </p>
-      {builds.map((b) => (
-        <div key={b.file} className="download-row">
-          <a
-            href={
-              'https://github.com/z4mbo/mininote/releases/download/v' +
-              release?.version +
-              '/' +
-              b.file
-            }
-            download
-          >
-            <Monitor size={20} />
-            <span>
-              <strong>{b.name}</strong>
-              <small>
-                {b.detail} · {(b.size / 1048576).toFixed(1)} MB
-              </small>
-            </span>
-            <Download size={17} />
-          </a>
-          <details>
-            <summary>SHA-256</summary>
-            <code>{b.sha256}</code>
-          </details>
-        </div>
-      ))}
-      <a className="button primary" href="/app">
-        Open web app <ArrowUpRight />
-      </a>
-    </Dialog>
-  )
-}
-
 function TourPoster() {
   return (
     <div className="demo-border" aria-hidden="true">
@@ -162,13 +114,11 @@ function TourPoster() {
 export default function Landing() {
   const [modal, setModal] = useState<'download' | 'privacy' | 'menu' | 'waitlist' | null>(null)
   const [tour, prepare] = useState(false)
-  const [release, setRelease] = useState<Release>()
   useEffect(() => {
     const params = new URLSearchParams(location.search)
     if (params.has('waitlist')) setModal('waitlist')
     if (params.has('download')) setModal('download')
     prepare(true)
-    void releases().then(setRelease)
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries)
@@ -310,7 +260,11 @@ export default function Landing() {
           interest={new URLSearchParams(location.search).get('waitlist') === 'ai' ? 'ai' : 'sync'}
         />
       )}
-      {modal === 'download' && <Downloads close={close} release={release} />}
+      {modal === 'download' && (
+        <Suspense fallback={null}>
+          <Downloads close={close} />
+        </Suspense>
+      )}
       {modal === 'menu' && (
         <div className="nav-overlay">
           <div>

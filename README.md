@@ -15,7 +15,7 @@ Mininote opens on the page. Type `/` for blocks, `[[` for a connection, or switc
 
 The block picker shows a small example of every choice. Use the arrow keys to browse or type a command such as `/table`, `/equation` or `/tabella`. Inside a table, press **Alt ↓** for column alignment and row or column actions. With text selected, **Alt ↓** opens five AI actions for that passage. You can check the source and instructions before sending anything.
 
-**Desktop preview** · Windows x64, universal macOS and Linux x86-64. The installers are unsigned and the Mac build is not notarized. Your OS may block them. Compare the download with the release’s `SHA256SUMS.txt`. Try a copy of an existing vault first.
+**Desktop preview** · Windows x64, universal macOS and Linux x86-64. The installers are unsigned and the Mac build is not notarized. Your OS may block them. Drop the current installer on the [download window](https://mininote.imbored.fun/?download) to compare it with the published SHA-256 checksum on your device. For an older build, use that release’s `SHA256SUMS.txt`. Try a copy of an existing vault first.
 
 ## Start with one page
 

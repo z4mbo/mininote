@@ -20,6 +20,15 @@ const base = external ?? host.resolvedUrls.local[0]
 const browser = await (process.env.WEBKIT ? webkit : chromium).launch()
 await mkdir('artifacts/screens', { recursive: true })
 const scenes = {
+  download: [1320, 840, '/?download'],
+  downloadPhone: [390, 844, '/?download'],
+  downloadMini: [320, 568, '/?download'],
+  downloadTablet: [720, 740, '/?download'],
+  downloadPrint: [1100, 760, '/?download'],
+  downloadCheck: [1200, 820, '/?download'],
+  downloadCheckPhone: [390, 844, '/?download'],
+  downloadHashesPhone: [390, 844, '/?download'],
+  downloadFailedPhone: [390, 844, '/?download'],
   passages: [1260, 840, '/app'],
   passagesDark: [1260, 840, '/app'],
   passagesPhone: [390, 844, '/app'],
@@ -335,6 +344,20 @@ try {
           .map((img) => img.decode().catch(() => {})),
       )
     })
+    if (name.startsWith('download')) {
+      await page.locator('.download-row a').first().waitFor({ timeout: 4200 })
+      if (name === 'downloadPrint') await page.locator('.download-row a').nth(1).hover()
+      if (/Check|Hashes|Failed/.test(name))
+        await page.getByRole('button', { name: 'Check a download' }).click()
+      if (name.includes('Hashes')) await page.locator('.hash-list summary').click()
+      if (name.includes('Failed'))
+        await page.locator('.file-check input').setInputFiles({
+          name: 'incomplete.exe',
+          mimeType: 'application/octet-stream',
+          buffer: Buffer.from('test'),
+        })
+      await page.locator('.edition-plate img').evaluate((img) => img.decode())
+    }
     if (name.startsWith('passages')) await showPassages(page, name)
     if (name.startsWith('aiSetup')) await showConnection(page, name)
     if (name.startsWith('slash')) await showBlocks(page, name)
