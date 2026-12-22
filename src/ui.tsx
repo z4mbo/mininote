@@ -94,7 +94,8 @@ export function Dialog({
   useEffect(() => {
     const dialog = ref.current!
     dialog.showModal()
-    dialog.querySelector<HTMLElement>('[data-focus]')?.focus()
+    // Without a field to start in, wait on the dialog itself, not its Close button.
+    ;(dialog.querySelector<HTMLElement>('[data-focus]') ?? dialog).focus()
     const old = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     return () => {
@@ -107,6 +108,7 @@ export function Dialog({
       aria-label={title}
       className={'dialog ' + className}
       ref={ref}
+      tabIndex={-1}
       onCancel={(e) => {
         e.preventDefault()
         close()

@@ -210,7 +210,8 @@
     text-decoration-color 0.4s;
 }
 .prose li[data-checked='false'] > div > p {
-  text-decoration: line-through transparent 1px;
+  /* No line here, even a clear one: a highlight would paint it solid. */
+  text-decoration-color: transparent;
 }
 .prose li input[type='checkbox'] {
   --box: 1.04em;

@@ -1,9 +1,9 @@
 import { test, expect, type Page } from '@playwright/test'
-import { start, body, button, title, source, saved, newNote, write } from './helpers'
+import { start, body, button, title, source, saved, newNote, write, command } from './helpers'
 
 async function scan(page: Page) {
   await page.keyboard.press('Control+j')
-  await page.locator('.ai-actions').getByText('Find connections', { exact: true }).click()
+  await command(page, 'Find connections')
   await button(page, 'Find keywords').click()
   await expect(page.locator('.term-list')).toBeVisible()
 }

@@ -129,6 +129,7 @@ try {
           await p.locator('.outline-nav').waitFor()
         }
         if (name.startsWith('scan')) {
+          await p.getByRole('button', { name: 'Commands', exact: true }).click()
           await p.getByText('Find connections', { exact: true }).click()
           await p.getByText('Find keywords', { exact: true }).click()
           await p.locator('.term-list').waitFor()

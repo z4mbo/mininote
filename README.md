@@ -71,7 +71,7 @@ Open **Notes → Saved passages** or search for it with `Ctrl P`. Filter by sour
 
 ## Optional AI
 
-Ask AI can propose a grammar edit, draft a note, extract linked topics or make study materials. **Ask your vault** first looks for matching passages on this device. Choose the sources to include, review the answer and follow its citations. Local keyword suggestions and practice generation work without a provider.
+Type `/` in the assistant for its commands. Ask AI can propose a grammar edit, draft a note, extract linked topics or make study materials. **Ask your vault** first looks for matching passages on this device. Choose the sources to include, review the answer and follow its citations. Local keyword suggestions and practice generation work without a provider.
 
 In **Create a note → Use a template**, choose a starter or one of your Markdown templates. Mininote finds custom fields such as `{{Author}}` and blank headings. Pick the fields to include and open **Review request** before sending. The provider receives those labels and their expected formats with your instructions and selected sources. Mininote fills in the title, date and folder locally. Use **Edit fields** to supply private answers by hand. Check the draft, pick its folder and decide whether to use the cover and link back to the source before saving.
 

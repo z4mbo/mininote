@@ -226,8 +226,8 @@
 }
 .folder-row .fold-mark {
   order: 1;
-  margin-left: -2px;
-  opacity: 0;
+  margin-left: -3px;
+  opacity: 0.6;
 }
 [aria-expanded='true'] > .fold-mark {
   transform: rotate(90deg);
@@ -245,8 +245,52 @@
   opacity: 0;
   transition: opacity 0.2s;
 }
+/* A folder is a heading with its pages hung from a fine rule. Pages that
+   belong to no folder come after it, past a short line. */
 .folder-children {
-  margin: 0 0 5px 14px;
+  position: relative;
+  margin: 0 0 7px 14px;
+}
+.folder-children::before {
+  content: '';
+  position: absolute;
+  inset: 3px auto 5px -4px;
+  width: 1px;
+  background: color-mix(in srgb, var(--ink) 13%, transparent);
+}
+.folder-tree > .folder-branch + :not(.folder-branch) {
+  position: relative;
+  margin-top: 25px;
+}
+.folder-tree > .folder-branch + :not(.folder-branch)::before {
+  content: '';
+  position: absolute;
+  top: -13px;
+  left: 10px;
+  width: 22px;
+  height: 1px;
+  background: color-mix(in srgb, var(--ink) 26%, transparent);
+}
+.note-line {
+  position: relative;
+}
+.note-line > .pin {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  width: 28px;
+  height: 28px;
+  translate: 0 -50%;
+  opacity: 0;
+}
+.note-line:has(.pin) > .note-row {
+  padding-right: 38px;
+}
+.pin[aria-pressed='true'] {
+  color: var(--accent-fg);
+}
+.pin[aria-pressed='true'] svg {
+  fill: currentColor;
 }
 .index-content h3 {
   display: flex;
@@ -377,20 +421,33 @@ button:hover > .note-stamp img {
 @media (hover: hover) and (min-width: 761px) {
   .folder-row:is(:hover, :focus-visible) .fold-mark,
   .folder-line:is(:hover, :focus-within) > .icon-button,
-  .side-row:is(:hover, :focus-visible) .page-star {
+  .side-row:is(:hover, :focus-visible) .page-star,
+  .note-line:is(:hover, :focus-within) > .pin {
     opacity: 1;
   }
   .folder-line:is(:hover, :focus-within) .folder-row small {
     opacity: 0;
   }
 }
-/* A finger has no hover. The rows stay names, and a note's own menu or the
-   new note sheet does what the small buttons do elsewhere. */
+/* A finger has no hover. The rows stay names, and only the open page shows
+   its star. Pages already kept wear a small one. */
 @media (max-width: 760px), (hover: none) {
   .folder-line > .icon-button,
-  .side-row .page-star,
   .side-place kbd {
     display: none;
+  }
+  .side-row .page-star {
+    margin-right: 5px;
+    opacity: 0.75;
+  }
+  .note-line > .pin {
+    right: -3px;
+    width: 44px;
+    height: 43px;
+    opacity: 1;
+  }
+  .note-line:has(.pin) > .note-row {
+    padding-right: 46px;
   }
   .side-row,
   .side-place,

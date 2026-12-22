@@ -56,7 +56,7 @@
   --sidebar: #191a19;
   --leaf: #1c1c1a;
   --desk: #121211;
-  --veil: #0006;
+  --veil: #0000003d;
   --slip: 0 0 0 1px #ffffff0a;
   --sheet-shadow: 0 0 0 1px #ffffff0d, 0 18px 50px -14px #000a;
   --glass: 0 0 0 1px #0000008c, inset 0 0 0 1px #ffffff2e, 0 6px 18px -4px #000a;
@@ -373,8 +373,21 @@ kbd {
   font: 480 27px/1.15 var(--display);
   letter-spacing: -0.032em;
 }
+.dialog {
+  outline: none;
+}
 .dialog-heading .icon-button {
-  margin-right: -6px;
+  margin-right: -8px;
+  color: var(--ink);
+}
+.dialog-heading .icon-button:not(:hover) {
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+/* Every way out is the same round button. */
+.icon-button[aria-label^='Close'] {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
 }
 .form {
   display: flex;

@@ -287,8 +287,14 @@
   overflow: hidden;
   border-radius: 11px;
   background: var(--d);
-  box-shadow: inset 0 0 0 1px var(--line);
   transition: box-shadow 0.25s;
+}
+.theme-desk::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid color-mix(in srgb, #8a8172 34%, transparent);
+  border-radius: inherit;
 }
 .theme-desk.dark {
   --d: #121211;
@@ -427,6 +433,9 @@
     transform 0.45s var(--spring),
     translate 0.2s,
     width 0.2s var(--ease);
+}
+:root[data-theme='dark'] .preference input[role='switch']:not(:checked):after {
+  background: var(--secondary);
 }
 .preference input[role='switch']:checked:after {
   transform: translateX(16px);

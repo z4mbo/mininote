@@ -68,12 +68,13 @@ function sentences(text: string) {
   )
 }
 
-// One remark about the writing. The most particular thing to say comes first.
-export function observe(note: Note): Spark | undefined {
-  if (!eligible(note)) return
+// Up to two remarks about the writing. The most particular ones win.
+export function observe(note: Note): Spark[] {
+  if (!eligible(note)) return []
   const lines = readable(note.text.slice(0, 60000)).split(/\r?\n/)
   if (!lines.some((row) => row.trim()))
-    return { label: 'To begin', before: 'What did you notice today?', word: '', after: '' }
+    return [{ label: 'To begin', before: 'What did you notice today?', word: '', after: '' }]
+  const found: Spark[] = []
   const quotes: string[] = []
   const prose: string[] = []
   const tasks: string[] = []
@@ -87,7 +88,7 @@ export function observe(note: Note): Spark | undefined {
   const all = [...prose, ...quotes]
   const question = all.findLast((s) => s.endsWith('?') && words(s) > 3 && s.length < 180)
   if (question)
-    return {
+    found.push({
       label: 'A question left open',
       before: question,
       word: '',
@@ -95,11 +96,11 @@ export function observe(note: Note): Spark | undefined {
       quote: question,
       act: 'Think it through',
       ask: 'Help me think through this question from my note: “' + question + '”',
-    }
+    })
   const long = prose.find((s) => words(s) > 42)
   if (long) {
     const opening = long.split(/\s+/).slice(0, 7).join(' ')
-    return {
+    found.push({
       label: 'A long breath',
       before: '“' + opening + '…” runs to ',
       word: words(long) + ' words',
@@ -107,21 +108,30 @@ export function observe(note: Note): Spark | undefined {
       quote: opening,
       act: 'Make it shorter',
       ask: 'Suggest a shorter version of this sentence in the same voice: “' + long + '”',
-    }
+    })
   }
   const count = wordsIn(note.text)
   if (count > 320 && !/^#{1,6}\s/m.test(note.text))
-    return {
+    found.push({
       label: 'Finding its shape',
       before: 'You have ',
       word: count + ' words',
       after: ' here, and no heading yet.',
       act: 'Suggest headings',
       ask: 'Suggest a few plain headings for this note and where each one belongs.',
-    }
-  const thought = [...prose, ...quotes].findLast((s) => words(s) > 4 && s.length < 150)
+    })
+  if (tasks.length)
+    found.push({
+      label: tasks.length === 1 ? 'One thing still open' : tasks.length + ' things still open',
+      before: tasks[0],
+      word: '',
+      after: '',
+      quote: tasks[0],
+      act: 'Show on the page',
+    })
+  const thought = all.findLast((s) => s !== question && words(s) > 4 && s.length < 150)
   if (thought)
-    return {
+    found.push({
       label: 'Carry on from here',
       before: thought,
       word: '',
@@ -129,14 +139,6 @@ export function observe(note: Note): Spark | undefined {
       quote: thought,
       act: 'Continue this thought',
       ask: 'Suggest three ways to continue from this line: “' + thought + '”',
-    }
-  if (tasks.length)
-    return {
-      label: tasks.length === 1 ? 'One thing still open' : tasks.length + ' things still open',
-      before: tasks[0],
-      word: '',
-      after: '',
-      quote: tasks[0],
-      act: 'Show on the page',
-    }
+    })
+  return found.slice(0, 2)
 }

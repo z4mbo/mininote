@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { button, saved, source, start, write } from './helpers'
+import { button, saved, source, start, write, command } from './helpers'
 
 async function request(
   page: Page,
@@ -21,7 +21,7 @@ async function request(
     await expect(page.locator('.paper .prose')).toBeVisible()
   }
   await page.keyboard.press('Control+j')
-  await page.getByText('Fix grammar', { exact: true }).click()
+  await command(page, 'Fix grammar')
   await page.locator('.ai-engine').click()
   await page.getByRole('tab', { name: 'API key' }).click()
   await page.getByLabel('API key', { exact: true }).fill('only-for-this-test')

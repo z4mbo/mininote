@@ -600,7 +600,8 @@ try {
         )
       await page.waitForTimeout(240)
     }
-    if (['ai', 'aiPhone', 'scan'].includes(name)) await page.locator('.ai-actions').waitFor()
+    if (['ai', 'aiPhone', 'scan'].includes(name))
+      await page.locator('.sparks article').first().waitFor()
     if (['coverStudio', 'museum', 'museumPhone', 'wave', 'wash'].includes(name)) {
       await page.locator('.note-cover').click()
       if (name.startsWith('museum') || name === 'wave')
@@ -742,11 +743,13 @@ try {
       await page.locator('.attach-notes button').nth(2).click()
     }
     if (name.startsWith('quiz')) {
+      await page.getByRole('button', { name: 'Commands', exact: true }).click()
       await page.getByText('Generate a quiz', { exact: true }).click()
       await page.getByText('Create practice set', { exact: true }).click()
       await page.locator('.ai-deck').waitFor({ timeout: 5000 })
     }
     if (name.startsWith('scan')) {
+      await page.getByRole('button', { name: 'Commands', exact: true }).click()
       await page.getByText('Find connections', { exact: true }).click()
       if (name === 'scanOpen') await page.getByLabel('AI instructions').fill('Hōnen-in, Portra 400')
       await page.getByText('Find keywords', { exact: true }).click()

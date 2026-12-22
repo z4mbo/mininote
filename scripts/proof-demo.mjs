@@ -23,6 +23,7 @@ export async function showProof(page, name) {
   await page.keyboard.press('Control+Shift+e')
   await page.locator('.prose').waitFor()
   await page.keyboard.press('Control+j')
+  await button('Commands').click()
   await page.getByText('Fix grammar', { exact: true }).click()
   await page.locator('.ai-engine').click()
   await page.getByRole('tab', { name: 'API key' }).click()

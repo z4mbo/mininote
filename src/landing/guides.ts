@@ -44,7 +44,7 @@ export const guides: Record<Starter['slug'], Guide> = {
       ],
       [
         'Find the next question',
-        'In Ask AI, choose Find connections. The local option looks for terms in the text. A connected model can draft a short explanation for each one. Review the suggestions, choose a folder and save only the ones you want.',
+        'In Ask AI, type / and choose Find connections. The local option looks for terms in the text. A connected model can draft a short explanation for each one. Review the suggestions, choose a folder and save only the ones you want.',
       ],
     ],
     extra: [
@@ -80,7 +80,7 @@ export const guides: Record<Starter['slug'], Guide> = {
       ],
       [
         'Make a practice set',
-        'Select the passage you want to practice. Open Ask AI and choose Make flashcards or Generate a quiz. Without a model, Mininote can hide words from your own sentences. With a model connected, ask it to vary the examples or compare two attached notes.',
+        'Select the passage you want to practice. Open Ask AI, type / and choose Make flashcards or Generate a quiz. Without a model, Mininote can hide words from your own sentences. With a model connected, ask it to vary the examples or compare two attached notes.',
       ],
       [
         'Check the cards before studying',

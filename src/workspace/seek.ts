@@ -60,7 +60,7 @@ export function findQuote(scroller: Element, quote: string, first = false) {
     if (
       !parent ||
       !node.textContent ||
-      parent.closest('[aria-hidden=true],.katex,button,.wiki-delimiter,.wiki-punctuation')
+      parent.closest('[aria-hidden=true],.katex,button,label,.wiki-delimiter,.wiki-punctuation')
     )
       continue
     const block = parent.closest('p,h1,h2,h3,h4,h5,h6,pre,td,th,li')
@@ -81,7 +81,7 @@ export function findQuote(scroller: Element, quote: string, first = false) {
   return range
 }
 
-export function revealQuote(scroller: HTMLElement, quote: string) {
+export function revealQuote(scroller: HTMLElement, quote: string, first = false) {
   clearMatch()
   const source = scroller.querySelector<HTMLTextAreaElement>('textarea.source')
   if (source) {
@@ -90,10 +90,10 @@ export function revealQuote(scroller: HTMLElement, quote: string) {
     revealSource(scroller, source, index)
     return true
   }
-  const range = findQuote(scroller, quote)
+  const range = findQuote(scroller, quote, first)
   const rect = range?.getBoundingClientRect()
   if (!range || !rect?.width) return false
-  center(scroller, rect.top, 0.3)
+  center(scroller, rect.top, first ? undefined : 0.3)
   flash(range)
   return true
 }

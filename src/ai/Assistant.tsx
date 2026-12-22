@@ -16,6 +16,7 @@ import {
   Sparkles,
   SpellCheck2,
   Square,
+  SquareSlash,
   TextSelect,
   Waypoints,
   X,
@@ -27,7 +28,7 @@ import { instructionsFor, readFields, type Form } from './pattern'
 import { title, isTex } from '../core/paths'
 import { message } from '../core/store'
 import { Handoff } from './Handoff'
-import { IconButton } from '../ui'
+import { IconButton, Popover } from '../ui'
 import { Waitlist } from '../Waitlist'
 import type { WorkspaceActions } from '../workspace/types'
 import { ConnectionDialog } from './ConnectionDialog'
@@ -173,7 +174,11 @@ export function Assistant({
   const [picking, setPicking] = useState(false)
   const [prior, setPrior] = useState<{ question: string; answer: string }>()
   const [dismissed, dismiss] = useState(false)
-  const requested = !recall && !task && !dismissed && input ? intent(input) : undefined
+  const [listed, list] = useState(false)
+  // A leading slash names a command. Anything else is a question.
+  const slash = !recall && !task && !prior ? /^\/([^\n]*)$/.exec(input)?.[1] : undefined
+  const requested =
+    !recall && !task && !dismissed && slash === undefined && input ? intent(input) : undefined
   const inferred =
     (requested === 'scan' && isTex(note.path)) ||
     (scope === 'none' && requested !== 'create') ||
@@ -445,7 +450,54 @@ export function Assistant({
     working(false)
   }
   const action = actions[chosen]
-  const disabled = busy || staleForm || needsInstruction
+  const commands: { key: Task | 'vault'; icon: LucideIcon; name: string; hint: string }[] = [
+    {
+      key: 'vault',
+      icon: BookOpenText,
+      name: 'Ask your vault',
+      hint: 'Choose passages from across your notes',
+    },
+    ...(Object.keys(actions) as Task[])
+      .filter((key) => key !== 'ask' && !(isTex(note.path) && key === 'scan'))
+      .map((key) => ({ key, icon: icons[key], ...actions[key] })),
+  ]
+  const matches = commands.filter((c) =>
+    c.name.toLowerCase().includes((slash ?? '').trim().toLowerCase()),
+  )
+  const menu = !task && !prior && (listed || slash !== undefined) && matches.length > 0
+  function dropMenu() {
+    list(false)
+    if (slash !== undefined) write('')
+  }
+  function start(key: Task | 'vault') {
+    list(false)
+    // What was already written becomes the instruction.
+    const kept = slash === undefined ? input : ''
+    if (key === 'vault') {
+      explore(true)
+      warn('')
+      scroll.current?.scrollTo(0, 0)
+    } else choose(key)
+    write(kept)
+  }
+  const choices = (rows: typeof commands, current?: boolean) =>
+    rows.map(({ key, icon: Icon, name, hint }, i) => (
+      <button
+        key={key}
+        type="button"
+        title={hint}
+        className={current && i === 0 ? 'current' : undefined}
+        onClick={() => start(key)}
+      >
+        <Icon size={17} />
+        <span>
+          <b>{name}</b>
+          <small>{hint}</small>
+        </span>
+        <ChevronRight size={14} />
+      </button>
+    ))
+  const disabled = busy || staleForm || needsInstruction || (menu && slash !== undefined)
   return (
     <aside
       className={'assistant' + (recall ? ' recall-mode' : '')}
@@ -543,66 +595,7 @@ export function Assistant({
           />
         ) : (
           <>
-            <div className="ai-welcome" key={task}>
-              <h3>
-                {prior
-                  ? 'Go a little deeper'
-                  : task
-                    ? action.name
-                    : selection
-                      ? 'Work with this passage'
-                      : 'Ask about your notes'}
-              </h3>
-              {task && (
-                <p>
-                  {prior
-                    ? 'Your previous question and reply are attached.'
-                    : trail && task === 'create'
-                      ? 'Review the draft and its source links before saving.'
-                      : action.hint}
-                </p>
-              )}
-            </div>
-            {!task && !inferred && (
-              <div className="ai-actions">
-                <button
-                  type="button"
-                  onClick={() => {
-                    explore(true)
-                    warn('')
-                    scroll.current?.scrollTo(0, 0)
-                  }}
-                >
-                  <BookOpenText size={17} />
-                  <span>
-                    <b>Ask your vault</b>
-                    <small>Choose passages from across your notes</small>
-                  </span>
-                  <ChevronRight size={14} />
-                </button>
-                {(Object.keys(actions) as Task[])
-                  .filter((key) => key !== 'ask' && !(isTex(note.path) && key === 'scan'))
-                  .map((key) => {
-                    const Icon = icons[key]
-                    return (
-                      <button
-                        key={key}
-                        type="button"
-                        title={actions[key].hint}
-                        onClick={() => choose(key)}
-                      >
-                        <Icon size={17} />
-                        <span>
-                          <b>{actions[key].name}</b>
-                          <small>{actions[key].hint}</small>
-                        </span>
-                        <ChevronRight size={14} />
-                      </button>
-                    )
-                  })}
-              </div>
-            )}
-            {!task && !inferred && !selection && !prior && (
+            {!task && !inferred && !selection && !prior ? (
               <Marginalia
                 book={book}
                 note={note}
@@ -611,10 +604,55 @@ export function Assistant({
                 ask={consider}
                 locate={locate}
                 leaving={leaving}
-              />
+              >
+                <div className="ai-welcome">
+                  <h3>Ask about your notes</h3>
+                </div>
+                <div className="ai-actions">{choices(commands)}</div>
+              </Marginalia>
+            ) : (
+              <div className="ai-welcome" key={task}>
+                <h3>
+                  {prior
+                    ? 'Go a little deeper'
+                    : task
+                      ? action.name
+                      : selection
+                        ? 'Work with this passage'
+                        : 'Ask about your notes'}
+                </h3>
+                {task && (
+                  <p>
+                    {prior
+                      ? 'Your previous question and reply are attached.'
+                      : trail && task === 'create'
+                        ? 'Review the draft and its source links before saving.'
+                        : action.hint}
+                  </p>
+                )}
+              </div>
+            )}
+            {!task && !inferred && selection && !prior && (
+              <div className="ai-actions">{choices(commands)}</div>
             )}
             <form
               className="ai-form"
+              onKeyDown={(e) => {
+                const target = e.target as HTMLElement
+                if (menu && e.key === 'Escape') {
+                  // Close the list, and leave the assistant open behind it.
+                  e.preventDefault()
+                  e.stopPropagation()
+                  dropMenu()
+                  field.current?.focus({ preventScroll: true })
+                }
+                if (!menu || !/^Arrow(Up|Down)$/.test(e.key) || target.closest('.popover')) return
+                e.preventDefault()
+                const rows = e.currentTarget.querySelectorAll<HTMLElement>('.ai-commands button')
+                rows[
+                  e.key === 'ArrowUp' ? rows.length - 1 : slash === undefined ? 0 : 1 % rows.length
+                ]?.focus()
+              }}
               onSubmit={(e) => {
                 e.preventDefault()
                 void run()
@@ -628,6 +666,7 @@ export function Assistant({
                   rows={task ? 3 : 1}
                   onChange={(e) => {
                     write(e.target.value)
+                    list(false)
                     if (!e.target.value) dismiss(false)
                   }}
                   maxLength={4000}
@@ -640,12 +679,13 @@ export function Assistant({
                           ? 'Ask a follow-up…'
                           : task
                             ? action.placeholder
-                            : 'Ask a question or describe a task…'
+                            : 'Ask, or type / for commands…'
                   }
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                       e.preventDefault()
-                      if (!disabled) void run()
+                      if (menu && slash !== undefined) start(matches[0].key)
+                      else if (!disabled) void run()
                     }
                   }}
                 />
@@ -709,22 +749,19 @@ export function Assistant({
                         onClick={() => setPicking(true)}
                       />
                     )}
+                    {!task && !prior && !inferred && (
+                      <IconButton
+                        size={15}
+                        icon={SquareSlash}
+                        label="Commands"
+                        aria-expanded={menu}
+                        onClick={() => {
+                          if (menu) dropMenu()
+                          else list(true)
+                        }}
+                      />
+                    )}
                   </div>
-                  <button
-                    type="button"
-                    className="ai-engine"
-                    title="Choose an AI connection"
-                    onClick={() => configure(true)}
-                  >
-                    {chat
-                      ? chat[0] + ' · Copy'
-                      : p
-                        ? p.name
-                        : local
-                          ? 'On this device'
-                          : 'Connect AI'}
-                    <ChevronDown size={13} />
-                  </button>
                   {chosen === 'ask' && (
                     <IconButton
                       className="send"
@@ -737,6 +774,11 @@ export function Assistant({
                   )}
                 </div>
               </div>
+              {menu && (
+                <Popover className="ai-commands ai-actions" close={dropMenu}>
+                  {choices(matches, slash !== undefined)}
+                </Popover>
+              )}
               {inferred && (
                 <button
                   type="button"
@@ -810,7 +852,7 @@ export function Assistant({
                 <pre>{request}</pre>
               </details>
             ) : (
-              (task || inferred || attached.length > 0 || config || input) &&
+              (task || inferred || attached.length > 0 || config || (input && !menu)) &&
               context && (
                 <details className="context-preview">
                   <summary>
@@ -826,25 +868,36 @@ export function Assistant({
                 </details>
               )
             )}
-            <p className="ai-explain">
-              {local
-                ? practice
-                  ? 'Practice locally by filling in missing words from your notes. Connect AI for original questions.'
-                  : 'Local search uses excerpts. Connect AI to draft explanations for each idea.'
-                : p
-                  ? p.protocol === 'handoff'
-                    ? 'You’ll choose what to paste into your chat.'
-                    : p.protocol === 'device' || config?.provider === 'ollama'
-                      ? 'Requests stay on your device.'
-                      : (form
-                          ? 'Selected fields, attached text and instructions go to '
-                          : 'Only the attached text and instructions go to ') +
-                        p.name +
-                        ' when you submit. Review the result before saving.'
-                  : task || inferred
-                    ? 'Connect a model to send a request. You can review each change before saving.'
-                    : 'Try connections, flashcards and quizzes on this device. Connect a model for more.'}
-            </p>
+            <div className="ai-foot">
+              <button
+                type="button"
+                className="ai-engine"
+                title="Choose an AI connection"
+                onClick={() => configure(true)}
+              >
+                {chat ? chat[0] + ' · Copy' : p ? p.name : local ? 'On this device' : 'Connect AI'}
+                <ChevronDown size={13} />
+              </button>
+              <p className="ai-explain">
+                {local
+                  ? practice
+                    ? 'Practice locally by filling in missing words from your notes. Connect AI for original questions.'
+                    : 'Local search uses excerpts. Connect AI to draft explanations for each idea.'
+                  : p
+                    ? p.protocol === 'handoff'
+                      ? 'You’ll choose what to paste into your chat.'
+                      : p.protocol === 'device' || config?.provider === 'ollama'
+                        ? 'Requests stay on your device.'
+                        : (form
+                            ? 'Selected fields, attached text and instructions go to '
+                            : 'Only the attached text and instructions go to ') +
+                          p.name +
+                          ' when you submit. Review the result before saving.'
+                    : task || inferred
+                      ? 'Connect a model to send a request. You can review each change before saving.'
+                      : 'Remarks, flashcards and quizzes already work on this device.'}
+              </p>
+            </div>
           </>
         )}
         {error && (

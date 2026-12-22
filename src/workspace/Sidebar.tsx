@@ -243,7 +243,7 @@ export function Sidebar({
   }
   function row(n: Note, detail?: 'recent') {
     const selected = place === 'Page' && n.id === active
-    return (
+    const line = (
       <button
         data-nav
         data-branch
@@ -265,13 +265,30 @@ export function Sidebar({
           {title(n.path)}
           {detail === 'recent' && <small>{dirname(n.path) || vault.name}</small>}
         </span>
-        {detail !== 'recent' && n.favorite && (
+        {detail !== 'recent' && n.favorite && !selected && (
           <Star className="page-star" size={12} aria-label="Favorite" />
         )}
         {detail === 'recent' && (
           <time dateTime={new Date(n.modified).toISOString()}>{byTime.format(n.modified)}</time>
         )}
       </button>
+    )
+    if (detail) return line
+    // The open page carries its own star, so a finger can reach it too.
+    return (
+      <div className="note-line" key={n.id}>
+        {line}
+        {selected && (
+          <IconButton
+            icon={Star}
+            size={15}
+            className="pin"
+            label={n.favorite ? 'Remove favorite' : 'Add favorite'}
+            aria-pressed={!!n.favorite}
+            onClick={() => safe(() => book.favorite(n))}
+          />
+        )}
+      </div>
     )
   }
   function branch(path: string, depth = 0): React.ReactNode {
@@ -399,7 +416,7 @@ export function Sidebar({
               />
             ) : (
               <p className="empty-sidebar">
-                Choose “Add favorite” in a note’s menu to keep it here.
+                Star the open page, here or in its menu, to keep it close.
               </p>
             ))}
           {view === 'Folders' && <div className="folder-tree">{branch('')}</div>}

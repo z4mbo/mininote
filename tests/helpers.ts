@@ -9,6 +9,11 @@ export async function write(page: Page, text: string) {
   await source(page).fill(text)
   await page.keyboard.press('Escape')
 }
+// The assistant's commands wait behind its slash.
+export async function command(page: Page, name: string) {
+  await button(page, 'Commands').click()
+  await page.locator('.ai-commands').getByText(name, { exact: true }).click()
+}
 export async function saved(page: Page) {
   await page.keyboard.press('Control+s')
   await expect(page.getByText('Saved', { exact: true }).first()).toBeVisible()

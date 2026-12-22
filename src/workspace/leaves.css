@@ -275,13 +275,15 @@
     border-radius: 14px;
     box-shadow: var(--sheet-shadow);
   }
-  .desk:not(.with-notes):has(.corner-notes:hover) > .work-area,
-  .desk.with-ai:has(.corner-ai:hover) > .work-area {
-    translate: 8px;
-  }
-  .desk:not(.with-ai):has(.corner-ai:hover) > .work-area,
-  .desk.with-notes:has(.corner-notes:hover) > .work-area {
-    translate: -8px;
+  @media (prefers-reduced-motion: no-preference) {
+    .desk:not(.with-notes):has(.corner-notes:hover) > .work-area,
+    .desk.with-ai:has(.corner-ai:hover) > .work-area {
+      translate: 8px;
+    }
+    .desk:not(.with-ai):has(.corner-ai:hover) > .work-area,
+    .desk.with-notes:has(.corner-notes:hover) > .work-area {
+      translate: -8px;
+    }
   }
 }
 .workspace.writing .corner:not(:focus-visible),

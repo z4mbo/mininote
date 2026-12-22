@@ -1483,7 +1483,7 @@ export default function Workspace({ book }: { book: Notebook }) {
             leaving={!reading}
             locate={(quote) => {
               if (width() < 1000) setAI(null)
-              if (paper.current) revealQuote(paper.current, quote)
+              if (paper.current) revealQuote(paper.current, quote, true)
             }}
             browseSaved={(value) => {
               resume(value)

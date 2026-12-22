@@ -9,6 +9,9 @@ type Props = {
 
 const extra = 14
 const initial = 48
+// A row is the button itself, or a line that holds it beside its star.
+const button = (row?: Element) =>
+  (row?.matches('.note-row') ? row : row?.querySelector('.note-row')) as HTMLElement | null
 
 // A small list is cheaper to render in full. For a large flat folder the
 // sidebar is the scroll container and each row has the same measured height.
@@ -74,7 +77,7 @@ function Windowed({ files, selected, render }: Props) {
 
   useLayoutEffect(() => {
     if (pending.current == null) return
-    const target = box.current?.children[pending.current - window.start] as HTMLElement | undefined
+    const target = button(box.current?.children[pending.current - window.start])
     if (!target) return
     const scroller = target.closest<HTMLElement>('.side-nav')!
     let position = pending.current * window.height
@@ -91,7 +94,9 @@ function Windowed({ files, selected, render }: Props) {
 
   function navigate(e: KeyboardEvent<HTMLDivElement>) {
     if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return
-    const row = Array.from(e.currentTarget.children).indexOf(e.target as Element)
+    const row = Array.from(e.currentTarget.children).findIndex((c) =>
+      c.contains(e.target as Element),
+    )
     if (row < 0) return
     const delta =
       e.key === 'ArrowDown'
@@ -108,7 +113,7 @@ function Windowed({ files, selected, render }: Props) {
     e.preventDefault()
     e.stopPropagation()
     if (index >= window.start && index < window.end && delta) {
-      const target = e.currentTarget.children[index - window.start] as HTMLElement
+      const target = button(e.currentTarget.children[index - window.start])
       target?.focus({ preventScroll: true })
       target?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
       return

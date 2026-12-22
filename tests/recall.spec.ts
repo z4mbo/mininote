@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { button, source, title, body, newNote, start, write, saved } from './helpers'
+import { button, source, title, body, newNote, start, write, saved, command } from './helpers'
 
 const question = 'What did I plan for Kyoto and my camera?'
 const ask = async (page: Page, q = question) => {
@@ -95,7 +95,7 @@ test('keeps chat handoff explicit, warns about invalid references, and supports 
 }) => {
   await start(page)
   await page.keyboard.press('Control+j')
-  await page.getByText('Ask your vault', { exact: true }).click()
+  await command(page, 'Ask your vault')
   await button(page, 'Kyoto in spring').click()
   await connect(page, 'chat')
   await button(page, 'Prepare prompt').click()

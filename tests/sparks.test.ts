@@ -41,14 +41,14 @@ describe('remarks in the margin', () => {
     ['Some opening prose sits here.\n\n> Leave room for getting lost.', 'Carry on from here'],
     ['- [x] Done\n- [ ] Buy *film*\n- [ ] Pack', '2 things still open'],
   ])('finds one thing to say about %j', (text, label) => {
-    expect(observe(page(text))?.label).toBe(label)
+    expect(observe(page(text))[0]?.label).toBe(label)
   })
 
   it('never reads code, properties, tables or a study set as prose', () => {
     expect(
       observe(page('---\ntitle: Is this a question for you?\n---\n```\nis this code or not?\n```')),
-    ).toMatchObject({ label: 'To begin' })
-    expect(observe(page('| what is it now? | b |\n|---|---|'))).toBeUndefined()
-    expect(observe(page('---\nmininote: quiz\n---\nWhy is it so?'))).toBeUndefined()
+    ).toMatchObject([{ label: 'To begin' }])
+    expect(observe(page('| what is it now? | b |\n|---|---|'))).toEqual([])
+    expect(observe(page('---\nmininote: quiz\n---\nWhy is it so?'))).toEqual([])
   })
 })

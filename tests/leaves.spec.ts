@@ -167,7 +167,7 @@ test('the margin quotes the vault, lights the passage and stages a question', as
   await start(page)
   await assistant(page).click()
   const sparks = page.locator('.sparks article')
-  await expect(sparks).toHaveCount(2)
+  await expect(sparks).toHaveCount(3)
   await expect(sparks.first()).toContainText('Bring the pocket notebook from Travel photography.')
   await expect(page.locator('.spark-thread')).toHaveCSS('opacity', '1')
   await button(page, 'Continue this thought').click()
@@ -178,6 +178,98 @@ test('the margin quotes the vault, lights the passage and stages a question', as
   await page.keyboard.press('Escape')
   await sparks.first().getByRole('button', { name: 'Open' }).click()
   await expect(title(page)).toHaveValue('Evening walk')
+})
+
+test('the thread answers from both ends, on the page and in the margin', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await start(page)
+  await assistant(page).click()
+  const sparks = page.locator('.sparks article')
+  await expect(page.locator('.spark-thread')).toHaveCSS('opacity', '1')
+  await expect(sparks.nth(2)).toHaveClass('near')
+  const line = () => page.locator('.spark-thread path').getAttribute('d')
+  await page.mouse.move(700, 20)
+  await page.waitForTimeout(1200) // the sheet and the line come to rest
+  const quote = await line()
+
+  const task = body(page).getByText('Walk the Philosopher’s Path', { exact: true })
+  // An open task must not look done once its words are highlighted.
+  await expect(task).toHaveCSS('text-decoration-line', 'none')
+  await task.hover({ position: { x: 24, y: 12 } })
+  await expect(sparks.nth(1)).toHaveClass('near')
+  await expect.poll(line).not.toBe(quote)
+  await sparks.nth(2).hover()
+  await expect(sparks.nth(2)).toHaveClass('near')
+  await expect.poll(line).toBe(quote)
+
+  await task.click({ position: { x: 24, y: 12 } })
+  await expect(sparks.nth(1)).toHaveClass('near')
+
+  // The first remark cites words below the fold. Picking it brings them up.
+  const words = body(page).getByText('A pocket notebook')
+  await sparks.first().getByTitle('Show on the page').click()
+  await expect(words).toBeInViewport()
+  await expect(sparks.first()).toHaveClass('near')
+})
+
+test('a slash lists the commands, narrows them, and keeps what was written', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await start(page)
+  await assistant(page).click()
+  const field = page.getByLabel('AI instructions')
+  const rows = page.locator('.ai-commands button')
+  await field.pressSequentially('/')
+  await expect(rows).toHaveCount(6)
+  await page.keyboard.press('ArrowDown')
+  await expect(rows.nth(1)).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(rows).toHaveCount(0)
+  await expect(field).toHaveValue('')
+  await expect(field).toBeFocused()
+  await expect(page.locator('.assistant')).toBeVisible()
+
+  await field.pressSequentially('/quiz')
+  await expect(rows).toHaveCount(1)
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.ai-welcome h3')).toHaveText('Generate a quiz')
+  await expect(field).toHaveValue('')
+  await button(page, 'All AI actions').click()
+  await field.fill('A walk along the canal')
+  await button(page, 'Commands').click()
+  await rows.filter({ hasText: 'Create a note' }).click()
+  await expect(field).toHaveValue('A walk along the canal')
+})
+
+test('a finger can star the open page from the index', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({
+    baseURL,
+    viewport: { width: 820, height: 1180 },
+    hasTouch: true,
+    serviceWorkers: 'block',
+  })
+  const page = await context.newPage()
+  await start(page)
+  await notes(page).tap()
+  const shelf = page.locator('.sidebar')
+  const star = (name: string) => shelf.getByRole('button', { name, exact: true })
+  await expect(star('Remove favorite')).toHaveCSS('opacity', /^[01]$/)
+  await star('Remove favorite').tap()
+  await expect(star('Add favorite')).toHaveAttribute('aria-pressed', 'false')
+  await star('Add favorite').tap()
+  await expect(star('Remove favorite')).toHaveAttribute('aria-pressed', 'true')
+  await context.close()
+})
+
+test('a panel opens without a ring on its way out, and Tab finds it', async ({ page }) => {
+  await start(page)
+  await page.keyboard.press('Control+,')
+  const dialog = page.getByRole('dialog', { name: 'Settings' })
+  const close = dialog.getByRole('button', { name: 'Close' })
+  await expect(dialog).toBeFocused()
+  await expect(close).toHaveCSS('border-radius', '50%')
+  await page.keyboard.press('Tab')
+  await expect(close).toBeFocused()
+  await expect(close).toHaveCSS('outline-style', 'solid')
 })
 
 test('graph and study are sheets on the same desk, with one way back', async ({ page }) => {

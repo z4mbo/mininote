@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { body, button, newNote, saved, source, start, title, write } from './helpers'
+import { body, button, newNote, saved, source, start, title, write, command } from './helpers'
 
 async function compare(page: Page) {
   await page.keyboard.press('Control+Shift+g')
@@ -50,7 +50,7 @@ test('AI is staged with both real pages, keeping requests under user control', a
   })
   await start(page)
   await page.keyboard.press('Control+j')
-  await page.getByText('Find connections', { exact: true }).click()
+  await command(page, 'Find connections')
   await button(page, 'Find related notes in this vault').click()
   await button(page, 'Ask about both').click()
   await expect(button(page, 'Remove Evening walk')).toBeVisible()
