@@ -1,4 +1,3 @@
-import { prepareOffline } from './workspace/Offline'
 import { useEffect, useState } from 'react'
 import { Notebook, message } from './core/store'
 import Workspace from './workspace/Workspace'
@@ -10,7 +9,6 @@ export default function App() {
   const [error, setError] = useState('')
   useEffect(() => {
     document.title = 'Mininote'
-    void prepareOffline()
     void Notebook.open()
       .then(setBook)
       .catch((e) => setError(message(e)))

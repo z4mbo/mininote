@@ -31,7 +31,6 @@ import { starters } from '../core/starters'
 import { coverUrl } from '../core/catalog'
 import { Pond } from '../study/Pond'
 import { Horizon } from '../study/Horizon'
-import { Ink } from '../ai/Ink'
 import { starterNotes } from '../core/starter'
 import { makeNote } from '../core/model'
 import { Graph } from '../workspace/Graph'
@@ -252,7 +251,8 @@ function Page({ scene, cue }: { scene: Scene; cue: number }) {
                   </>
                 ) : (
                   <>
-                    Start along the canal, when the only sound is water moving beneath the bridges.
+                    Start along the canal with a pocket notebook, when the only sound is water
+                    moving beneath the bridges.
                   </>
                 )}
               </p>
@@ -316,16 +316,12 @@ function Page({ scene, cue }: { scene: Scene; cue: number }) {
       </div>
       {ai && (
         <div className="tour-companion" key={scene}>
-          <div>
-            <Ink busy />
-            Mininote AI
-            <X size={15} />
-          </div>
+          <strong>Assistant</strong>
           {scene === 'edit' ? (
             <Corrections selected={cue === 1} />
           ) : (
             <>
-              <h3>Connect ideas</h3>
+              <h3>Find connections</h3>
               <p>Three places worth a page of their own.</p>
               <div className="tour-save">
                 Save to{' '}
@@ -345,7 +341,7 @@ function Page({ scene, cue }: { scene: Scene; cue: number }) {
               ))}
               <span className="button primary">
                 <Link2 />
-                Link 3 notes
+                Create and link 3 notes
               </span>
             </>
           )}

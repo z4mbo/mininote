@@ -21,15 +21,6 @@
 .pattern-duplicate:hover {
   text-decoration: underline;
 }
-.dialog.compose {
-  box-shadow:
-    0 12px 64px -16px #211d131f,
-    0 0 0 1px #211d1315;
-}
-.dialog.compose::backdrop {
-  background: #211b141e;
-  backdrop-filter: blur(8px);
-}
 .compose .compose-name input[aria-label] {
   font: 490 28px/1.26 var(--display);
   border-color: transparent;
@@ -49,13 +40,27 @@
   right: 1px;
 }
 .compose .compose-line select {
-  background: var(--sidebar);
+  grid-area: 1 / 2;
+  appearance: none;
+  background: var(--hover);
   border-color: transparent;
   font-weight: 470;
+  cursor: pointer;
+}
+.compose .compose-line > svg {
+  grid-area: 1 / 2;
+  justify-self: end;
+  margin-right: 12px;
+  color: var(--secondary);
+  pointer-events: none;
 }
 .compose .form-end {
   border-top: 1px solid var(--line);
   padding-top: 17px;
+}
+.compose .form-end .button.primary {
+  border-radius: 999px;
+  box-shadow: none;
 }
 .compose .pattern-info .template-preview pre {
   white-space: pre-wrap;
@@ -98,6 +103,9 @@
   transition:
     transform 0.36s var(--ease),
     box-shadow 0.3s;
+}
+:root[data-theme='dark'] .pattern-strip img {
+  filter: saturate(0.8) brightness(0.78);
 }
 .pattern-strip button:hover img {
   transform: translateY(-3px);
@@ -206,7 +214,7 @@
   color: var(--secondary);
 }
 .compose .compose-line :is(select, input) {
-  padding: 9px;
+  padding: 9px 30px 9px 9px;
   font-size: 13px;
   letter-spacing: -0.015em;
   overflow: hidden;
@@ -223,6 +231,10 @@
 .compose .form-end {
   justify-content: space-between;
   margin-top: 8px;
+}
+/* Its words, not its padding, stand on the margin. */
+.compose .form-end .quiet {
+  margin-left: -19px;
 }
 .compose textarea,
 .template-preview pre {
@@ -285,11 +297,18 @@
     font-size: 12px;
     gap: 4px;
   }
+  /* Smaller, and an iPhone zooms in on the field. */
+  .compose :is(.compose-line :is(select, input), .format-select select) {
+    font-size: 16px;
+  }
   .compose .remember-path {
     margin-left: 80px;
   }
   .compose .form-end .button {
     font-size: 13px;
     padding: 11px;
+  }
+  .compose .form-end .quiet {
+    margin-left: -12px;
   }
 }

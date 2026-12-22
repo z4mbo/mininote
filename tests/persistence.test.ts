@@ -48,6 +48,13 @@ describe('save recovery', () => {
     await a.flush()
     expect(at(await Notebook.open(), id).text).toBe('Another line')
   })
+  it('tells an empty title from one with a slash, and keeps the old name', async () => {
+    const { a, id } = await start()
+    const { path } = at(a, id)
+    expect(() => a.rename(at(a, id), '  ')).toThrow('A note needs a title.')
+    expect(() => a.rename(at(a, id), 'Field/work')).toThrow('Titles can’t contain a slash.')
+    expect(at(a, id).path).toBe(path)
+  })
 })
 
 function alive(book: Notebook) {

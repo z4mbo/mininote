@@ -49,7 +49,7 @@ export const actions: Record<Task, { name: string; hint: string; placeholder: st
   },
   create: {
     name: 'Create a note',
-    hint: 'Draft a page from your instructions',
+    hint: 'Draft a note from your instructions',
     placeholder: 'What would you like to write?',
   },
   flashcards: {

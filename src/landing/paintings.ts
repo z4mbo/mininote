@@ -1,6 +1,6 @@
 import { starters } from '../core/starters.ts'
 
-// Only the website requests these sizes. The editor keeps the full paintings.
+// Only the website requests these sizes, and the editor for its first cover.
 export const siteImages = [
   { path: '/site/moonrise.webp', from: '/dusk.webp', width: 1240 },
   { path: '/site/lake.webp', from: '/hero.webp', width: 1080 },

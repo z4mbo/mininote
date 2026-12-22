@@ -13,7 +13,9 @@ import {
   useSyncExternalStore,
   type CSSProperties,
   type ChangeEvent,
+  type ComponentType,
 } from 'react'
+import { flushSync } from 'react-dom'
 import type { Editor } from '@tiptap/core'
 import { Selection as EditorSelection } from '@tiptap/pm/state'
 import {
@@ -47,7 +49,8 @@ import {
   X,
 } from 'lucide-react'
 import { Corners } from './Corners'
-import { useSlide } from './useSlide'
+import { prepareOffline } from './Offline'
+import { useSlide, type Side } from './useSlide'
 import { dailyPlan, readDay } from '../core/days'
 import { starterFor } from '../core/starters'
 import { asRecipe } from '../cook/recipe'
@@ -84,9 +87,40 @@ const Cooking = lazy(() => import('../cook/Cooking'))
 const Calendar = lazy(() => import('./Calendar'))
 const Typeset = lazy(() => import('../latex/Typeset'))
 const ShareDialog = lazy(() => import('../share/ShareDialog'))
-const Study = lazy(() => import('../study/Study').then((m) => ({ default: m.Study })))
-const Assistant = lazy(() => import('../ai/Assistant').then((m) => ({ default: m.Assistant })))
-const Graph = lazy(() => import('./Graph').then((m) => ({ default: m.Graph })))
+const Study = later(() => import('../study/Study').then((m) => ({ default: m.Study })))
+const Assistant = later(() => import('../ai/Assistant').then((m) => ({ default: m.Assistant })))
+const Graph = later(() => import('./Graph').then((m) => ({ default: m.Graph })))
+
+// A lazy part that can be fetched ahead of time. Once it is here it answers in
+// the same render, so opening it never shows the fallback first.
+function later<T extends ComponentType<any>>(load: () => Promise<{ default: T }>) {
+  let part: { default: T } | undefined
+  const preload = () => load().then((m) => (part = m))
+  const now = { then: (done: (m?: { default: T }) => void) => done(part) } as Promise<{
+    default: T
+  }>
+  return Object.assign(
+    lazy(() => (part ? now : preload())),
+    { preload },
+  )
+}
+// Waits for the text, then for a quiet moment. Returns a way to call it off.
+function whenQuiet(run: () => void, wait: number) {
+  let timer: ReturnType<typeof setTimeout>
+  let off = false
+  const start = () => off || run()
+  void document.fonts.ready.then(() => {
+    if (off) return
+    timer = setTimeout(
+      () => ('requestIdleCallback' in window ? requestIdleCallback(start) : start()),
+      wait,
+    )
+  })
+  return () => {
+    off = true
+    clearTimeout(timer)
+  }
+}
 
 const edited = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'long' })
 
@@ -170,7 +204,7 @@ export default function Workspace({ book }: { book: Notebook }) {
     initial?: Task
     trail?: string[]
     pair?: string
-    vaultSearch?: boolean
+    vaultSearch?: number
     clippings?: PassageSelection
     passage?: Passage | null
     selectedSource?: string
@@ -205,6 +239,9 @@ export default function Workspace({ book }: { book: Notebook }) {
   const [forward, setForward] = useState<string[]>([])
   const root = useRef<HTMLDivElement>(null)
   const paper = useRef<HTMLDivElement>(null)
+  const reached = useRef(0)
+  // Whether a person or the app is moving the page.
+  const byHand = useRef(true)
   const headline = useRef<HTMLTextAreaElement>(null)
   const editor = useRef<Editor | null>(null)
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -215,29 +252,48 @@ export default function Workspace({ book }: { book: Notebook }) {
   }))
   const tex = note && isTex(note.path)
   const [typeset, print] = useState<string>()
-  const reading = ai && note && !focus ? { ai, note } : null
+  // Focus mode covers the assistant and keeps what it has made.
+  const held = ai && note ? { ai, note } : null
+  const reading = focus ? null : held
   // Hold the closing assistant in place while the page slides back over it.
-  const lastReading = useRef(reading)
+  const lastHeld = useRef(held)
   const [settled, settle] = useState(true)
   useLayoutEffect(() => {
-    if (reading) lastReading.current = reading
+    if (held) lastHeld.current = held
   })
   useEffect(() => {
-    if (reading) {
+    if (held) {
       settle(false)
       return
     }
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches
     const timer = setTimeout(() => settle(true), still ? 0 : 520)
     return () => clearTimeout(timer)
-  }, [!reading])
-  const companion = reading ?? (settled || graph || hasStudy ? null : lastReading.current)
+  }, [!held])
+  const companion = held ?? (settled || graph || hasStudy ? null : lastHeld.current)
   const width = () => root.current?.offsetWidth ?? 0
   // Both leaves fit beside a readable page from 1280px. Below 1000px one
   // leaf covers most of the screen, so choosing a note returns to the page.
   function tuck(below: number) {
     if (width() < below) setShelf(false)
   }
+  // How many leaves fit beside the page. In a window made smaller, one goes.
+  const [room, setRoom] = useState(2)
+  useLayoutEffect(() => {
+    const measure = () => setRoom(width() < 1000 ? 0 : width() < 1280 ? 1 : 2)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(root.current!)
+    return () => observer.disconnect()
+  }, [])
+  useLayoutEffect(() => {
+    if (room < 2 && ai) setShelf(false)
+  }, [room])
+  // A covered sheet is out of reach for the keyboard as well as for the eye.
+  const covered = room === 0 && !focus && (shelf || !!reading)
+  useLayoutEffect(() => {
+    root.current!.removeAttribute('data-reading')
+  }, [covered, graph, hasStudy])
   const printing = tex && typeset === note?.id && !ai && !focus && !outline && !hasStudy && !graph
   useSlide(root, {
     notes: shelf,
@@ -249,7 +305,8 @@ export default function Workspace({ book }: { book: Notebook }) {
       if (!open) return setAI(null)
       setWriting(false)
       tuck(1280)
-      setAI({ ...captureSelection(), quiet: true })
+      // Letting an open leaf fall back must not start it afresh.
+      if (!ai) setAI({ ...captureSelection(), quiet: true })
     },
   })
   function typesetPage() {
@@ -351,11 +408,46 @@ export default function Workspace({ book }: { book: Notebook }) {
     setFocus(false)
     setOutline(!outline)
   }
+  // Where the caret was at the last shortcut. A corner that is pressed forgets it.
+  const caret = useRef<HTMLElement>(undefined)
+  // Focus goes back to the text it came from, or to the given place.
+  function land(place: HTMLElement | null) {
+    const text = caret.current
+    if (!text?.isConnected || text.closest('[inert]')) {
+      place?.focus({ preventScroll: true })
+      // A corner that is only handed the focus keeps its label off the artwork.
+      place?.classList.add('handed')
+      place?.addEventListener('blur', () => place.classList.remove('handed'), { once: true })
+    } else if (text.matches('.prose')) editor.current?.view.focus()
+    else text.focus({ preventScroll: true })
+  }
+  const corner = (side: Side) => root.current!.querySelector<HTMLElement>('.corner-' + side)
+  // Focus leaves a closing leaf for the text, or for its corner.
+  function leave(side: Side, close: () => void) {
+    const at = document.activeElement
+    const leaf = side === 'notes' ? '.sidebar' : '.assistant'
+    const inside = at?.closest(leaf + ', .scrim, .corner-' + side)
+    // The page beneath cannot take focus until it is uncovered.
+    flushSync(close)
+    // Safari leaves it on the body after a click on a corner.
+    if (inside || at === document.body) land(corner(side))
+  }
+  function closeAI() {
+    leave('ai', () => setAI(null))
+  }
   function toggleAI() {
-    if (!ai) return askAI()
-    if (document.activeElement?.closest('.assistant'))
-      root.current?.querySelector<HTMLElement>('.corner-ai')?.focus()
-    setAI(null)
+    if (ai && focus) {
+      setAI({ ...ai, quiet: false })
+      setFocus(false)
+    } else if (ai) closeAI()
+    else askAI()
+  }
+  // The assistant comes back from behind focus mode without taking the caret.
+  function toggleFocus() {
+    setAI((old) => old && { ...old, quiet: true })
+    setGraph(false)
+    setStudy(null)
+    setFocus(!focus)
   }
 
   const ready = useCallback((ed: Editor | null) => {
@@ -372,6 +464,13 @@ export default function Workspace({ book }: { book: Notebook }) {
   function switchSource() {
     if (note) setSourceOverride({ id: note.id, enabled: !source })
     setMenu(false)
+    // Whoever was writing goes on writing, in the other view.
+    if (caret.current)
+      requestAnimationFrame(() =>
+        paper.current
+          ?.querySelector<HTMLElement>('textarea.source, .prose')
+          ?.focus({ preventScroll: true }),
+      )
   }
   function show(next: Panel | null) {
     setWriting(false)
@@ -397,6 +496,7 @@ export default function Workspace({ book }: { book: Notebook }) {
     }
   }
   function navigate(keepAI = false) {
+    byHand.current = false
     print(undefined)
     setGraph(false)
     setAI((old) => (keepAI && old ? { selection: '', quiet: true } : null))
@@ -419,9 +519,9 @@ export default function Workspace({ book }: { book: Notebook }) {
     book.select(id)
     navigate(true)
   }
-  function open(id: string, terms?: string[]) {
+  function open(id: string, terms?: string[], keepAI = false) {
     book.select(id)
-    navigate()
+    navigate(keepAI)
     if (terms?.length)
       requestAnimationFrame(() =>
         requestAnimationFrame(() => {
@@ -490,7 +590,7 @@ export default function Workspace({ book }: { book: Notebook }) {
         // move an existing caret to the last cell of a new table.
         if (
           book.state().active !== id ||
-          paper.current?.contains(document.activeElement) ||
+          document.activeElement?.closest('.paper') ||
           document.querySelector('dialog[open]')
         )
           return
@@ -535,6 +635,11 @@ export default function Workspace({ book }: { book: Notebook }) {
       if (active) setBack((b) => [...b, active])
     }
     book.select(id)
+    forgetSelection()
+  }
+  // The passage in hand belongs to the note it came from.
+  function forgetSelection() {
+    setAI((old) => old && { selection: '', quiet: true })
   }
   function resizeTitle() {
     const el = headline.current
@@ -569,8 +674,39 @@ export default function Workspace({ book }: { book: Notebook }) {
         autoFocus.current = null
       }
     }
-    if (!demo) document.title = note ? title(note.path) + ' — Mininote' : 'Mininote'
-  }, [note?.path, note?.id, initialSource.id, demo, graph])
+  }, [note?.path, note?.id, initialSource.id])
+  // Focus falls to nothing when what held it is gone or covered.
+  const landed = useRef(false)
+  useLayoutEffect(() => {
+    const at = document.activeElement
+    if (landed.current && !graph && !hasStudy && (at === document.body || at?.closest('[inert]')))
+      land(covered ? corner(shelf ? 'notes' : 'ai') : paper.current)
+    landed.current = true
+  }, [active, graph, hasStudy, panel, focus, source, outline, printing, shelf, covered])
+  const heading = graph ? 'Graph' : hasStudy ? 'Study' : note && title(note.path)
+  useEffect(() => {
+    if (!demo) document.title = heading ? heading + ' — Mininote' : 'Mininote'
+  }, [heading, demo])
+  useEffect(
+    () =>
+      whenQuiet(() => {
+        for (const part of [Assistant, Graph, Study]) void part.preload().catch(() => {})
+      }, 300),
+    [],
+  )
+  // The offline copy is a large download. It waits until the page has been
+  // still for a while, or until somebody asks about it in Settings.
+  const prepared = useRef(false)
+  const settings = panel === 'settings'
+  useEffect(() => {
+    if (demo || prepared.current) return
+    const prepare = () => {
+      prepared.current = true
+      void prepareOffline()
+    }
+    if (settings) return prepare()
+    return whenQuiet(prepare, 5000)
+  }, [demo, settings])
   useLayoutEffect(() => {
     paper.current?.scrollTo({ top: 0, behavior: 'instant' })
     setMenu(false)
@@ -670,9 +806,12 @@ export default function Workspace({ book }: { book: Notebook }) {
       if (e.key === 'Escape') {
         setWriting(false)
         if (!panel) {
+          if (focus) {
+            setFocus(false)
+            return
+          }
           if (
             shelf &&
-            !menu &&
             (width() < 1000 || document.activeElement?.closest('.sidebar, .corner-notes'))
           ) {
             toggleShelf()
@@ -682,22 +821,23 @@ export default function Workspace({ book }: { book: Notebook }) {
             setStudy(null)
             return
           }
-          if (ai) {
+          // While writing beside it, Escape must not throw away what it made.
+          if (ai && !document.activeElement?.closest('.paper')) {
             toggleAI()
             return
           }
-          if (printing && !menu) {
+          if (printing) {
             print(undefined)
             return
           }
-          if (!menu) setOutline(false)
-          setMenu(false)
-          setFocus(false)
+          setOutline(false)
           setGraph(false)
         }
         return
       }
       if (panel || !(e.ctrlKey || e.metaKey)) return
+      const at = document.activeElement
+      if (at instanceof HTMLElement && at.closest('.paper')) caret.current = at
       const k = e.key.toLowerCase()
       const bracket = e.getModifierState('AltGraph')
         ? ''
@@ -712,7 +852,7 @@ export default function Workspace({ book }: { book: Notebook }) {
         if (note) toggleAI()
       } else if (k === 'j' && e.shiftKey && note) {
         askAI()
-        setAI({ selection: '', vaultSearch: true })
+        setAI({ selection: '', vaultSearch: Date.now() })
       } else if (k === 'j' && note) toggleAI()
       else if (
         e.code === 'KeyH' &&
@@ -754,7 +894,7 @@ export default function Workspace({ book }: { book: Notebook }) {
       else if (k === 'l' && e.shiftKey) showStudy()
       else if (k === 'm' && e.shiftKey) create()
       else if (k === 'e' && e.shiftKey) toggleSource()
-      else if (k === 'f' && e.shiftKey) setFocus(!focus)
+      else if (k === 'f' && e.shiftKey) toggleFocus()
       else if (k === ',') show('settings')
       else return
       e.preventDefault()
@@ -826,10 +966,11 @@ export default function Workspace({ book }: { book: Notebook }) {
         setOutline(!outline || graph || hasStudy)
         return
       case 'focus':
-        writer()
+        setGraph(false)
+        setStudy(null)
         setOutline(false)
         print(undefined)
-        setFocus(!focus)
+        toggleFocus()
         return
       case 'source':
         writer()
@@ -860,7 +1001,7 @@ export default function Workspace({ book }: { book: Notebook }) {
         return
       case 'recall':
         askAI()
-        setAI({ selection: '', vaultSearch: true })
+        setAI({ selection: '', vaultSearch: Date.now() })
         return
       case 'ask':
       case 'flashcards':
@@ -886,10 +1027,8 @@ export default function Workspace({ book }: { book: Notebook }) {
   }
   function toggleShelf() {
     setWriting(false)
-    if (!shelf) return openShelf()
-    if (document.activeElement?.closest('.sidebar'))
-      root.current?.querySelector<HTMLElement>('.corner-notes')?.focus()
-    setShelf(false)
+    if (shelf && !focus) return leave('notes', () => setShelf(false))
+    openShelf()
   }
   function rename() {
     const input = headline.current
@@ -958,6 +1097,7 @@ export default function Workspace({ book }: { book: Notebook }) {
           setWriting(false)
       }}
       onPointerDown={() => {
+        byHand.current = false
         if (writing) setWriting(false)
       }}
     >
@@ -967,17 +1107,23 @@ export default function Workspace({ book }: { book: Notebook }) {
           ai={!!ai}
           empty={!note}
           back={graph || hasStudy ? turnBack : undefined}
-          toggle={{ notes: toggleShelf, ai: toggleAI }}
+          toggle={(side) => {
+            caret.current = undefined
+            if (side === 'notes') toggleShelf()
+            else toggleAI()
+          }}
         />
       )}
       {(shelf || reading) && !focus && (
         <button
           className="scrim"
           tabIndex={-1}
-          onClick={() => {
-            setShelf(false)
-            setAI(null)
-          }}
+          onClick={() =>
+            leave(shelf ? 'notes' : 'ai', () => {
+              setShelf(false)
+              setAI(null)
+            })
+          }
           aria-label="Back to the page"
         />
       )}
@@ -987,6 +1133,7 @@ export default function Workspace({ book }: { book: Notebook }) {
         state={state}
         open={browse}
         shown={shelf && !focus}
+        alone={covered && shelf}
         today={today}
         place={graph ? 'Graph' : hasStudy ? 'Study' : 'Page'}
         go={(place) => {
@@ -998,18 +1145,14 @@ export default function Workspace({ book }: { book: Notebook }) {
         alert={!!vault.connection && sync.state.phase === 'error'}
       />
       {graph && (
-        <Suspense
-          fallback={
-            <div className="boot">
-              <Mark />
-            </div>
-          }
-        >
+        <Suspense fallback={null}>
           <Graph
             notes={notes}
+            covered={covered}
             current={note}
             open={open}
             close={() => setGraph(false)}
+            create={() => create()}
             suggest={tex ? undefined : () => show('discover')}
             link={(source, text) => book.applyDraft(source, text)}
             write={([first, ...rest]) => {
@@ -1020,21 +1163,18 @@ export default function Workspace({ book }: { book: Notebook }) {
         </Suspense>
       )}
       {hasStudy && (
-        <Suspense
-          fallback={
-            <div className="boot">
-              <Mark />
-            </div>
-          }
-        >
-          <Study {...actions} key={vault.id} initial={study} source={note} ask={askAI} />
+        <Suspense fallback={null}>
+          <Study
+            {...actions}
+            covered={covered}
+            key={vault.id}
+            initial={study}
+            source={note}
+            ask={askAI}
+          />
         </Suspense>
       )}
-      <div
-        role="main"
-        className="work-area"
-        style={graph || hasStudy ? { display: 'none' } : undefined}
-      >
+      <div role="main" className="work-area" inert={covered || graph || hasStudy}>
         {note && <h1 className="sr-only">{title(note.path)}</h1>}
         {focus && (
           <IconButton
@@ -1079,6 +1219,18 @@ export default function Workspace({ book }: { book: Notebook }) {
           <div
             className="document-scroll"
             ref={paper}
+            tabIndex={-1}
+            onScroll={(e) => {
+              // On a phone the corners lie over the text. They step aside
+              // while somebody reads down the page.
+              const { scrollTop: at, scrollHeight, clientHeight } = e.currentTarget
+              const down = at > reached.current && at > 24 && at + clientHeight < scrollHeight - 24
+              reached.current = at
+              root.current?.toggleAttribute('data-reading', down && byHand.current)
+            }}
+            onWheel={() => (byHand.current = true)}
+            onTouchMove={() => (byHand.current = true)}
+            onKeyDown={() => (byHand.current = true)}
             onInput={() => {
               if (!demo && !shelf && !ai) setWriting(true)
             }}
@@ -1165,8 +1317,9 @@ export default function Workspace({ book }: { book: Notebook }) {
                       goToBody()
                     }
                     if (e.key === 'Escape') {
+                      // The first takes back what was typed, the next is the workspace's.
+                      if (e.currentTarget.value !== title(note.path)) e.stopPropagation()
                       e.currentTarget.value = title(note.path)
-                      e.currentTarget.blur()
                     }
                   }}
                 />
@@ -1176,7 +1329,7 @@ export default function Workspace({ book }: { book: Notebook }) {
                     <time dateTime={new Date(note.modified).toISOString()}>
                       {edited.format(note.modified)}
                     </time>
-                    <span>{Math.max(1, Math.ceil(count / 215))} min read</span>
+                    {count > 0 && <span>{Math.ceil(count / 215)} min read</span>}
                     <div className="menu-anchor">
                       <IconButton
                         icon={Ellipsis}
@@ -1191,8 +1344,8 @@ export default function Workspace({ book }: { book: Notebook }) {
                             <div>
                               <strong>{title(note.path)}</strong>
                               <small>
-                                {count} {count === 1 ? 'word' : 'words'} ·{' '}
-                                {Math.max(1, Math.ceil(count / 215))} min read
+                                {count} {count === 1 ? 'word' : 'words'}
+                                {count > 0 && ' · ' + Math.ceil(count / 215) + ' min read'}
                               </small>
                             </div>
                             {(back.length > 0 || forward.length > 0) && (
@@ -1288,7 +1441,7 @@ export default function Workspace({ book }: { book: Notebook }) {
                             <button
                               aria-label="Focus mode"
                               onClick={() => {
-                                setFocus(true)
+                                toggleFocus()
                                 setMenu(false)
                               }}
                             >
@@ -1367,6 +1520,7 @@ export default function Workspace({ book }: { book: Notebook }) {
                               label="Move to trash"
                               onClick={() => {
                                 book.trash(note)
+                                forgetSelection()
                                 setMenu(false)
                                 notify('Moved to trash')
                               }}
@@ -1416,7 +1570,11 @@ export default function Workspace({ book }: { book: Notebook }) {
               <div className="empty-work">
                 <Mark size={52} />
                 <h1>A blank page awaits.</h1>
-                <p>Create your first note or open a folder of Markdown files.</p>
+                <p>
+                  {book.state().notes.length
+                    ? 'Create a note, or restore one from the trash.'
+                    : 'Create your first note or open a folder of Markdown files.'}
+                </p>
                 <div>
                   <button className="button primary" onClick={() => create('')}>
                     <SquarePen />
@@ -1465,7 +1623,7 @@ export default function Workspace({ book }: { book: Notebook }) {
         </div>
       </div>
       {companion && (
-        <Suspense fallback={<aside className="assistant" aria-label="Mininote AI" />}>
+        <Suspense fallback={<aside className="assistant" aria-label="Assistant" />}>
           <Assistant
             key={
               companion.note.id +
@@ -1478,11 +1636,20 @@ export default function Workspace({ book }: { book: Notebook }) {
               (companion.ai.initial ?? '')
             }
             {...actions}
+            // A remark opens its note with terms to find. The leaf stays beside it.
+            open={(id, terms) => open(id, terms, !!terms && width() >= 1000)}
             note={companion.note}
             {...companion.ai}
             leaving={!reading}
+            alone={covered && !shelf}
+            source={source}
             locate={(quote) => {
-              if (width() < 1000) setAI(null)
+              byHand.current = false
+              if (width() < 1000) {
+                flushSync(() => setAI(null))
+                // The sheet takes focus. The editor would raise the keyboard.
+                paper.current?.focus({ preventScroll: true })
+              }
               if (paper.current) revealQuote(paper.current, quote, true)
             }}
             browseSaved={(value) => {
@@ -1497,7 +1664,7 @@ export default function Workspace({ book }: { book: Notebook }) {
                 selectedSource: companion.ai.selectedSource,
               })
             }
-            close={() => setAI(null)}
+            close={closeAI}
             graph={toggleGraph}
             study={showStudy}
           />

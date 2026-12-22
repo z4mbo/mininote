@@ -9,11 +9,10 @@ type Slide = {
   still: boolean
   show: (side: Side, open: boolean) => void
 }
+// Graph and Study lie over the page, so they come first.
 const sheetOf = (desk: HTMLElement) =>
-  [...desk.children].findLast(
-    (el): el is HTMLElement =>
-      el.matches('.work-area, .graph-view, .study-view') && (el as HTMLElement).offsetWidth > 0,
-  )
+  desk.querySelector<HTMLElement>(':scope > :is(.graph-view, .study-view)') ??
+  desk.querySelector<HTMLElement>(':scope > .work-area')
 // Anything that already uses sideways movement keeps it.
 function claimed(target: EventTarget | null, desk: HTMLElement) {
   if (!(target instanceof Element)) return true
@@ -28,9 +27,10 @@ function claimed(target: EventTarget | null, desk: HTMLElement) {
   return false
 }
 
-// Below 1000px a finger moves the sheet itself. It follows the touch, resists
-// past its resting places and settles on a spring that keeps the finger's
-// speed. On a wide screen a sideways trackpad swipe leans the sheet, then opens.
+// A finger moves the sheet itself. It follows the touch, resists past its
+// resting places and settles on a spring that keeps the finger's speed. Below
+// 1000px the sheet slides whole, on a wider screen it gives up that margin.
+// A sideways trackpad swipe leans the sheet, then opens.
 export function useSlide(root: RefObject<HTMLElement | null>, slide: Slide) {
   const live = useRef(slide)
   useLayoutEffect(() => {
@@ -39,7 +39,7 @@ export function useSlide(root: RefObject<HTMLElement | null>, slide: Slide) {
   useEffect(() => {
     const desk = root.current!
     let touch:
-      | { id: number; x: number; y: number; from: number; side?: Side; sheet?: HTMLElement }
+      | { id: number; x: number; y: number; from?: number; side?: Side; sheet?: HTMLElement }
       | undefined
     let trace: { x: number; t: number }[] = []
     let frame = 0
@@ -54,22 +54,33 @@ export function useSlide(root: RefObject<HTMLElement | null>, slide: Slide) {
             desk.querySelector<HTMLElement>(':scope > .assistant')?.offsetWidth ??
             Math.min(400, desk.offsetWidth - 26)
           )
+    const wide = () => desk.offsetWidth >= 1000
+    // Where the sheet is at this moment, moving or not.
+    function where(sheet: HTMLElement, side: Side) {
+      const now = getComputedStyle(sheet)
+      if (!wide()) return parseFloat(now.translate) || 0
+      return side === 'notes' ? parseFloat(now.marginLeft) : -parseFloat(now.marginRight)
+    }
     function place(sheet: HTMLElement, side: Side, x: number) {
       position = x
       desk.dataset.sliding = side
       desk.style.setProperty('--open', String(Math.min(1, Math.max(0, x / extent(side)))))
-      sheet.style.setProperty('translate', x + 'px', 'important')
-      sheet.style.setProperty('transition', 'border-radius 0.4s, box-shadow 0.4s')
+      const [near, far] = side === 'notes' ? ['left', 'right'] : ['right', 'left']
+      if (wide())
+        sheet.style.setProperty('margin-' + near, (side === 'notes' ? x : -x) + 'px', 'important')
+      else sheet.style.setProperty('translate', x + 'px', 'important')
+      sheet.style.setProperty(
+        'transition',
+        `border-radius 0.4s, box-shadow 0.4s, margin-block 0.4s, margin-${far} 0.4s`,
+      )
     }
     function lift(sheet: HTMLElement) {
       cancelAnimationFrame(frame)
       release = undefined
       delete desk.dataset.sliding
       desk.style.removeProperty('--open')
-      sheet.style.removeProperty('translate')
-      // Let the resting position apply before transitions return.
-      void sheet.offsetWidth
-      sheet.style.removeProperty('transition')
+      for (const name of ['translate', 'margin-left', 'margin-right', 'transition'])
+        sheet.style.removeProperty(name)
     }
     function settle(sheet: HTMLElement, side: Side, target: number, speed: number) {
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) return lift(sheet)
@@ -93,18 +104,18 @@ export function useSlide(root: RefObject<HTMLElement | null>, slide: Slide) {
     }
 
     function down(e: PointerEvent) {
+      // Only the click of the drag itself is blocked, not the next tap.
+      moved = 0
       if (e.pointerType !== 'touch') return
       if (!e.isPrimary) {
         if (touch?.side) up(e)
         touch = undefined
         return
       }
-      const { still, notes, ai } = live.current
-      if (still || desk.offsetWidth >= 1000 || claimed(e.target, desk)) return
+      if (live.current.still || claimed(e.target, desk)) return
       const selection = getSelection()
       if (selection && !selection.isCollapsed && desk.contains(selection.anchorNode)) return
-      const resting = notes ? extent('notes') : ai ? extent('ai') : 0
-      touch = { id: e.pointerId, x: e.clientX, y: e.clientY, from: resting }
+      touch = { id: e.pointerId, x: e.clientX, y: e.clientY }
       trace = [{ x: e.clientX, t: e.timeStamp }]
     }
     function move(e: PointerEvent) {
@@ -115,13 +126,18 @@ export function useSlide(root: RefObject<HTMLElement | null>, slide: Slide) {
         const dy = Math.abs(e.clientY - touch.y)
         if (dy > 10 && dy > Math.abs(dx)) return void (touch = undefined)
         if (Math.abs(dx) < 9 || Math.abs(dx) < dy * 1.3) return
-        const settling = release && (desk.dataset.sliding as Side)
-        const side: Side = settling ?? (notes ? 'notes' : ai ? 'ai' : dx > 0 ? 'notes' : 'ai')
         const sheet = sheetOf(desk)
-        if (!sheet || (side === 'ai' && !hasAI && !ai)) return void (touch = undefined)
+        if (!sheet) return void (touch = undefined)
+        // A sheet that is still on its way is caught where it is.
+        const at = wide() ? 0 : where(sheet, 'notes')
+        const lean = Math.abs(at) > 1 ? at : notes && ai ? -dx : notes ? 1 : ai ? -1 : dx
+        const side: Side = lean > 0 ? 'notes' : 'ai'
+        if (side === 'ai' && !hasAI && !ai) return void (touch = undefined)
+        // Another view may have brought another sheet since.
+        if (desk.dataset.sliding !== side || !sheet.style.transition) release?.()
         cancelAnimationFrame(frame)
         release = undefined
-        if (settling) touch.from = position
+        touch.from = where(sheet, side)
         touch.side = side
         touch.sheet = sheet
         // Begin where the finger is, without a jump of the threshold.
@@ -138,7 +154,7 @@ export function useSlide(root: RefObject<HTMLElement | null>, slide: Slide) {
       if (trace.length > 6) trace.shift()
       const full = extent(touch.side)
       const [low, high] = full > 0 ? [0, full] : [full, 0]
-      const x = touch.from + dx
+      const x = touch.from! + dx
       const over = x < low ? x - low : x > high ? x - high : 0
       place(touch.sheet!, touch.side, x - over + (over * 46) / (46 + Math.abs(over) * 1.4))
     }
@@ -158,6 +174,11 @@ export function useSlide(root: RefObject<HTMLElement | null>, slide: Slide) {
       live.current.show(held.side, open)
       settle(held.sheet, held.side, open ? full : 0, speed)
     }
+    // Scrollers the style sheet does not name, such as a short block of code,
+    // would otherwise take the finger back.
+    function keep(e: TouchEvent) {
+      if (touch?.side && e.cancelable) e.preventDefault()
+    }
     // Letting go of the visible edge must not also count as a tap on it.
     function click(e: MouseEvent) {
       if (performance.now() - moved < 350) {
@@ -169,11 +190,11 @@ export function useSlide(root: RefObject<HTMLElement | null>, slide: Slide) {
     let sum = 0
     let spent = false
     let quiet: ReturnType<typeof setTimeout>
-    let leaning: HTMLElement | undefined
+    let leaning: HTMLElement | null = null
     function rest() {
       leaning?.style.removeProperty('transition')
       leaning?.style.removeProperty('translate')
-      leaning = undefined
+      leaning = null
     }
     function wheel(e: WheelEvent) {
       const { still, notes, ai, hasAI, show } = live.current
@@ -214,6 +235,7 @@ export function useSlide(root: RefObject<HTMLElement | null>, slide: Slide) {
     desk.addEventListener('pointermove', move)
     desk.addEventListener('pointerup', up)
     desk.addEventListener('pointercancel', up)
+    desk.addEventListener('touchmove', keep, { passive: false })
     desk.addEventListener('click', click, true)
     desk.addEventListener('wheel', wheel, { passive: true })
     return () => {
@@ -224,6 +246,7 @@ export function useSlide(root: RefObject<HTMLElement | null>, slide: Slide) {
       desk.removeEventListener('pointermove', move)
       desk.removeEventListener('pointerup', up)
       desk.removeEventListener('pointercancel', up)
+      desk.removeEventListener('touchmove', keep)
       desk.removeEventListener('click', click, true)
       desk.removeEventListener('wheel', wheel)
     }

@@ -125,7 +125,7 @@ export function quotation(page: Note, link: Reference, fallback: string) {
   const raw = page.text.slice(link.start, link.end)
   const alias =
     link.kind === 'wiki' ? raw.slice(2, -2).split('|')[1] : raw.slice(1, raw.indexOf(']('))
-  const visible = proseMask(page.text).replace(/\0/g, ' ')
+  const visible = proseMask(page.text, true).replace(/\0/g, ' ')
   const quote = fragment(visible, link.start, link.end)
   return { ...quote, word: alias?.trim() || title(fallback) }
 }

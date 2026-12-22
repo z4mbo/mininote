@@ -75,3 +75,27 @@ test('graph search includes folders and tag prefixes, keyboard focus follows the
   await find.press('Enter')
   await expect(title(page)).toHaveValue('Packing list')
 })
+test('the graph opens with the keyboard on its heading and keeps its own keys', async ({
+  page,
+}) => {
+  await start(page)
+  await body(page).click()
+  await page.keyboard.press('Control+g')
+  await expect(page.getByRole('heading', { name: 'Graph', level: 1 })).toBeFocused()
+  await page.keyboard.press('/')
+  await page.keyboard.type('camera')
+  await expect(page.getByLabel('Find in graph')).toBeFocused()
+  await expect(page.getByLabel('Find in graph')).toHaveValue('camera')
+})
+
+test('a graph with notes never says it is empty while it opens', async ({ page }) => {
+  await start(page)
+  await page.evaluate(() => {
+    new MutationObserver(() => {
+      if (document.querySelector('.graph-empty')) document.title = 'flashed'
+    }).observe(document.body, { subtree: true, childList: true })
+  })
+  await page.keyboard.press('Control+g')
+  await expect(page.locator('.map-dot').first()).toBeVisible()
+  await expect(page).not.toHaveTitle('flashed')
+})

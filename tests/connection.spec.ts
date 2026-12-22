@@ -13,10 +13,13 @@ test('setup is keyboard navigable and keys never move between providers or persi
   page,
 }) => {
   const external: string[] = []
-  await page.route('https://**', (route) => {
-    external.push(route.request().url())
-    return route.abort()
-  })
+  await page.route(
+    (url) => /^http/.test(url.protocol) && !['127.0.0.1', 'localhost'].includes(url.hostname),
+    (route) => {
+      external.push(route.request().url())
+      return route.abort()
+    },
+  )
   const modal = await setup(page)
   await expect(tab(page, 'My chat')).toBeFocused()
   await page.keyboard.press('ArrowRight')

@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ButtonHTMLAttributes,
+  type ReactNode,
+} from 'react'
 import { X, type LucideIcon } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { desktop } from './core/disk'
@@ -79,6 +86,34 @@ export function Action({
   )
 }
 
+// React takes a closed surface away at once. An inert copy of it stays behind to leave.
+function leave(node: HTMLElement) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const copy = node.cloneNode(true) as HTMLElement
+  const parts = [copy, ...copy.querySelectorAll('*')]
+  for (const part of parts) for (const name of ['id', 'name']) part.removeAttribute(name)
+  copy.removeAttribute('open')
+  delete copy.dataset.swap
+  copy.classList.add('leaving')
+  copy.setAttribute('aria-hidden', 'true')
+  copy.inert = true
+  node.after(copy)
+  if (node instanceof HTMLDialogElement) {
+    copy.popover = 'manual'
+    copy.showPopover?.()
+  }
+  // A copy keeps neither its scroll position nor the choice in a list.
+  for (const [i, from] of [node, ...node.querySelectorAll('*')].entries()) {
+    if (from.scrollTop || from.scrollLeft) parts[i].scrollTo(from.scrollLeft, from.scrollTop)
+    if (from instanceof HTMLSelectElement) (parts[i] as HTMLSelectElement).value = from.value
+  }
+  // A copied picture is blank until it loads again. The real one is leaving anyway.
+  const pictures = node.querySelectorAll('img')
+  copy.querySelectorAll('img').forEach((img, i) => img.replaceWith(pictures[i]))
+  // A hidden tab runs timers but no animations.
+  setTimeout(() => copy.remove(), 240)
+}
+
 export function Dialog({
   title,
   close,
@@ -91,16 +126,18 @@ export function Dialog({
   className?: string
 }) {
   const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
+  // A passive cleanup runs after the dialog has left the page, too late to return focus.
+  useLayoutEffect(() => {
     const dialog = ref.current!
     dialog.showModal()
+    // One dialog taking over from another shares its backdrop.
+    const last = document.querySelector<HTMLElement>('.dialog.leaving')
+    if (last) last.dataset.swap = dialog.dataset.swap = ''
     // Without a field to start in, wait on the dialog itself, not its Close button.
     ;(dialog.querySelector<HTMLElement>('[data-focus]') ?? dialog).focus()
-    const old = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
     return () => {
+      leave(dialog)
       dialog.close()
-      document.body.style.overflow = old
     }
   }, [])
   return createPortal(
@@ -109,8 +146,17 @@ export function Dialog({
       className={'dialog ' + className}
       ref={ref}
       tabIndex={-1}
+      // React also passes on the cancel of a dialog or file picker inside this one.
       onCancel={(e) => {
+        // One that cannot be refused is answered once the browser has closed it.
+        if (e.target !== e.currentTarget || !e.cancelable) return
         e.preventDefault()
+        close()
+      }}
+      // A second Escape may not be refused. The dialog is then put back and asked.
+      onClose={(e) => {
+        if (e.target !== ref.current) return
+        ref.current.showModal()
         close()
       }}
       onClick={(e) => {
@@ -129,32 +175,6 @@ export function Dialog({
   )
 }
 
-export function useDismiss(close: () => void, enabled = true) {
-  const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!enabled) return
-    function outside(e: PointerEvent) {
-      if (
-        !ref.current?.contains(e.target as Node) &&
-        !ref.current?.previousElementSibling?.contains(e.target as Node)
-      )
-        close()
-    }
-    function esc(e: KeyboardEvent) {
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        close()
-      }
-    }
-    document.addEventListener('pointerdown', outside)
-    document.addEventListener('keydown', esc)
-    return () => {
-      document.removeEventListener('pointerdown', outside)
-      document.removeEventListener('keydown', esc)
-    }
-  }, [close, enabled])
-  return ref
-}
 export function Popover({
   children,
   close,
@@ -164,7 +184,49 @@ export function Popover({
   close: () => void
   className?: string
 }) {
-  const ref = useDismiss(close)
+  const ref = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const popover = ref.current!
+    // Safari does not focus a button that is clicked.
+    let opener = document.activeElement
+    if (opener?.contains(popover)) {
+      opener = popover.previousElementSibling
+      ;(opener as HTMLElement | null)?.focus({ preventScroll: true })
+    }
+    return () => {
+      leave(popover)
+      const focus = document.activeElement
+      if (focus === document.body || popover.contains(focus))
+        (opener as HTMLElement | null)?.focus({ preventScroll: true })
+    }
+  }, [])
+  useEffect(() => {
+    function outside(e: Event) {
+      const target = e.target as Node
+      if (
+        !ref.current?.contains(target) &&
+        !ref.current?.previousElementSibling?.contains(target) &&
+        // A press on plain text focuses the panel around it.
+        !(e.type === 'focusin' && target.contains(ref.current))
+      )
+        close()
+    }
+    // Captured and stopped, so Escape closes one level and not the panel beneath.
+    function esc(e: KeyboardEvent) {
+      if (e.key !== 'Escape' || e.isComposing) return
+      e.preventDefault()
+      e.stopPropagation()
+      close()
+    }
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('focusin', outside)
+    document.addEventListener('keydown', esc, true)
+    return () => {
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('focusin', outside)
+      document.removeEventListener('keydown', esc, true)
+    }
+  }, [close])
   return (
     <div
       ref={ref}

@@ -35,7 +35,7 @@ const shortcutRows = [
   ['Find a command', mod + 'P'],
   ['New note', mod + 'Shift+M'],
   ['Graph', mod + 'G'],
-  ['Find connections', mod + 'Shift+G'],
+  ['Related notes', mod + 'Shift+G'],
   ['Outline and backlinks', mod + 'Alt+O'],
   ['Save now', mod + 'S'],
   ...(!desktop ? [['Share note', mod + 'Alt+S']] : []),
@@ -304,7 +304,7 @@ export function Panels(props: Props) {
                   Cancel
                 </button>
                 <button className="button danger-fill" onClick={() => safe(() => book.purge(n))}>
-                  Forget
+                  Delete forever
                 </button>
               </>
             ) : (
@@ -321,7 +321,7 @@ export function Panels(props: Props) {
                 />
                 <IconButton
                   icon={Trash2}
-                  label={'Forget ' + title(n.path)}
+                  label={'Delete ' + title(n.path) + ' forever'}
                   onClick={() => setConfirm(n.id)}
                 />
               </>
@@ -330,7 +330,8 @@ export function Panels(props: Props) {
         ))}
         {vault.kind !== 'browser' && (
           <p className="explain">
-            Disk backups remain in the hidden .mininote/trash folder after you forget an entry here.
+            A backup stays in the hidden .mininote/trash folder, even after you delete a note
+            forever.
           </p>
         )}
       </Dialog>

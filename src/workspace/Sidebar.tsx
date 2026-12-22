@@ -1,4 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from 'react'
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type DragEvent,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react'
 import {
   BookMarked,
   Check,
@@ -48,6 +56,7 @@ type Props = WorkspaceActions & {
   syncLabel: string
   alert: boolean
   shown: boolean
+  alone: boolean
 }
 const views = ['Folders', 'Recent', 'Tags', 'Favorites'] as const
 const byDate = new Intl.DateTimeFormat(undefined, {
@@ -74,7 +83,7 @@ function moveCursor(e: KeyboardEvent<HTMLElement>) {
   const key = e.key
   if (!['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(key)) return
   const buttons = Array.from(
-    e.currentTarget.querySelectorAll<HTMLButtonElement>('button[data-nav]'),
+    e.currentTarget.querySelectorAll<HTMLButtonElement>('button[data-nav]:not([inert] *)'),
   )
   const current = buttons.indexOf(e.target as HTMLButtonElement)
   if (current < 0) return
@@ -114,8 +123,9 @@ export function Sidebar({
   place,
   go,
   shown,
+  alone,
 }: Props) {
-  const side = useRef<HTMLElement>(null)
+  const side = useRef<HTMLDivElement>(null)
   const day = byDay.format(new Date())
   const [present, setPresent] = useState(false)
   const [view, setView] = useState<(typeof views)[number]>('Folders')
@@ -132,6 +142,8 @@ export function Sidebar({
     return initial
   })
   const [seeTags, setSeeTags] = useState<Set<string>>(() => new Set())
+  // The folder or tag a person has just opened or closed, while it unfolds.
+  const [fold, setFold] = useState<{ path: string }>()
   const [drop, setDrop] = useState<string | null>(null)
   const [menu, setMenu] = useState<'view' | 'more'>()
   const { active, vault } = state
@@ -207,6 +219,11 @@ export function Sidebar({
     const cursor = panel?.querySelector<HTMLButtonElement>('.folder-tree [aria-current=page]')
     if (cursor) cursor.scrollIntoView({ block: 'nearest', behavior: 'instant' })
   }, [shown])
+  useEffect(() => {
+    if (!fold) return
+    const timer = setTimeout(() => setFold(undefined), 360)
+    return () => clearTimeout(timer)
+  }, [fold])
   function toggleMenu(name: 'view' | 'more') {
     setMenu(menu === name ? undefined : name)
   }
@@ -220,6 +237,24 @@ export function Sidebar({
     else next.add(path)
     if (tags) setSeeTags(next)
     else setClosed(next)
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setFold({ path })
+  }
+  // A closing folder keeps its pages until it has folded away.
+  function children(path: string, open: boolean, deep: boolean, pages: () => ReactNode) {
+    const moving = fold?.path === path
+    return (
+      (open || moving) && (
+        <div
+          className={
+            (deep ? 'deep-children' : 'folder-children') +
+            (moving ? (open ? ' unfolding' : ' folding') : '')
+          }
+          inert={!open}
+        >
+          {pages()}
+        </div>
+      )
+    )
   }
   function dropTarget(path: string) {
     return {
@@ -283,7 +318,7 @@ export function Sidebar({
             icon={Star}
             size={15}
             className="pin"
-            label={n.favorite ? 'Remove favorite' : 'Add favorite'}
+            label="Favorite"
             aria-pressed={!!n.favorite}
             onClick={() => safe(() => book.favorite(n))}
           />
@@ -291,7 +326,7 @@ export function Sidebar({
       </div>
     )
   }
-  function branch(path: string, depth = 0): React.ReactNode {
+  function branch(path: string, depth = 0): ReactNode {
     const group = folders.get(path)
     if (!group) return null
     return (
@@ -323,11 +358,7 @@ export function Sidebar({
                   onClick={() => create(folder)}
                 />
               </div>
-              {!isClosed && (
-                <div className={depth < 5 ? 'folder-children' : 'deep-children'}>
-                  {branch(folder, depth + 1)}
-                </div>
-              )}
+              {children(folder, !isClosed, depth >= 5, () => branch(folder, depth + 1))}
             </div>
           )
         })}
@@ -345,7 +376,15 @@ export function Sidebar({
       )
   }
   return (
-    <aside ref={side} className="sidebar" aria-label="Notebook sidebar" inert={!shown}>
+    <div
+      ref={side}
+      className="sidebar"
+      // While the page is out of reach, this is what the window is about.
+      role={alone ? 'main' : 'complementary'}
+      aria-label="Notebook sidebar"
+      inert={!shown}
+    >
+      {alone && <h1 className="sr-only">Notes</h1>}
       <div className="side-head">
         <button
           className="vault-switch"
@@ -367,7 +406,7 @@ export function Sidebar({
             Today
           </button>
           <button aria-label={'Calendar, ' + day} title="Calendar" onClick={() => show('calendar')}>
-            {day}
+            <small>{day}</small>
           </button>
         </div>
       </div>
@@ -416,14 +455,14 @@ export function Sidebar({
               />
             ) : (
               <p className="empty-sidebar">
-                Star the open page, here or in its menu, to keep it close.
+                Star the open note, here or in its menu, to keep it close.
               </p>
             ))}
           {view === 'Folders' && <div className="folder-tree">{branch('')}</div>}
           {view === 'Recent' &&
             recents.map(([date, items]) => (
               <section key={date}>
-                <h3>{date}</h3>
+                <h2>{date}</h2>
                 {items.map((n) => row(n, 'recent'))}
               </section>
             ))}
@@ -442,15 +481,13 @@ export function Sidebar({
                     <small>{items.length}</small>
                     <ChevronRight size={13} className="fold-mark" />
                   </button>
-                  {seeTags.has(tag) && (
-                    <div className="folder-children">
-                      <NoteRows files={items} render={(n) => row(n)} />
-                    </div>
-                  )}
+                  {children(tag, seeTags.has(tag), false, () => (
+                    <NoteRows files={items} render={(n) => row(n)} />
+                  ))}
                 </section>
               ))
             ) : (
-              <p className="empty-sidebar">Write #tags in a note to collect related pages here.</p>
+              <p className="empty-sidebar">Write #tags in a note to collect related notes here.</p>
             ))}
           {!notes.length && (view === 'Folders' || view === 'Recent') && (
             <button className="empty-sidebar" onClick={() => create()}>
@@ -508,6 +545,6 @@ export function Sidebar({
           </Popover>
         )}
       </div>
-    </aside>
+    </div>
   )
 }

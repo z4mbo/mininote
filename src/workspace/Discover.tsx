@@ -208,7 +208,7 @@ export default function Discover({ book, note, show, open, ask }: Props) {
     try {
       const latest = relatedLink(source, target, book.state().notes, span)
       if (!latest || latest.text !== proposed.text)
-        throw Error('The pages changed. Find connections again to review the latest text.')
+        throw Error('These notes changed. Refresh the matches to review the latest text.')
       book.applyDraft(source, latest.text)
       saved({ original: source, updated: { ...source, text: latest.text } })
       review(false)
@@ -233,7 +233,7 @@ export default function Discover({ book, note, show, open, ask }: Props) {
     </button>
   )
   return (
-    <Dialog title="Find connections" className="discovery" close={close}>
+    <Dialog title="Related notes" className="discovery" close={close}>
       {error && (
         <p className="related-error" role="alert">
           {error}
@@ -381,7 +381,7 @@ export default function Discover({ book, note, show, open, ask }: Props) {
             {results
               ? eligible(note)
                 ? 'No unlinked titles or distinctive phrases in common. Try finding keywords in this note.'
-                : 'Choose an ordinary Markdown note to look for related pages.'
+                : 'Choose an ordinary Markdown note to look for related notes.'
               : 'Mininote compares titles and shared phrases on this device.'}
           </p>
           {error && (

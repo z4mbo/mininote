@@ -27,10 +27,15 @@ async function inspectCache(page: Page) {
   expect(keys).toHaveLength(1)
   expect(keys[0]).toMatch(/^mininote-editor-[a-f0-9]{20}$/)
   expect(files).toEqual(
-    expect.arrayContaining(['/editor.html', '/kyoto.webp', '/manifest.webmanifest']),
+    expect.arrayContaining([
+      '/editor.html',
+      '/kyoto.webp',
+      '/site/spring-wide.webp',
+      '/manifest.webmanifest',
+    ]),
   )
   const allowed =
-    /^\/(?:editor\.html|manifest\.webmanifest|(?:mark|grain)\.svg|(?:kyoto|hero|dusk)\.webp|icon-(?:192|512)\.png|art\/[a-z\d-]+\.webp|assets\/[\w.-]+\.(?:m?js|css|woff2))$/
+    /^\/(?:editor\.html|manifest\.webmanifest|(?:mark|grain)\.svg|(?:kyoto|hero|dusk|site\/spring-wide)\.webp|icon-(?:192|512)\.png|art\/[a-z\d-]+\.webp|assets\/[\w.-]+\.(?:m?js|css|woff2))$/
   expect(files.filter((s) => !allowed.test(s))).toEqual([])
   return { version: keys[0], assets: files.length }
 }

@@ -23,6 +23,7 @@ import {
   type Painting,
 } from '../core/covers'
 import { storage } from '../core/db'
+import { desktop } from '../core/disk'
 import type { Note } from '../core/model'
 import { title } from '../core/paths'
 import { Dialog, external, IconButton } from '../ui'
@@ -60,6 +61,14 @@ export function Artwork({ id, thumb = false, y }: { id: string; thumb?: boolean;
   return path ? (
     <img
       key={id}
+      // The web build adds this lighter copy. A phone and a plain screen need no more.
+      // It comes before src, or Safari fetches both.
+      srcSet={
+        path === '/kyoto.webp' && !desktop
+          ? '/site/spring-wide.webp 1584w, /kyoto.webp 2172w'
+          : undefined
+      }
+      sizes="100vw"
       src={path}
       alt=""
       decoding="async"

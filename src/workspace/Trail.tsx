@@ -321,11 +321,11 @@ export function Trail({
           </div>
         ) : (
           <div className="trail-caption">
-            <h3>These pages don’t meet yet.</h3>
+            <h3>These notes don’t meet yet.</h3>
             {appendix ? (
-              <p>Link them here or write a new page about how they fit together.</p>
+              <p>Link them here or write a new note about how they fit together.</p>
             ) : (
-              <p>Write a new page about how they fit together.</p>
+              <p>Write a new note about how they fit together.</p>
             )}
           </div>
         )}

@@ -72,6 +72,7 @@
 }
 .wash-cover.great-wave img {
   width: 104%;
+  max-width: none;
   left: -2%;
   mask-image: linear-gradient(to bottom, #000 17%, #000b 41%, #0004 61%, transparent 99%);
 }
@@ -104,7 +105,9 @@
 .workspace .note-title {
   font: 485 clamp(39px, 5.15cqw, 66px)/1.07 var(--display);
   letter-spacing: -0.043em;
-  margin: 0 0 17px;
+  /* Large letters carry more air on their left. Drawn back, their stems stand
+     over the stems of the text. */
+  margin: 0 0 17px -0.018em;
   padding: 0.12em 0 0.025em;
 }
 .workspace .prose {
@@ -357,7 +360,11 @@
   opacity: 0.55;
 }
 .workspace .wash-cover:focus-visible {
+  outline-color: var(--accent-fg);
   outline-offset: -3px;
+}
+.has-cover .byline {
+  color: var(--secondary);
 }
 @container (max-width:600px) {
   .workspace .paper.has-cover .note-title {

@@ -135,7 +135,7 @@ try {
           await p.locator('.term-list').waitFor()
           if (name === 'scan') await p.locator('.term summary').first().click()
           else {
-            await p.getByRole('button', { name: 'Link 4 notes' }).click()
+            await p.getByRole('button', { name: 'Create and link 4 notes' }).click()
             await p.locator('.connected-list').waitFor()
           }
         }

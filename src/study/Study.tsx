@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowRight,
   CalendarDays,
@@ -35,6 +35,7 @@ import { Practice } from './Practice'
 import './study.css'
 
 type Props = WorkspaceActions & {
+  covered?: boolean
   initial: string
   ask: (task: Task) => void
   source?: Note
@@ -136,6 +137,8 @@ function DeckRow({
   )
 }
 
+// A stable ref callback: it runs when the heading mounts, never on a render.
+const arrive = (heading: HTMLElement | null) => heading?.focus({ preventScroll: true })
 function firstSession(notes: Note[], initial: string) {
   const note = initial && notes.find((n) => n.id === initial && !n.trashed)
   if (!note) return
@@ -143,7 +146,7 @@ function firstSession(notes: Note[], initial: string) {
   if (set) return { items: set.items }
 }
 
-export function Study({ book, source, open, ask, initial, notify, safe }: Props) {
+export function Study({ book, covered, source, open, ask, initial, notify, safe }: Props) {
   const { notes } = book.state()
   const [session, start] = useState<Session | undefined>(() => firstSession(notes, initial))
   const [add, showAdd] = useState(false)
@@ -200,12 +203,23 @@ export function Study({ book, source, open, ask, initial, notify, safe }: Props)
       start(firstSession(book.state().notes, id))
     })
   }
+  const page = useRef<HTMLDivElement>(null)
+  // The page is centred. Pin its top before its height changes, or the tab
+  // just pressed would move away from the pointer.
+  function pin() {
+    page.current!.style.marginTop = getComputedStyle(page.current!).marginTop
+  }
+  useEffect(() => {
+    const unpin = () => page.current?.style.removeProperty('margin-top')
+    window.addEventListener('resize', unpin)
+    return () => window.removeEventListener('resize', unpin)
+  }, [])
   const newSet = () => showAdd(true)
   const hasDue = total > 0
   const count = total || missed
   const practice = () => start(dailySession(sets, hasDue ? 'due' : 'missed'))
   return (
-    <main className="study-view" aria-label="Study">
+    <main className="study-view" aria-label="Study" inert={covered}>
       {session ? (
         <Practice
           key={session.items[0].noteId + Boolean(session.daily)}
@@ -220,7 +234,7 @@ export function Study({ book, source, open, ask, initial, notify, safe }: Props)
             </button>
           </header>
           <div className="study-scroll">
-            <div className="study-library">
+            <div className="study-library" ref={page}>
               <div className="study-intro">
                 <Pond />
                 <div className="study-today">
@@ -231,7 +245,9 @@ export function Study({ book, source, open, ask, initial, notify, safe }: Props)
                       month: 'long',
                     })}
                   </time>
-                  <h1>Study</h1>
+                  <h1 ref={arrive} tabIndex={-1}>
+                    Study
+                  </h1>
                   {count > 0 ? (
                     <button className="button primary study-go" onClick={practice}>
                       {hasDue
@@ -240,10 +256,13 @@ export function Study({ book, source, open, ask, initial, notify, safe }: Props)
                       <ArrowRight />
                     </button>
                   ) : !sets.length ? (
-                    <button className="button primary study-go" onClick={newSet}>
-                      Make a set
-                      <ArrowRight />
-                    </button>
+                    <>
+                      <p>Turn a note into flashcards or a quiz, or write your own cards.</p>
+                      <button className="button primary study-go" onClick={newSet}>
+                        Make a set
+                        <ArrowRight />
+                      </button>
+                    </>
                   ) : (
                     <p>
                       {next
@@ -255,7 +274,7 @@ export function Study({ book, source, open, ask, initial, notify, safe }: Props)
               </div>
               {sets.length > 0 && (
                 <>
-                  <div className="study-filter">
+                  <div className="study-filter" onClickCapture={pin}>
                     {search ? (
                       <label className="study-search">
                         <Search size={16} />

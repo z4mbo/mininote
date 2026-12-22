@@ -761,7 +761,7 @@ try {
       await page.mouse.move(900, 170)
       if (name === 'scanOpen') await page.locator('.term summary').first().click()
       if (name.startsWith('scanDone')) {
-        await page.getByRole('button', { name: 'Link 4 notes' }).click()
+        await page.getByRole('button', { name: 'Create and link 4 notes' }).click()
         await page.locator('.connected-list').waitFor({ timeout: 4000 })
       }
     }

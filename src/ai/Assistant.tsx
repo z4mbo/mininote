@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowLeft,
   ArrowUp,
@@ -61,17 +61,20 @@ type Props = WorkspaceActions & {
   passage?: Passage | null
   selectedSource?: string
   note: Note
+  source: boolean
   selection: string
   highlight?: Range
   clip: () => void
   initial?: Task
   trail?: string[]
   pair?: string
-  vaultSearch?: boolean
+  /** When it was asked for, so that asking again opens it again. */
+  vaultSearch?: number
   clippings?: PassageSelection
   browseSaved: (value: PassageSelection) => void
   quiet?: boolean
   leaving?: boolean
+  alone: boolean
   close: () => void
   study: (id: string) => void
   graph: () => void
@@ -98,9 +101,14 @@ type CopyState = {
   context: string
   task: Task
 }
+// What was written but never sent, for as long as the app is open. Never stored.
+type Draft = { input: string; task?: Task; staged: string }
+const drafts = new Map<string, Draft>()
+
 export function Assistant({
   book,
   note,
+  source,
   selection,
   highlight,
   passage,
@@ -120,6 +128,7 @@ export function Assistant({
   close,
   quiet,
   leaving,
+  alone,
   locate,
 }: Props) {
   const [config, connect] = useState(currentConnection)
@@ -128,20 +137,28 @@ export function Assistant({
   const [reading, showReading] = useState<Reading | undefined>(clippings?.reading)
   const [purpose, setPurpose] = useState<Purpose>(clippings?.purpose ?? 'ask')
   const [access, join] = useState(false)
-  const [task, pick] = useState<Task | undefined>(initial)
+  const own = !pair && !trail && !clippings && !vaultSearch
+  const [draft] = useState(() => {
+    const kept = own ? drafts.get(note.id) : undefined
+    return !initial || kept?.task === initial ? kept : undefined
+  })
+  // Another way in has a field of its own. Words begun before it wait here.
+  const waiting = useRef(draft ? undefined : drafts.get(note.id))
+  const whole = (text: string) =>
+    [waiting.current?.input ?? '', text].filter((s) => s.trim()).join('\n\n')
+  const [task, pick] = useState<Task | undefined>(initial ?? draft?.task)
   const [template, setTemplate] = useState<Form>()
   const [scope, setScope] = useState<'selection' | 'note' | 'none'>(
     selection ? 'selection' : 'note',
   )
-  const [input, write] = useState(
-    clippings
-      ? clippings.reading.question
-      : pair
-        ? 'What connects these two notes? Use a specific detail from each.'
-        : trail
-          ? 'Write a short note connecting these pages. Use details from each and end with a question I could explore next.'
-          : '',
+  const [given] = useState(
+    pair
+      ? 'What connects these two notes? Use a specific detail from each.'
+      : trail
+        ? 'Write a short note connecting these pages. Use details from each and end with a question I could explore next.'
+        : '',
   )
+  const [input, write] = useState(clippings?.reading.question ?? (given || draft?.input || ''))
   const [amount, count] = useState(5)
   const [busy, working] = useState(false)
   const [error, warn] = useState('')
@@ -150,6 +167,18 @@ export function Assistant({
   const abort = useRef<AbortController | null>(null)
   const scroll = useRef<HTMLDivElement>(null)
   const field = useRef<HTMLTextAreaElement>(null)
+  const staged = useRef(draft?.staged ?? '')
+
+  // Kept at once, so another way in finds them as this one leaves.
+  const spent = !!result || !!manual || input === given || reading?.question === input.trim()
+  useLayoutEffect(() => {
+    const left =
+      input.trim() && !spent
+        ? { input: whole(input), task, staged: staged.current }
+        : waiting.current
+    if (left) drafts.set(note.id, left)
+    else drafts.delete(note.id)
+  })
 
   useEffect(() => {
     if (
@@ -244,11 +273,20 @@ export function Assistant({
     if (value.pattern.id === note.id) setScope('none')
     if (extras.includes(value.pattern.id)) attach(extras.filter((id) => id !== value.pattern.id))
   }
+  // Typed into the field, so undo takes it back. Another remark's question gives
+  // way to this one, and anything else the writer had begun stays above it.
   function consider(prompt: string) {
+    const area = field.current!
     setScope('note')
     dismiss(true)
-    write(prompt)
-    field.current?.focus({ preventScroll: true })
+    area.focus({ preventScroll: true })
+    const begun = area.value.endsWith(staged.current)
+      ? area.value.slice(0, area.value.length - staged.current.length)
+      : area.value
+    const text = (begun.trim() && !/\n\s*$/.test(begun) ? '\n\n' : '') + prompt
+    staged.current = prompt
+    area.setSelectionRange(begun.length, area.value.length)
+    if (!document.execCommand('insertText', false, text)) write(begun + text)
   }
   const local = !config && (chosen === 'scan' || practice)
   useEffect(
@@ -257,26 +295,51 @@ export function Assistant({
     },
     [],
   )
+  // Opened again before it was gone, it starts from what is selected now.
+  useEffect(() => setScope(selection ? 'selection' : 'note'), [selection])
+  // Someone who has already turned a page in here is not opening it.
+  const turned = useRef(false)
   useEffect(() => {
+    if (leaving) return
     scroll.current?.scrollTo(0, 0)
+    const area = field.current
     if (
-      !result &&
-      !manual &&
-      !(quiet && !task) &&
-      (!matchMedia('(pointer:coarse)').matches || task)
+      area &&
+      (task ||
+        // The first sentence of an empty note belongs on its page.
+        ((turned.current || (!quiet && note.text.trim())) &&
+          !matchMedia('(pointer:coarse)').matches))
+    ) {
+      area.focus({ preventScroll: true })
+      area.setSelectionRange(area.value.length, area.value.length)
+    }
+  }, [task, result, manual, recall, leaving])
+  // The field has gone, and focus with it. Someone writing on the page keeps it.
+  useLayoutEffect(() => {
+    if (
+      (busy || result || manual || recall || turned.current) &&
+      document.activeElement === document.body
     )
-      field.current?.focus({ preventScroll: true })
-  }, [task, result, manual])
+      scroll.current?.focus({ preventScroll: true })
+  }, [busy, result, manual, recall, task])
+  useEffect(() => {
+    if (vaultSearch) explore(true)
+  }, [vaultSearch])
   function choose(action?: Task) {
+    // What was never sent comes along to the first page.
+    const words = action ? '' : whole(spent ? '' : input)
+    if (!action) waiting.current = undefined
+    turned.current = true
     explore(false)
     showReading(undefined)
     setPurpose('ask')
     setTemplate(undefined)
     pick(action)
-    dismiss(false)
+    // Nor does it lead straight back to the command just left.
+    dismiss(!!words)
     setPrior(undefined)
     if (action === 'grammar' || action === 'scan') attach([])
-    write('')
+    write(words)
     review(undefined)
     paste(undefined)
     warn('')
@@ -309,6 +372,10 @@ export function Assistant({
     if (busy || staleForm) return
     warn('')
     const instruction = input.trim()
+    if (!config && !offline && !local) {
+      configure(true)
+      return
+    }
     if (needsInstruction) {
       field.current?.focus()
       return
@@ -355,10 +422,6 @@ export function Assistant({
         instruction,
         local: true,
       })
-      return
-    }
-    if (!config) {
-      configure(true)
       return
     }
     const data = {
@@ -448,6 +511,8 @@ export function Assistant({
     abort.current?.abort()
     abort.current = null
     working(false)
+    // The button just pressed is gone.
+    requestAnimationFrame(() => field.current?.focus({ preventScroll: true }))
   }
   const action = actions[chosen]
   const commands: { key: Task | 'vault'; icon: LucideIcon; name: string; hint: string }[] = [
@@ -461,18 +526,36 @@ export function Assistant({
       .filter((key) => key !== 'ask' && !(isTex(note.path) && key === 'scan'))
       .map((key) => ({ key, icon: icons[key], ...actions[key] })),
   ]
-  const matches = commands.filter((c) =>
-    c.name.toLowerCase().includes((slash ?? '').trim().toLowerCase()),
-  )
-  const menu = !task && !prior && (listed || slash !== undefined) && matches.length > 0
+  // "/quiz about effects" names a command, then says what to do with it.
+  const asked = (slash ?? '').trim().split(/\s+/)
+  const named = (words: number) => {
+    const name = asked.slice(0, words).join(' ').toLowerCase()
+    if (words < asked.length && name.length < 3) return []
+    return commands.filter((c) => c.name.toLowerCase().includes(name))
+  }
+  let size = asked.length
+  while (size > 1 && !named(size).length) size--
+  const matches = named(size)
+  const rest = asked.slice(matches.length ? size : 0).join(' ')
+  const menu = !task && !prior && !recall && (listed || slash !== undefined)
+  // In a very short window the list opens above the visible part, and typing
+  // brings the caret back into view first.
+  useEffect(() => {
+    if (!menu) return
+    const frame = requestAnimationFrame(() =>
+      scroll.current?.querySelector('.ai-commands button')?.scrollIntoView({ block: 'nearest' }),
+    )
+    return () => cancelAnimationFrame(frame)
+  }, [menu, matches.length])
+  const unknown = 'No command by that name. Remove the slash to ask a question.'
   function dropMenu() {
     list(false)
-    if (slash !== undefined) write('')
+    if (slash !== undefined) write(rest)
   }
   function start(key: Task | 'vault') {
     list(false)
     // What was already written becomes the instruction.
-    const kept = slash === undefined ? input : ''
+    const kept = slash === undefined ? input : rest
     if (key === 'vault') {
       explore(true)
       warn('')
@@ -497,14 +580,21 @@ export function Assistant({
         <ChevronRight size={14} />
       </button>
     ))
-  const disabled = busy || staleForm || needsInstruction || (menu && slash !== undefined)
+  // Without a connection the button opens that first, before asking for words.
+  const disabled =
+    busy ||
+    staleForm ||
+    (needsInstruction && (!!config || chosen === 'ask')) ||
+    (menu && slash !== undefined)
   return (
-    <aside
+    <div
+      role={alone || recall ? 'main' : 'complementary'}
       className={'assistant' + (recall ? ' recall-mode' : '')}
-      aria-label="Mininote AI"
+      aria-label="Assistant"
       inert={leaving}
       onKeyDown={(e) => {
-        if (recall && e.key === 'Escape' && !busy && !document.querySelector('dialog[open]')) {
+        const deeper = recall || result || manual
+        if (deeper && e.key === 'Escape' && !busy && !document.querySelector('dialog[open]')) {
           e.preventDefault()
           e.stopPropagation()
           if (result || manual) {
@@ -518,11 +608,33 @@ export function Assistant({
         }
       }}
     >
+      {(alone || recall) && (
+        <h1 className="sr-only">{recall ? book.state().vault.name : title(note.path)}</h1>
+      )}
+      <p className="sr-only" role="status">
+        {busy
+          ? 'Thinking…'
+          : result
+            ? 'Answer ready'
+            : manual
+              ? 'Prompt ready'
+              : !menu
+                ? ''
+                : !matches.length
+                  ? unknown
+                  : matches.length +
+                    (matches.length === 1 ? ' command. ' : ' commands. ') +
+                    (slash === undefined
+                      ? 'Arrows to browse.'
+                      : 'Enter for ' + matches[0].name + ', arrows to browse.')}
+      </p>
       <div className="ai-head">
         {(recall || task || result || manual) && !busy && (
-          <IconButton icon={ArrowLeft} label="All AI actions" onClick={() => choose()} />
+          <IconButton icon={ArrowLeft} label="All commands" onClick={() => choose()} />
         )}
-        <strong>{recall ? book.state().vault.name + ' · Mininote AI' : 'Mininote AI'}</strong>
+        <strong role="heading" aria-level={2}>
+          {recall ? book.state().vault.name + ' · Assistant' : 'Assistant'}
+        </strong>
         <IconButton
           icon={Settings2}
           label="AI connection"
@@ -530,9 +642,9 @@ export function Assistant({
           onClick={() => configure(true)}
         />
       </div>
-      <div className="ai-scroll" ref={scroll}>
+      <div className="ai-scroll" ref={scroll} tabIndex={-1}>
         {busy ? (
-          <div className="ai-busy" role="status">
+          <div className="ai-busy">
             <Ink busy />
             <h3>
               {chosen === 'scan'
@@ -603,10 +715,13 @@ export function Assistant({
                 show={show}
                 ask={consider}
                 locate={locate}
+                source={source}
+                hushed={menu}
                 leaving={leaving}
               >
                 <div className="ai-welcome">
                   <h3>Ask about your notes</h3>
+                  <p>There is nothing to remark on in this note yet.</p>
                 </div>
                 <div className="ai-actions">{choices(commands)}</div>
               </Marginalia>
@@ -639,13 +754,6 @@ export function Assistant({
               className="ai-form"
               onKeyDown={(e) => {
                 const target = e.target as HTMLElement
-                if (menu && e.key === 'Escape') {
-                  // Close the list, and leave the assistant open behind it.
-                  e.preventDefault()
-                  e.stopPropagation()
-                  dropMenu()
-                  field.current?.focus({ preventScroll: true })
-                }
                 if (!menu || !/^Arrow(Up|Down)$/.test(e.key) || target.closest('.popover')) return
                 e.preventDefault()
                 const rows = e.currentTarget.querySelectorAll<HTMLElement>('.ai-commands button')
@@ -682,10 +790,13 @@ export function Assistant({
                             : 'Ask, or type / for commands…'
                   }
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                    // Safari ends a composition before the Enter that ended it.
+                    const composing = e.nativeEvent.isComposing || e.keyCode === 229
+                    if (e.key === 'Enter' && !e.shiftKey && !composing) {
                       e.preventDefault()
-                      if (menu && slash !== undefined) start(matches[0].key)
-                      else if (!disabled) void run()
+                      if (menu && slash !== undefined) {
+                        if (matches.length) start(matches[0].key)
+                      } else if (!disabled) void run()
                     }
                   }}
                 />
@@ -776,7 +887,7 @@ export function Assistant({
               </div>
               {menu && (
                 <Popover className="ai-commands ai-actions" close={dropMenu}>
-                  {choices(matches, slash !== undefined)}
+                  {matches.length ? choices(matches, slash !== undefined) : <p>{unknown}</p>}
                 </Popover>
               )}
               {inferred && (
@@ -893,9 +1004,11 @@ export function Assistant({
                             : 'Only the attached text and instructions go to ') +
                           p.name +
                           ' when you submit. Review the result before saving.'
-                    : task || inferred
-                      ? 'Connect a model to send a request. You can review each change before saving.'
-                      : 'Remarks, flashcards and quizzes already work on this device.'}
+                    : input.trim() && slash === undefined
+                      ? 'Connect AI to send this. Your words stay here until you do.'
+                      : task
+                        ? 'Connect a model to send a request. You can review each change before saving.'
+                        : 'for questions, grammar and drafts. The rest works without it.'}
               </p>
             </div>
           </>
@@ -926,6 +1039,6 @@ export function Assistant({
         />
       )}
       {access && <Waitlist interest="ai" close={() => join(false)} />}
-    </aside>
+    </div>
   )
 }

@@ -342,12 +342,13 @@ export function NewNote({
             <select id="folder" value={folder} onChange={(e) => setFolder(e.target.value)}>
               {folders.map((p) => (
                 <option key={p} value={p}>
-                  {p || vault.name + ' · root'}
+                  {p || vault.name}
                   {p === (vault.defaultFolder ?? '') ? ' (default)' : ''}
                 </option>
               ))}
             </select>
           )}
+          {!custom && <ChevronDown size={13} />}
           <IconButton
             icon={custom ? X : FolderPlus}
             label={custom ? 'Choose existing folder' : 'New folder'}
@@ -402,6 +403,7 @@ export function NewNote({
             </optgroup>
             <option value="new">+ Create template…</option>
           </select>
+          <ChevronDown size={13} />
           <IconButton icon={Plus} label="Create template" onClick={newTemplate} />
         </div>
         {format !== '.tex' && (

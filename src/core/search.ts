@@ -66,7 +66,8 @@ function summary(text: string, offset: number) {
   const from = Math.max(start, at - 26)
   const newline = text.indexOf('\n', at)
   const to = Math.min(newline === -1 ? text.length : newline, from + 115)
-  const raw = text.slice(from, to)
+  // Start at a whole word.
+  const raw = text.slice(from, to).replace(from > start ? /^\S{0,20}\s+/ : '', '')
   const fragment = raw
     .replace(/^\s*(?:#{1,6}\s+|[-*+]\s+(?:\[[xX ]\]\s+)?|>\s?)/, '')
     .replace(/\[\[([^\[\]\n|]+)(?:\|([^\]\n]+))?\]\]/g, (_, name, alias) => alias || name)

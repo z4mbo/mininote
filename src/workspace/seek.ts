@@ -1,4 +1,4 @@
-import { literal } from '../core/markdown'
+import { literal, wordPattern } from '../core/markdown'
 import type { Note } from '../core/model'
 import { sections } from '../core/outline'
 
@@ -39,23 +39,45 @@ export function seek(scroller: HTMLElement, terms: string[]) {
     return
   }
 }
-// Compare visible text only. If a sentence occurs twice the heading is a
-// better destination than a guess. Each block retains its real DOM offsets.
-function unique(text: string, quote: string) {
-  const pos = text.indexOf(quote)
-  return pos >= 0 && pos === text.lastIndexOf(quote) ? pos : -1
+// If a sentence occurs twice the heading is a better destination than a guess.
+// `first` accepts whole words that appear again further down the page, and
+// prefers a line that says nothing else.
+const between = '\u2029'
+function search(text: string, pattern: RegExp, first: boolean) {
+  const hits = [...text.matchAll(pattern)]
+  const whole = (m: RegExpExecArray) =>
+    [text[m.index - 1], text[m.index + m[0].length]].every((c) => !c || /[\n\u2029]/.test(c))
+  return first ? (hits.find(whole) ?? hits[0]) : hits.length === 1 ? hits[0] : undefined
+}
+// Spaces may be a wrapped line. Only a quotation with lines spans two blocks.
+function phrase(quote: string, first: boolean) {
+  const words = first ? wordPattern(quote).source : literal(quote)
+  const spaces = (gap: string) => (gap.includes('\n') ? '\\s+' : '[^\\S' + between + ']+')
+  return new RegExp(words.replace(/\s+/g, spaces), 'gu')
+}
+// Source text keeps its marks and link targets between the words.
+function findSource(text: string, quote: string, first: boolean) {
+  const exact = search(text, phrase(quote, first), first)
+  const words = quote.match(/[\p{L}\p{N}]+/gu)
+  if (exact || !words) return exact?.index
+  const hidden = String.raw`\[\[[^\]\n]*[/|]|\]\([^)\n]*\)`
+  const gap = `(?:${hidden}|(?!${hidden})[^\\p{L}\\p{N}])*`
+  const edge = ['(?<![\\p{L}\\p{N}])', '(?![\\p{L}\\p{N}])']
+  return search(text, new RegExp(edge.join(words.join(gap)), 'gu'), first)?.index
 }
 
-// `first` accepts a phrase that appears again further down the page.
+// Compare visible text only. Each block retains its real DOM offsets.
 export function findQuote(scroller: Element, quote: string, first = false) {
   const prose = scroller.querySelector('.prose')
   if (!prose) return
-  const walk = document.createTreeWalker(prose, NodeFilter.SHOW_TEXT)
-  const parts: { start: number; node: Text }[] = []
+  const walk = document.createTreeWalker(prose, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT)
+  const parts: { start: number; node: Text; from: number }[] = []
   let node: Node | null
   let row: Element | null = null
   let text = ''
   while ((node = walk.nextNode())) {
+    if (node.nodeName === 'BR') text += '\n'
+    if (node.nodeType !== Node.TEXT_NODE) continue
     const parent = node.parentElement
     if (
       !parent ||
@@ -64,20 +86,25 @@ export function findQuote(scroller: Element, quote: string, first = false) {
     )
       continue
     const block = parent.closest('p,h1,h2,h3,h4,h5,h6,pre,td,th,li')
-    if (row !== block && text) text += '\n'
+    if (row !== block && text) text += between
     row = block
-    parts.push({ start: text.length, node: node as Text })
-    text += node.textContent
+    // An unnamed link shows its folders too. A quotation leaves them out.
+    const from =
+      parent.closest('.wiki-link') && !quote.includes('/')
+        ? node.textContent.lastIndexOf('/') + 1
+        : 0
+    parts.push({ start: text.length, node: node as Text, from })
+    text += node.textContent.slice(from)
   }
-  const key = quote.replace(/\n+/g, '\n')
-  const index = first ? text.indexOf(key) : unique(text, key)
-  if (index < 0) return
-  const head = parts.findLast((p) => p.start <= index)
-  const tail = parts.findLast((p) => p.start < index + key.length)
-  if (!head || !tail || index + key.length - tail.start > tail.node.length) return
+  const hit = search(text, phrase(quote, first), first)
+  if (!hit) return
+  const end = hit.index + hit[0].length
+  const head = parts.findLast((p) => p.start <= hit.index)
+  const tail = parts.findLast((p) => p.start < end)
+  if (!head || !tail) return
   const range = document.createRange()
-  range.setStart(head.node, index - head.start)
-  range.setEnd(tail.node, index + key.length - tail.start)
+  range.setStart(head.node, hit.index - head.start + head.from)
+  range.setEnd(tail.node, end - tail.start + tail.from)
   return range
 }
 
@@ -85,8 +112,8 @@ export function revealQuote(scroller: HTMLElement, quote: string, first = false)
   clearMatch()
   const source = scroller.querySelector<HTMLTextAreaElement>('textarea.source')
   if (source) {
-    const index = unique(source.value, quote)
-    if (index < 0) return false
+    const index = findSource(source.value, quote, first)
+    if (index === undefined) return false
     revealSource(scroller, source, index)
     return true
   }

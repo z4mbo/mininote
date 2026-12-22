@@ -1,12 +1,13 @@
 import { isMac } from '../ui'
 import { Ink } from '../ai/Ink'
+import type { Side } from './useSlide'
 import './leaves.css'
 
 type Props = {
   notes?: boolean
   ai?: boolean
   empty?: boolean
-  toggle?: { notes: () => void; ai: () => void }
+  toggle?: (side: Side) => void
   back?: () => void
 }
 const key = isMac ? '⌘' : 'Ctrl '
@@ -28,7 +29,7 @@ export function Corners({ notes = false, ai = false, empty, toggle, back }: Prop
         className="corner corner-notes"
         aria-label="Notes"
         aria-expanded={notes}
-        onClick={toggle?.notes}
+        onClick={() => toggle?.('notes')}
         tabIndex={still}
       >
         <svg
@@ -49,6 +50,7 @@ export function Corners({ notes = false, ai = false, empty, toggle, back }: Prop
       </button>
       {back ? (
         <button
+          key="back"
           type="button"
           className="corner corner-back"
           aria-label="Back to notes"
@@ -62,11 +64,12 @@ export function Corners({ notes = false, ai = false, empty, toggle, back }: Prop
       ) : (
         !empty && (
           <button
+            key="ai"
             type="button"
             className="corner corner-ai"
             aria-label="Assistant"
             aria-expanded={ai}
-            onClick={toggle?.ai}
+            onClick={() => toggle?.('ai')}
             tabIndex={still}
           >
             <Ink />

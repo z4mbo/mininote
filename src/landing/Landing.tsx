@@ -103,8 +103,8 @@ function TourPoster() {
         <img {...tourArt} alt="" />
         <span>Kyoto in spring</span>
         <p>
-          The city is quietest just before sunrise. Start along the canal, when the only sound is
-          water moving beneath the bridges.
+          The city is quietest just before sunrise. Start along the canal with a pocket notebook,
+          when the only sound is water moving beneath the bridges.
         </p>
       </div>
     </div>

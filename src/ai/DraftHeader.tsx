@@ -42,7 +42,7 @@ export function DraftHeader({
     }
   }, [name])
   return (
-    <header className="generated-head">
+    <div className="generated-head">
       {art && pattern?.cover && (
         <div className="generated-cover">
           <Artwork id={pattern.cover} y={pattern.coverY} />
@@ -64,7 +64,7 @@ export function DraftHeader({
           }
         }}
       />
-    </header>
+    </div>
   )
 }
 type Props = {
@@ -106,7 +106,7 @@ export function DraftTools({
         >
           {folders.map((p) => (
             <option key={p} value={p}>
-              {p || vault + ' · root'}
+              {p || vault + ' (top level)'}
             </option>
           ))}
         </select>

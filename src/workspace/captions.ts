@@ -21,9 +21,11 @@ type Caption = { left: number; top: number; max: number }
 let pencil: CanvasRenderingContext2D | null
 const cache = new Map<string, number>()
 function measure(text: string, origin: boolean, small: boolean, tag: boolean) {
-  const font = origin
-    ? (small ? '515 17px' : '515 23px') + ' "Newsreader Variable",serif'
-    : (tag ? '470 12px' : small ? '490 11.5px' : '490 13px') + ' "Inter Variable",sans-serif'
+  // As in graph.css.
+  const font = tag
+    ? '460 13px "Inter Variable",sans-serif'
+    : (origin ? (small ? '480 19px' : '480 25px') : small ? '440 14.5px' : '440 16px') +
+      ' "Newsreader Variable",serif'
   const key = font + ' ' + text
   let painted = cache.get(key)
   if (painted !== undefined) return painted
@@ -66,7 +68,7 @@ export function captions(nodes: Dot[], p: Projection) {
     if (x < -35 || y < -35 || x > p.width + 35 || y > p.height + 35) continue
     const origin = n.id === p.current
     const h = origin ? (small ? 12 : 15) : 10
-    const max = Math.min(p.width - 16, origin ? 260 : small ? 139 : 204)
+    const max = Math.min(p.width - 16, origin ? 260 : small ? 176 : 204)
     const w = Math.min(
       max / 2,
       Math.ceil(measure(n.name, origin, small, n.tag) * 0.5) + (origin ? 5 : 6),

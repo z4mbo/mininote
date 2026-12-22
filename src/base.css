@@ -89,6 +89,9 @@ body {
   margin: 0;
   min-width: 300px;
 }
+body:has(dialog[open]) {
+  overflow: hidden;
+}
 button,
 input,
 textarea,
@@ -224,11 +227,6 @@ kbd {
   width: 17px;
   height: 17px;
 }
-.button:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--canvas) 96%, var(--ink));
-  box-shadow: 0 2px 6px #15100812;
-  transform: translateY(-1px);
-}
 .button.primary {
   background: var(--ink);
   color: var(--paper);
@@ -237,10 +235,6 @@ kbd {
     inset 0 1px 0 #ffffff17,
     0 1px 2px #120e0915,
     0 3px 7px #120e090c;
-}
-.button.primary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--ink) 88%, var(--paper));
-  box-shadow: 0 3px 12px #15100824;
 }
 .button.quiet {
   box-shadow: none;
@@ -252,6 +246,24 @@ kbd {
   background: var(--danger);
   color: var(--paper);
   border-color: transparent;
+}
+/* The middle of this painting is bare sky. Its sun and pine stand on the right. */
+img[src$='/ink-small.webp'] {
+  object-position: 88% 50%;
+}
+/* On a touch screen a hover would stay behind after the tap. */
+@media (hover: hover) {
+  .button:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--canvas) 96%, var(--ink));
+    box-shadow: 0 2px 6px #15100812;
+  }
+  .button.primary:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--ink) 88%, var(--paper));
+    box-shadow: 0 3px 12px #15100824;
+  }
+  .button.danger-fill:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--danger) 88%, var(--ink));
+  }
 }
 .button:active:not(:disabled),
 .icon-button:active:not(:disabled) {
@@ -267,10 +279,15 @@ kbd {
   border-radius: 7px;
   flex-shrink: 0;
 }
-.icon-button:hover:not(:disabled),
 .icon-button.active {
   background: var(--hover);
   color: var(--ink);
+}
+@media (hover: hover) {
+  .icon-button:hover:not(:disabled) {
+    background: var(--hover);
+    color: var(--ink);
+  }
 }
 .action {
   display: flex;
@@ -300,15 +317,25 @@ kbd {
 .action.danger > svg {
   color: inherit;
 }
-.action:hover:not(:disabled),
 .action:focus-visible,
 .action.current {
   background: var(--hover);
   color: var(--ink);
 }
+@media (hover: hover) {
+  .action:hover:not(:disabled) {
+    background: var(--hover);
+    color: var(--ink);
+  }
+}
+/* A press answers at once, and its release fades. */
+.action:active:not(:disabled) {
+  background: var(--selected);
+  transition-duration: 0s;
+}
 .popover {
   position: absolute;
-  background: var(--canvas);
+  background: var(--leaf);
   border: 1px solid var(--line);
   border-radius: 13px;
   padding: 5px;
@@ -382,6 +409,43 @@ kbd {
 }
 .dialog-heading .icon-button:not(:hover) {
   background: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+/* A finger reaches further than the picture, and than a bare word. */
+@media (pointer: coarse) {
+  .icon-button,
+  .vault-switch,
+  .index-view,
+  .menu-save,
+  .offline-info button,
+  .about-link {
+    position: relative;
+  }
+  .icon-button::before,
+  .vault-switch::before,
+  .index-view::before,
+  .menu-save::before,
+  .offline-info button::before,
+  .about-link::before,
+  .segments button::before,
+  .map-filters button::before {
+    content: '';
+    position: absolute;
+    inset: 50% auto auto 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    translate: -50% -50%;
+  }
+  button.action.action,
+  .desk
+    :is(
+      .map-connect,
+      .map-summary button,
+      .graph-zoom button:not(.icon-button),
+      .study-from button,
+      .study-view > header > button
+    ) {
+    min-height: 44px;
+  }
 }
 /* Every way out is the same round button. */
 .icon-button[aria-label^='Close'] {
@@ -474,6 +538,40 @@ kbd {
     opacity: 0;
   }
 }
+@keyframes leave {
+  to {
+    opacity: 0;
+    translate: 0 4px;
+    scale: 0.99;
+  }
+}
+/* The copy a closed dialog or menu leaves behind, see leave() in ui.tsx. */
+.leaving,
+.leaving * {
+  pointer-events: none !important;
+}
+.leaving,
+.leaving :is(*, *::before, *::after),
+.leaving::before,
+.leaving::after {
+  animation: none !important;
+  transition: none !important;
+}
+.leaving.leaving {
+  animation: leave 0.12s var(--ease) forwards !important;
+}
+.dialog.leaving {
+  animation-duration: 0.16s !important;
+}
+.leaving::backdrop {
+  animation: fade 0.16s ease reverse forwards;
+}
+.dialog[data-swap]::backdrop {
+  animation: none;
+}
+.leaving[data-swap]::backdrop {
+  display: none;
+}
 @keyframes tilt {
   40% {
     transform: rotate(-12deg);
@@ -511,6 +609,72 @@ kbd {
   }
   .action {
     min-height: 39px;
+  }
+}
+@media (prefers-contrast: more) {
+  :root {
+    --secondary: #3d3f3a;
+    --muted: #4a4c46;
+    --faint: #696b64;
+    --border: #7f817a;
+    --line: #94968e;
+  }
+  :root[data-theme='dark'] {
+    --secondary: #dcded8;
+    --muted: #cbcdc6;
+    --faint: #a9aba4;
+    --border: #8b8d86;
+    --line: #74766f;
+  }
+  /* The desk has quiet inks of its own, set in leaves.css. */
+  :root:root:root .desk > :is(.sidebar, .assistant) {
+    --secondary: inherit;
+    --muted: inherit;
+    --faint: inherit;
+  }
+}
+/* Shadows and washes are dropped here, so edges and choices need a line. */
+@media (forced-colors: active) {
+  .popover,
+  .dialog,
+  .assistant .ai-composer,
+  .desk:is(.with-notes, .with-ai) > .work-area {
+    outline: 1px solid CanvasText;
+  }
+  :is(.workspace, .dialog)
+    :is(
+      [aria-current]:not([aria-current='false']),
+      [aria-selected='true'],
+      [aria-pressed='true'],
+      .ai-commands .current
+    ):not(:focus-visible) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  /* These are bare words with no room for a line inside. */
+  :is(.workspace, .dialog)
+    :is(.side-view[aria-current], .segments [aria-pressed='true']):not(:focus-visible) {
+    outline-offset: 2px;
+  }
+  .assistant .sparks mark {
+    background: none;
+    color: CanvasText;
+    text-decoration: underline;
+  }
+  /* Its ring is a shadow, and the active remark only a change of color. */
+  .desk .assistant .ai-composer:focus-within {
+    outline: 2px solid Highlight;
+  }
+  .desk .sparks article.near h4 {
+    text-decoration: underline;
+  }
+  .desk .sparks article::before {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+  .desk .sparks article.near::before {
+    background: Highlight;
+    width: 3px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

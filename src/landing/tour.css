@@ -5,7 +5,7 @@
 .demo-border .demo.workspace {
   --page: 630px;
   --gutter: 56px;
-  --editor-font: var(--sans);
+  --editor-font: var(--display);
   overflow: hidden;
 }
 .tour-book {
@@ -31,8 +31,8 @@
   margin-bottom: 9px;
 }
 .demo .tour-book .prose {
-  font-size: 15px;
-  line-height: 1.75;
+  font-size: 17.5px;
+  line-height: 1.6;
   color: var(--body);
   min-height: 0;
 }
@@ -211,7 +211,6 @@
   border-left: 1px solid var(--line);
   animation: side-in 0.55s var(--ease);
 }
-.tour-companion > div:first-child,
 .tour-choice,
 .tour-device,
 .tour-field,
@@ -223,13 +222,13 @@
   font-size: 13px;
   font-weight: 515;
 }
-.tour-companion > div:first-child > svg:last-child,
 .tour-choice > svg:last-child {
   margin-left: auto;
   color: var(--secondary);
 }
-.tour-companion > div:first-child .ink-symbol.thinking {
-  width: 21px;
+.tour-companion > strong {
+  font: 500 19px/24px var(--display);
+  letter-spacing: -0.02em;
 }
 .tour-companion h3 {
   margin-top: 42px;
@@ -540,6 +539,24 @@
 }
 .tour-pond .deck-row .deck-name strong {
   font-size: clamp(20px, 3cqw, 25px);
+}
+/* The desk, the sheet slid aside on it, and the assistant beside, as in the app. */
+@container (width > 660px) {
+  .demo .tour-ai {
+    position: relative;
+    background: var(--desk);
+  }
+  .demo .tour-ai .work-area {
+    position: static;
+    margin: 8px;
+    border-radius: 14px;
+    box-shadow: var(--sheet-shadow);
+    overflow: clip;
+  }
+  .demo .tour-companion {
+    background: none;
+    border: 0;
+  }
 }
 @container (max-width:660px) {
   .demo .tour-pond {
@@ -887,7 +904,7 @@
     margin-bottom: -64px;
   }
   .demo .tour-book .prose {
-    font-size: 13px;
+    font-size: 15px;
   }
   .demo .tour-book .paper {
     width: calc(100% - 62px);

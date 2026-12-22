@@ -1,7 +1,7 @@
 /* An index at the front of the notebook. Names do the work, and every
    control that is not a name waits until it is wanted. */
 .sidebar {
-  --wash: color-mix(in srgb, var(--ink) 8%, transparent);
+  --row: 34px;
   font-variant-numeric: tabular-nums;
 }
 .side-head {
@@ -48,20 +48,20 @@
 }
 .side-place,
 .side-day > button:last-child {
-  height: 34px;
+  height: var(--row);
   border-radius: 7px;
-  font: 440 16px/1.2 var(--display);
+  font: 440 16px/var(--row) var(--display);
   letter-spacing: -0.012em;
   color: var(--body);
 }
 .side-place {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   flex: 1;
   padding: 0 10px;
 }
 .side-place kbd,
-.side-day > button:last-child {
+.side-day small {
   font: 450 12px/1 var(--sans);
   letter-spacing: 0;
   color: var(--muted);
@@ -75,11 +75,23 @@
 .side-day > button:last-child {
   padding: 0 10px;
 }
-:is(.side-place, .side-day > button:last-child, .index-view, .side-view):hover {
-  color: var(--ink);
+@media (hover: hover) {
+  :is(.side-place, .index-view, .side-view):hover,
+  .side-day > button:hover > small {
+    color: var(--ink);
+  }
+  :is(.side-place, .side-row):hover {
+    background: var(--hover);
+  }
 }
-.side-place:hover {
-  background: var(--hover);
+/* What has a ground darkens it under a finger, and bare words give a little. */
+.side-place:active,
+.side-row:active {
+  background: var(--selected);
+  transition-duration: 0s;
+}
+:is(.vault-switch, .side-day > button:last-child, .index-view, .side-view):active {
+  transform: scale(0.97);
 }
 
 .index-head {
@@ -108,7 +120,6 @@
 }
 .sidebar .side-menu {
   width: 196px;
-  background: var(--leaf);
   border-color: transparent;
   border-radius: 14px;
 }
@@ -140,14 +151,16 @@
   align-items: center;
   min-width: 0;
 }
+/* Numbers and hints in another type stand on the line the name stands on. */
 .side-row {
   position: relative;
+  align-items: baseline;
   width: 100%;
-  height: 34px;
+  height: var(--row);
   gap: 8px;
   padding: 0 10px;
   border-radius: 7px;
-  font: 420 16px/1.3 var(--display);
+  font: 420 16px/var(--row) var(--display);
   letter-spacing: -0.01em;
   color: var(--body);
   text-align: left;
@@ -161,10 +174,10 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.side-row:hover {
-  background: var(--hover);
+.side-row > :is(svg, .note-stamp) {
+  align-self: center;
 }
-/* The open page is a stroke in the margin and a breath of wash. */
+/* The open page is a stroke in the margin and a flat wash. */
 .side-row::before {
   content: '';
   position: absolute;
@@ -177,11 +190,12 @@
   scale: 1 0;
   transition: scale 0.5s var(--spring);
 }
-.side-row.selected,
-.side-row.selected:hover {
+.side-row.selected {
   color: var(--ink);
   font-weight: 520;
-  background: linear-gradient(90deg, var(--wash), transparent 94%);
+}
+.side-row.selected:not(:active) {
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
 }
 .side-row.selected::before {
   scale: 1;
@@ -258,6 +272,28 @@
   width: 1px;
   background: color-mix(in srgb, var(--ink) 13%, transparent);
 }
+/* Only the folder a person opens or closes unfolds. The rest are just there. */
+.folding {
+  height: 0;
+  margin-bottom: 0;
+  overflow-y: clip;
+}
+@supports (interpolate-size: allow-keywords) {
+  .unfolding,
+  .folding {
+    interpolate-size: allow-keywords;
+    overflow-y: clip;
+    transition:
+      height 0.34s var(--ease),
+      margin 0.34s var(--ease);
+  }
+  @starting-style {
+    .unfolding {
+      height: 0;
+      margin-bottom: 0;
+    }
+  }
+}
 .folder-tree > .folder-branch + :not(.folder-branch) {
   position: relative;
   margin-top: 25px;
@@ -292,7 +328,7 @@
 .pin[aria-pressed='true'] svg {
   fill: currentColor;
 }
-.index-content h3 {
+.index-content h2 {
   display: flex;
   align-items: center;
   height: 29px;
@@ -301,7 +337,7 @@
   font: 500 12px/1.3 var(--sans);
   color: var(--muted);
 }
-.index-content section:first-child h3 {
+.index-content section:first-child h2 {
   margin-top: 0;
 }
 
@@ -336,12 +372,16 @@
   object-fit: cover;
   transition: transform 0.55s var(--ease);
 }
-button:hover > .note-stamp img {
-  transform: scale(1.09);
+@media (hover: hover) {
+  button:hover > .note-stamp img {
+    transform: scale(1.09);
+  }
 }
 .row-recent {
+  align-items: center;
   height: 54px;
   gap: 12px;
+  line-height: 1.3;
 }
 .row-recent .note-stamp {
   width: 34px;
@@ -443,16 +483,14 @@ button:hover > .note-stamp img {
   .note-line > .pin {
     right: -3px;
     width: 44px;
-    height: 43px;
+    height: 44px;
     opacity: 1;
   }
   .note-line:has(.pin) > .note-row {
     padding-right: 46px;
   }
-  .side-row,
-  .side-place,
-  .side-day > button:last-child {
-    height: 43px;
+  .sidebar {
+    --row: 44px;
   }
   .side-row,
   .side-place {
@@ -465,7 +503,7 @@ button:hover > .note-stamp img {
   .row-recent {
     height: 58px;
   }
-  .side-day > button:last-child {
+  .side-day small {
     font-size: 13px;
   }
   .side-footer {
@@ -485,11 +523,30 @@ button:hover > .note-stamp img {
   }
 }
 @media (max-height: 620px) {
-  .side-head {
-    height: 60px;
-  }
   .index-head {
     margin-top: 6px;
+  }
+}
+/* A very short window, as at 400% zoom. The index scrolls as one, and its
+   head stays so no name runs beneath the corner. */
+@media (max-height: 420px) {
+  .workspace.desk > .sidebar {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .side-head {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    background: var(--desk);
+  }
+  .side-nav {
+    flex: none;
+    overflow: visible;
+    mask-image: none;
+  }
+  .side-footer .side-menu {
+    max-height: calc(100dvh - 120px);
   }
 }
 .workspace {
@@ -498,5 +555,16 @@ button:hover > .note-stamp img {
 @container writing (min-width: 761px) {
   .workspace .paper {
     transition: translate 0.42s var(--ease);
+  }
+}
+/* Between two open panels the sheet narrows but the window does not. The
+   margins give way first, so the words keep their lines as it slides. */
+@container writing (min-width: 1000px) {
+  .workspace.desk .paper {
+    --squeezed: min(var(--page), 100% - 76px);
+    width: var(--squeezed);
+  }
+  .workspace.desk.wide .paper {
+    width: max(var(--squeezed), 100% - var(--gutter) * 2);
   }
 }

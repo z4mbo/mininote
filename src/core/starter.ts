@@ -5,7 +5,7 @@ export function starterNotes() {
   const notes = [
     makeNote(
       'Travel/Kyoto in spring.md',
-      `The city is quietest just before sunrise. Start along the canal, when the only sound is water moving beneath the bridges.
+      `The city is quietest just before sunrise. Start along the canal with a pocket notebook, when the only sound is water moving beneath the bridges.
 
 ## A slow morning
 
@@ -25,7 +25,7 @@ Meter for the shadows and let the sky go pale. *Portra forgives almost everythin
 
 ## Things to bring
 
-A pocket notebook, a roll of Portra 400, and the small camera from my [[Packing list]]. Walk slowly and gather a few frames for [[Travel photography]].
+A roll of Portra 400 and the small camera from my [[Packing list]]. Walk slowly and gather a few frames for [[Travel photography]].
 
 #travel #japan`,
       { favorite: true, cover: 'kyoto' },
@@ -114,7 +114,7 @@ Type two opening brackets to link a note, like [[Ideas]]. Open the outline to se
 
 ## Keep your files
 
-Open Notes, then the vault menu to choose a folder, create a vault or export a Markdown archive. Sync and AI are opt-in. Use the Graph view to explore your connections.`,
+The notebook in the left corner holds your notes, Graph and Study. The knot in the right corner opens the assistant. On a touch screen, slide the page sideways. Choose the notebook’s name to open a folder, create a vault or export a Markdown archive. Sync and AI are opt-in.`,
     ),
   ]
   const covers: Record<string, string> = {

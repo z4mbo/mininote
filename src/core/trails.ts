@@ -80,16 +80,53 @@ export function pathsFrom(graph: NoteGraph, start: string) {
   }
 }
 
+// An innermost pair of marks at the edges of words, or a code span to leave as
+// it is. `2 * 3 * 4` and `my_var_name` are the writer's own characters.
+const emphasis =
+  /(\x60+).*?[^\x60]\1(?!\x60)|(?<!\\|[\p{L}\p{N}](?=_))(([*_~])\3{0,2})(?=\S)((?:(?!\3).|(?<=[\p{L}\p{N}])_(?=[\p{L}\p{N}]))+)(?<=\S)\2(?<!_(?=[\p{L}\p{N}]))/gu
 export function plain(text: string) {
-  return text
-    .replace(/^\s*(?:#+\s+|[-*] (?:\[[x ]\]\s*)?|> )/, '')
+  let old,
+    bare = text
+      .replace(/^\s*(?:#+\s+|[-*] (?:\[[x ]\]\s*)?|> )/, '')
+      .replace(/!\[\[[^\]\n]*\]\]|!\[[^\]\n]*\]\((?:[^()\n]|\([^()\n]*\))*\)/g, '')
+      .replace(
+        /\[\[([^\]\n[]+)\]\]/g,
+        (_, value: string) => value.split('|').at(-1)?.split('/').at(-1) ?? '',
+      )
+      .replace(/\[([^\]\n[]+)\]\((?:[^()\n]|\([^()\n]*\))*\)/g, '$1')
+  do {
+    old = bare
+    bare = old.replace(emphasis, (all, tick, _marks, _mark, inside) => (tick ? all : inside))
+  } while (bare !== old)
+  return bare
     .replace(
-      /\[\[([^\]\n[]+)\]\]/g,
-      (_, value: string) => value.split('|').at(-1)?.split('/').at(-1) ?? '',
+      /(\x60+)(.*?[^\x60])\1(?!\x60)|\\([!-/:-@[-\x60{-~])/g,
+      (_, _tick, code, sign) => code ?? sign,
     )
-    .replace(/\[([^\]\n[]+)\]\([^\n)]*\)/g, '$1')
-    .replace(/[*_\x60~]+/g, '')
     .replace(/\s+/g, ' ')
+}
+
+// Rows of prose, with a sentence that was wrapped by hand put back together. A
+// short line before a capital stands alone, as in jottings or a poem.
+export function unwrap(text: string) {
+  const alone = /^\s*(?:#|\[[^\]]+\]:|\x60{3}|~{3}|(?:[-_*=]\s*){3,}$)|^[\s\0]*$/
+  const opens = /^(?:>|[-*+]\s|\d{1,9}[.)]\s)/
+  const table = (row: string) => row.replace(/\[\[[^\]\n]*\]\]/g, '').includes('|')
+  const rows: string[] = []
+  let last = ''
+  for (const row of text.split(/\r?\n/)) {
+    const words = row.replace(/^\s*>/.test(last) ? /^[\s>]+/ : /^\s+/, '')
+    if (
+      (/^(?:\p{Ll}|\0+[^\0])/u.test(words) || (last.length > 55 && last.length < 100)) &&
+      ![last, words].some((line) => alone.test(line) || table(line)) &&
+      !opens.test(words) &&
+      !/(?: {2}|\\)$/.test(last)
+    )
+      rows.push(rows.pop() + ' ' + words)
+    else rows.push(row)
+    last = row
+  }
+  return rows
 }
 
 // Show the line where the real link lives, even when walking a backlink.
@@ -110,18 +147,15 @@ export function mention(graph: NoteGraph, a: Note, b: Note) {
 }
 
 export function fragment(text: string, start: number, end: number) {
-  const line =
-    text
-      .slice(Math.max(start - 240, 0), start)
-      .split(/\r?\n/)
-      .at(-1) ?? ''
-  const rest = text.slice(end, end + 240).split(/\r?\n/)[0]
-  let before = plain(line).trimStart(),
-    after = plain(rest).trimEnd()
+  // Emphasis can open on one side of the link and close on the other.
+  const marker = 'MininoteLink'
+  const row = unwrap(
+    text.slice(Math.max(start - 240, 0), start) + marker + text.slice(end, end + 240),
+  ).find((line) => line.includes(marker))!
+  let [before, after = ''] = plain(row).trim().split(marker)
   // Prefer one complete sentence over the trailing half of the previous
   // thought. Keep the link as a single word even if its title has punctuation.
   if (typeof Intl.Segmenter === 'function') {
-    const marker = 'MininoteLink'
     const complete = before + marker + after
     const sentences = new Intl.Segmenter(undefined, { granularity: 'sentence' }).segment(complete)
     const sentence = sentences.containing(before.length)

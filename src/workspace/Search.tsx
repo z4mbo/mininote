@@ -63,10 +63,14 @@ function Preview({
     .map((l) => l.trim())
     .filter(Boolean)
     .slice(0, 12)
+  // The dialog lies outside the workspace, which holds the chosen typeface.
+  const face = document
+    .querySelector<HTMLElement>('.workspace')
+    ?.style.getPropertyValue('--editor-font')
   return (
     <article className={'peek-note' + (note.cover ? ' with-art' : '')}>
       {note.cover && (
-        <div className="peek-art">
+        <div className={'peek-art ' + note.cover}>
           <Artwork id={note.cover} y={note.coverY} />
         </div>
       )}
@@ -77,7 +81,10 @@ function Preview({
         </time>
       </div>
       <h3>{emphasize(title(note.path), match)}</h3>
-      <div className="peek-excerpt">
+      <div
+        className="peek-excerpt"
+        style={face === 'var(--display)' ? undefined : { fontFamily: face, fontSize: 13.5 }}
+      >
         {!lines.length && <p className="peek-blank">Blank page</p>}
         {isTex(note.path) ? (
           <pre>{emphasize(text, match)}</pre>
@@ -85,7 +92,9 @@ function Preview({
           lines.map((line, i) => {
             const heading = /^#{1,6}\s+/.test(line)
             const task = /^[-*+] \[([xX ])\] /.exec(line)
-            const plain = line.replace(/^(?:#{1,6}\s+|[-*+] \[.\] |>\s?)/, '').replace(/\*\*/g, '')
+            const plain = line
+              .replace(/^(?:#{1,6}\s+|[-*+] \[.\] |>\s?)/, '')
+              .replace(/\*\*|\*(\S(?:[^*]*\S)?)\*/g, '$1')
             return (
               <p key={i} className={heading ? 'peek-heading' : task ? 'peek-task' : ''}>
                 {task && (
@@ -200,7 +209,9 @@ export function Search({ book, open, show, create, firstCommands, state, run }: 
     input.current?.focus()
   }
   const header = !query.trim()
-    ? 'Recently edited'
+    ? results.length
+      ? 'Recently edited'
+      : ''
     : found.length > 60
       ? 'Top 60 matches'
       : results.length

@@ -23,7 +23,7 @@ The block picker shows a small example of every choice. Use the arrow keys to br
 
 ## Start with one page
 
-- **[Build a second brain](https://mininote.imbored.fun/uses/second-brain)** · Select a phrase and link it to a new note. Graph → Paths shows the sentences connecting two pages. Graph → Find connections compares titles and shared phrases locally. Review an unlinked mention in context, choose the exact Markdown or ask AI about both notes.
+- **[Build a second brain](https://mininote.imbored.fun/uses/second-brain)** · Select a phrase and link it to a new note. Graph → Paths shows the sentences connecting two notes. Graph → Related notes compares titles and shared phrases locally. Review an unlinked mention in context, choose the exact Markdown or ask AI about both notes.
 - **[Learn something](https://mininote.imbored.fun/uses/study-notes)** · Make a quiz, review due cards and turn mistakes into flashcards. Save sets as Markdown. Open the source passage if an answer surprises you.
 - **[Keep a journal](https://mininote.imbored.fun/uses/daily-journal)** · Choose a date in Calendar and give entries their own template. Link a day from anywhere with `[[2026-04-04]]`.
 - **[Plan a day](https://mininote.imbored.fun/uses/daily-notes)** · Pick Today in Notes to open that date’s page. Search for `has:todo` to find unfinished lists.
@@ -77,7 +77,7 @@ In **Create a note → Use a template**, choose a starter or one of your Markdow
 
 In **Fix grammar**, check **Review attached text** to see what the provider will receive with your instructions. Mininote replaces recognized frontmatter, comments, links, code and math with numbered markers on your device. This is a formatting safeguard. Check the preview for anything sensitive before sending. If the reply drops, repeats or reorders a marker, the edit stops. Use the up and down arrows to move between edits, Space to keep or skip a change, and **Preview** to read the result. Applying a revision leaves the previous note in version history.
 
-Choose **Ask AI → AI connection** to pick a way to work.
+Open the assistant and choose **AI connection** to pick a way to work.
 
 - **My chat** prepares a prompt you can inspect. Choose a favorite chat or decide each time. Copy the prompt, paste it into your chat and bring the reply back to review. Opening a chat sends no note text in its URL.
 - **ChatGPT via Codex** is available under **My chat** on desktop. Install a recent [Codex CLI](https://developers.openai.com/codex/cli/) and use `codex login` with ChatGPT on that machine. Connecting checks the sign-in and an ephemeral writing session without a model request. Submitting a prompt counts toward your plan.
@@ -95,7 +95,7 @@ Use Command in place of Ctrl on macOS. Press `Ctrl P` to find a command, or type
 | Switch Markdown source · Insert equation       | `Ctrl Shift E` · `Ctrl /`                   |
 | Link selected words · Preview a link · Open it | `Ctrl Shift K` · `Alt Enter` · `Ctrl Enter` |
 | Save passage as note                           | `Ctrl Alt H`                                |
-| Graph · Find connections                       | `Ctrl G` · `Ctrl Shift G`                   |
+| Graph · Related notes                          | `Ctrl G` · `Ctrl Shift G`                   |
 | Outline and backlinks                          | `Ctrl Alt O`                                |
 | Study · Calendar                               | `Ctrl Shift L` · `Ctrl Alt D`               |
 | Ask AI · Ask your vault                        | `Ctrl J` · `Ctrl Shift J`                   |

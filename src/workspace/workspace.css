@@ -49,8 +49,8 @@
   width: 26px;
 }
 .starred svg {
-  fill: #e9ba62;
-  color: #d9a64c;
+  fill: var(--accent-fg);
+  color: var(--accent-fg);
   stroke-width: 1.5;
   animation: tilt 0.38s var(--ease);
 }
@@ -66,6 +66,7 @@
   flex: 1;
   scroll-padding-top: 20px;
   min-width: 0;
+  outline: none;
   scrollbar-gutter: stable both-edges;
 }
 .paper {
@@ -197,6 +198,8 @@
 }
 .toast {
   position: absolute;
+  /* It lies over controls for a moment and must not take their taps. */
+  pointer-events: none;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -215,6 +218,9 @@
   box-shadow: var(--shadow);
   padding: 10px 15px;
   animation: fade 0.16s ease;
+}
+.toast button {
+  pointer-events: auto;
 }
 .trash-row {
   display: flex;
@@ -368,6 +374,7 @@
   width: 132px;
   height: 24px;
   background: linear-gradient(var(--border) 0 0) center / 100% 1.5px no-repeat;
+  border-radius: 6px;
   cursor: grab;
 }
 .preference input[type='range']::-webkit-slider-thumb {
@@ -394,11 +401,11 @@
 .preference input[type='range']:active::-moz-range-thumb {
   scale: 1.25;
 }
-.preference input[type='range']:focus-visible {
+.preference input:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
-  border-radius: 6px;
 }
+/* Off is an outline with a small bead. On, the bead grows and the track fills. */
 .preference input[role='switch'] {
   appearance: none;
   display: flex;
@@ -406,14 +413,17 @@
   width: 38px;
   height: 22px;
   padding: 2px;
-  background: color-mix(in srgb, var(--ink) 24%, transparent);
+  box-shadow: inset 0 0 0 1.5px var(--muted);
   border-radius: 20px;
   cursor: pointer;
   margin: 0;
-  transition: background 0.3s;
+  transition:
+    background 0.3s,
+    box-shadow 0.3s;
 }
 .preference input[role='switch']:checked {
   background: var(--ink);
+  box-shadow: inset 0 0 0 1.5px var(--ink);
 }
 .preference input[role='switch']:active::after {
   width: 22px;
@@ -424,21 +434,34 @@
 .preference input[role='switch']:after {
   content: '';
   display: block;
-  background: var(--leaf);
+  background: var(--muted);
   width: 18px;
   height: 18px;
   border-radius: 9px;
-  box-shadow: 0 1px 3px #0003;
+  scale: 0.68;
   transition:
+    background 0.3s,
     transform 0.45s var(--spring),
+    scale 0.45s var(--spring),
     translate 0.2s,
     width 0.2s var(--ease);
 }
-:root[data-theme='dark'] .preference input[role='switch']:not(:checked):after {
-  background: var(--secondary);
-}
 .preference input[role='switch']:checked:after {
+  background: var(--leaf);
+  scale: 1;
   transform: translateX(16px);
+}
+@media (forced-colors: active) {
+  .preference input:is([role='switch'], [type='range']) {
+    appearance: auto;
+  }
+  .preference input[role='switch']:after {
+    content: none;
+  }
+  /* A small picture of each theme, so it keeps its colors. */
+  .theme-desk {
+    forced-color-adjust: none;
+  }
 }
 .preferences .action {
   min-height: 38px;
@@ -453,6 +476,11 @@
   gap: 6px;
   align-items: center;
   margin: 15px 0 0;
+}
+@media (pointer: coarse) {
+  .about-link {
+    margin-top: 27px;
+  }
 }
 .segments {
   gap: 20px;
@@ -514,10 +542,12 @@
   .history-buttons {
     display: none;
   }
-  .paper,
+  .paper {
+    width: min(var(--page), 100% - 44px);
+    padding-top: 35px;
+  }
   .wide .paper {
     width: calc(100% - 44px);
-    padding-top: 35px;
   }
   .paper.has-cover {
     padding-top: 9px;

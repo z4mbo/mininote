@@ -48,10 +48,13 @@
 .study-scroll {
   flex: 1;
   min-height: 0;
-  overflow: auto;
+  /* The pond ripples past the edge. Sideways belongs to the finger that moves the sheet. */
+  overflow: hidden auto;
   overscroll-behavior: contain;
   padding: 0 24px;
   scrollbar-width: thin;
+  display: flex;
+  flex-direction: column;
 }
 .study-view .button.primary {
   box-shadow: none;
@@ -72,6 +75,11 @@
   width: min(100%, 734px);
   margin: clamp(10px, 4.2svh, 78px) auto max(56px, env(safe-area-inset-bottom));
   animation: arrive 0.36s var(--ease);
+}
+/* Centred while it fits, a little above the middle. Longer lists scroll. */
+.study-library {
+  margin-block: auto;
+  padding-block: 10px max(56px, 9svh);
 }
 .study-intro {
   display: flex;
@@ -105,8 +113,9 @@
 }
 .study-today h1 {
   font: 440 clamp(64px, 6.6cqw, 86px)/0.95 var(--display);
-  letter-spacing: -0.065em;
-  margin: 19px 0 25px -3px;
+  letter-spacing: -0.035em;
+  margin: 19px 0 25px -0.035em;
+  outline: none;
 }
 .study-today p,
 .study-empty,
@@ -122,6 +131,9 @@
 }
 .study-today p {
   min-height: 43px;
+}
+.study-today p + .study-go {
+  margin-top: 20px;
 }
 .study-today .study-go {
   pointer-events: auto;
@@ -273,6 +285,9 @@
   padding: 24px 0;
   text-align: left;
   gap: 27px;
+}
+.deck-start:active {
+  transform: scale(0.985);
 }
 .deck-name {
   flex: 1;
@@ -441,9 +456,6 @@
   transform: translateX(3px);
 }
 @container (max-width:720px) {
-  .study-library {
-    margin-top: 16px;
-  }
   .study-intro {
     min-height: clamp(210px, 54cqw, 268px);
   }
@@ -453,7 +465,7 @@
   }
   .study-today h1 {
     font-size: clamp(52px, 10.2cqw, 68px);
-    margin: 17px 0 18px -1px;
+    margin: 17px 0 18px -0.035em;
   }
   .study-today time {
     font-size: 12px;
@@ -756,7 +768,7 @@
 }
 .card-back {
   transform: rotateX(180deg) translateZ(0.2px);
-  background: var(--canvas);
+  background: var(--paper);
 }
 .card-back > span:not(.sr-only) {
   font-size: clamp(24px, 3.3cqw, 36px);
@@ -847,12 +859,10 @@
   font-weight: 520;
   transition:
     background 0.23s,
-    transform 0.28s var(--ease),
     border-color 0.3s;
 }
 .score-row button:hover {
   background: var(--hover);
-  transform: translateY(-2px);
   border-color: var(--faint);
 }
 .score-row button:first-child {
@@ -951,8 +961,10 @@
   overflow-wrap: anywhere;
   transition:
     background 0.3s,
-    transform 0.25s var(--ease),
     border-color 0.26s;
+}
+.choice > span {
+  transition: transform 0.25s var(--ease);
 }
 .choice > span:first-child {
   flex: none;
@@ -976,6 +988,9 @@
 }
 .choice:not(:disabled):hover {
   background: var(--sidebar);
+}
+/* The box itself stays put, or it slips from under a pointer on its edge and flickers. */
+.choice:not(:disabled):hover > span {
   transform: translateX(3px);
 }
 .choice:disabled {

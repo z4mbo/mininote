@@ -11,6 +11,7 @@ export async function buildWorker(dist) {
     'grain.svg',
     'hero.webp',
     'kyoto.webp',
+    'site/spring-wide.webp',
     'dusk.webp',
     'icon-192.png',
     'icon-512.png',

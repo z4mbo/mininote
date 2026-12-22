@@ -28,7 +28,7 @@ test('search and commands keep focus, preserve the note query and change views',
   await expect(commands).toHaveValue('graph')
   await expect(page.getByRole('option', { selected: true })).toContainText('Open graph')
   await commands.press('ArrowDown')
-  await expect(page.getByRole('option', { selected: true })).toContainText('Find connections')
+  await expect(page.getByRole('option', { selected: true })).toContainText('Related notes')
   await commands.press('ArrowUp')
   await commands.press('Enter')
   await expect(page.locator('.graph-canvas')).toBeVisible()

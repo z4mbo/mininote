@@ -26,8 +26,10 @@ import './graph.css'
 type GraphProps = {
   notes: Note[]
   current?: Note
+  covered?: boolean
   open: (id: string) => void
   close: () => void
+  create?: () => void
   suggest?: () => void
   write?: (notes: Note[]) => void
   link?: (source: Note, text: string) => void
@@ -35,6 +37,8 @@ type GraphProps = {
 type Point = { x: number; y: number }
 type Camera = Point & { zoom: number }
 const start: Camera = { x: 0, y: 0, zoom: 1 }
+// A stable ref callback: it runs when the heading mounts, never on a render.
+const arrive = (heading: HTMLElement | null) => heading?.focus({ preventScroll: true })
 function excerpt(note: Note) {
   return note.text
     .replace(/^---\r?\n[\s\S]*?\n---\s*/, '')
@@ -43,6 +47,14 @@ function excerpt(note: Note) {
     .trim()
     .replace(/\s+/g, ' ')
     .slice(0, 170)
+}
+/** A name hides the lines behind it, and a wedge back into its dot, where a line
+ * on its way under the name would show as a crumb. */
+function nameplate({ left, top }: { left: number; top: number }) {
+  const corners = ['0 0', '100% 0', '100% calc(100% + 3px)', '0 calc(100% + 3px)']
+  const side = top > 0 ? 1 : top < 0 ? 3 : left < 0 ? 2 : 4
+  corners.splice(side, 0, `calc(50% - ${left}px) calc(50% - ${top}px)`)
+  return 'polygon(' + corners.join() + ')'
 }
 function magnify(view: Camera, amount: number, anchor = { x: 0, y: 0 }) {
   const zoom = Math.max(0.4, Math.min(5, amount))
@@ -61,7 +73,17 @@ function offset(el: HTMLElement, x: number, y: number) {
   const box = el.getBoundingClientRect()
   return { x: x - box.left - box.width / 2, y: y - box.top - box.height / 2 }
 }
-export function Graph({ notes, current, open, close, suggest, link, write }: GraphProps) {
+export function Graph({
+  notes,
+  current,
+  covered,
+  open,
+  close,
+  create,
+  suggest,
+  link,
+  write,
+}: GraphProps) {
   const [showTags, setShowTags] = useState(false)
   const [local, setLocal] = useState(false)
   const [query, setQuery] = useState('')
@@ -357,9 +379,10 @@ export function Graph({ notes, current, open, close, suggest, link, write }: Gra
     dense: graph.dense,
   })
   return (
-    <section
+    <main
       className={'graph-view' + (tracing ? ' tracing' : '') + (to ? ' route-open' : '')}
       aria-label="Graph view"
+      inert={covered}
       onKeyDown={(e) => {
         if (e.key === 'Escape' && !e.defaultPrevented) {
           e.preventDefault()
@@ -372,7 +395,9 @@ export function Graph({ notes, current, open, close, suggest, link, write }: Gra
         {tracing && (
           <IconButton icon={ArrowLeft} size={19} label="Back to graph" onClick={rewind} />
         )}
-        <h2>Graph</h2>
+        <h1 ref={arrive} tabIndex={-1}>
+          Graph
+        </h1>
         <span>
           {shown} {shown === 1 ? 'note' : 'notes'} · {links} {links === 1 ? 'link' : 'links'}
         </span>
@@ -420,7 +445,7 @@ export function Graph({ notes, current, open, close, suggest, link, write }: Gra
             autoComplete="off"
             maxLength={180}
             onFocus={() => expand(true)}
-            placeholder={tracing ? (changing ? 'Start at…' : 'Destination') : 'Find a note'}
+            placeholder={tracing ? (changing ? 'Start at…' : 'End at…') : 'Find a note'}
             value={query}
             onChange={(e) => {
               setQuery(e.target.value)
@@ -503,7 +528,9 @@ export function Graph({ notes, current, open, close, suggest, link, write }: Gra
           role="group"
           inert={!!to}
           aria-label="Connected notes"
-          className={'graph-canvas' + (selected ? ' has-selection' : '')}
+          className={
+            'graph-canvas' + (selected ? ' has-selection' : '') + (graph.dense ? ' dense' : '')
+          }
           onPointerDown={down}
           onPointerMove={move}
           onPointerUp={release}
@@ -607,7 +634,8 @@ export function Graph({ notes, current, open, close, suggest, link, write }: Gra
                   style={
                     {
                       '--dot': radius * 2 + 'px',
-                      '--delay': Math.min(i * 17, 240) + 'ms',
+                      // The open note first, and its lines run out to the others.
+                      '--delay': (origin ? 0 : 60 + Math.min(i * 10, 180)) + 'ms',
                       left: x,
                       top: y,
                     } as CSSProperties
@@ -628,6 +656,7 @@ export function Graph({ notes, current, open, close, suggest, link, write }: Gra
                         top: 'calc(50% + ' + display.top + 'px)',
                         transform: 'translate(-50%,-50%)',
                         maxWidth: display.max,
+                        clipPath: nameplate(display),
                       }}
                     >
                       {n.name}
@@ -637,10 +666,15 @@ export function Graph({ notes, current, open, close, suggest, link, write }: Gra
               )
             })}
         </div>
-        {!to && !listOpen && (!nodes.length || (text && !matches.size)) && (
+        {!!size.width && !to && !listOpen && (!nodes.length || (text && !matches.size)) && (
           <div className="graph-empty">
             <Waypoints size={26} />
             {text ? 'No matching notes' : 'Create a note to start your graph'}
+            {!text && create && (
+              <button className="button primary" onClick={create}>
+                <Plus /> New note
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -713,7 +747,7 @@ export function Graph({ notes, current, open, close, suggest, link, write }: Gra
               {current && suggest && (
                 <button className="map-connect" onClick={suggest}>
                   <Ink />
-                  Find connections
+                  Related notes
                 </button>
               )}
             </>
@@ -735,6 +769,6 @@ export function Graph({ notes, current, open, close, suggest, link, write }: Gra
           </div>
         </div>
       )}
-    </section>
+    </main>
   )
 }

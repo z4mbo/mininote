@@ -309,10 +309,10 @@ export function Connected({
       <p>
         {plan.added.length
           ? plan.added.length +
-            (plan.added.length === 1 ? ' new page in ' : ' new pages in ') +
+            (plan.added.length === 1 ? ' new note in ' : ' new notes in ') +
             newFolder +
             '.'
-          : 'Linked to existing pages.'}{' '}
+          : 'Linked to existing notes.'}{' '}
         The original words stay in your note.
       </p>
       <div className="connected-list" onMouseLeave={() => set(-1)}>

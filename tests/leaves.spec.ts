@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { body, button, start, title } from './helpers'
+import { body, button, find, newNote, start, title, write } from './helpers'
 
 const notes = (page: Page) => button(page, 'Notes')
 const assistant = (page: Page) => button(page, 'Assistant')
@@ -139,6 +139,210 @@ test('a finger carries the sheet both ways, and a short pull lets it fall back',
   await expect(page.locator('.workspace')).not.toHaveAttribute('data-sliding')
 })
 
+test('a finger works the wide sheet of a tablet on its side', async ({ page }) => {
+  await page.setViewportSize({ width: 1180, height: 820 })
+  await start(page)
+  await drag(page, 500, 620, false)
+  expect(await edge(page)).toBeGreaterThan(90)
+  expect(await edge(page)).toBeLessThan(125)
+  await page.locator('.workspace').dispatchEvent('pointercancel', { pointerId: 7, isPrimary: true })
+  await expect.poll(() => edge(page)).toBe(0)
+  await drag(page, 500, 760)
+  await expect.poll(() => edge(page)).toBe(292)
+  await drag(page, 900, 640)
+  await expect.poll(() => edge(page)).toBe(0)
+  await drag(page, 700, 420)
+  await expanded(page, false, true)
+  await drag(page, 300, 560)
+  await expanded(page, false, false)
+})
+
+test('a sheet caught on its way stays under the finger', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await start(page)
+  const [before, after] = await page.evaluate(async () => {
+    const desk = document.querySelector('.workspace')!
+    const at = () => document.querySelector('.work-area')!.getBoundingClientRect().x
+    const send = (type: string, clientX: number) =>
+      desk.dispatchEvent(
+        new PointerEvent(type, {
+          pointerId: 7,
+          pointerType: 'touch',
+          isPrimary: true,
+          bubbles: true,
+          clientX,
+          clientY: 420,
+        }),
+      )
+    document.querySelector<HTMLElement>('.corner-notes')!.click()
+    while (at() < 60) await new Promise((done) => requestAnimationFrame(done))
+    send('pointerdown', 330)
+    const before = at()
+    send('pointermove', 318)
+    return [before, at()]
+  })
+  expect(before).toBeLessThan(300)
+  expect(Math.abs(after - before)).toBeLessThan(2)
+})
+
+test('a finger can start on code that has nowhere to scroll', async ({ browser, baseURL }) => {
+  test.skip(browser.browserType().name() !== 'chromium', 'Real touches need its protocol.')
+  const context = await browser.newContext({
+    baseURL,
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    serviceWorkers: 'block',
+  })
+  const page = await context.newPage()
+  await start(page)
+  await newNote(page, 'Snippets')
+  const long = 'wide '.repeat(40)
+  await write(page, '```\nshort\n```\n\n```\n' + long + '\n```')
+  await page.keyboard.press('Control+Shift+e')
+  const finger = await context.newCDPSession(page)
+  const touch = (type: string, x?: number, y?: number) =>
+    finger.send('Input.dispatchTouchEvent', {
+      type: type as 'touchStart',
+      touchPoints: x === undefined ? [] : [{ x, y: y! }],
+    })
+  for (const [index, moved] of [
+    [0, 120],
+    [1, 0],
+  ]) {
+    const box = (await page.locator('.paper pre').nth(index).boundingBox())!
+    const y = box.y + box.height / 2
+    await touch('touchStart', 120, y)
+    for (let x = 130; x <= 250; x += 10) await touch('touchMove', x, y)
+    await expect.poll(async () => Math.abs((await edge(page)) - moved) < 12).toBe(true)
+    await touch('touchEnd')
+    if (moved) await page.keyboard.press('Escape')
+    await expect.poll(() => edge(page)).toBe(0)
+  }
+  await context.close()
+})
+
+test('a tap right after a swipe still counts', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await start(page)
+  await assistant(page).click()
+  await expect.poll(() => edge(page)).toBe(-364)
+  await drag(page, 100, 330)
+  await notes(page).evaluate((e: HTMLElement) => {
+    e.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }))
+    e.click()
+  })
+  await expect(notes(page)).toHaveAttribute('aria-expanded', 'true')
+})
+
+test('a short pull on the assistant keeps what it made', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await start(page)
+  await page.keyboard.press('Control+p')
+  await page.getByLabel('Search commands').fill('quiz')
+  await page.keyboard.press('Enter')
+  await button(page, 'Create practice set').click()
+  await expect(page.locator('.ai-deck')).toBeVisible()
+  await drag(page, 100, 155, false)
+  await page.locator('.workspace').dispatchEvent('pointercancel', { pointerId: 7, isPrimary: true })
+  await expect(page.locator('.workspace')).not.toHaveAttribute('data-sliding')
+  await expect.poll(() => edge(page)).toBe(-364)
+  await expect(page.locator('.ai-deck')).toBeVisible()
+})
+
+test('a covered page is out of reach, and a smaller window keeps one leaf', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await start(page)
+  await notes(page).click()
+  await assistant(page).click()
+  await expect(page.locator('.work-area')).not.toHaveAttribute('inert')
+  await page.setViewportSize({ width: 1100, height: 900 })
+  await expanded(page, false, true)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(page.locator('.work-area')).toHaveAttribute('inert')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.work-area')).not.toHaveAttribute('inert')
+  await notes(page).click()
+  // The index is what the window is about now.
+  await expect(page.locator('.sidebar')).toHaveRole('main')
+  await expect(page.locator('.sidebar h1')).toHaveText('Notes')
+  await body(page).evaluate((e) => e.focus())
+  await expect(body(page)).not.toBeFocused()
+  expect(await page.locator('.workspace').evaluate((e) => e.scrollLeft)).toBe(0)
+})
+
+test('a shortcut from the text gives the caret back', async ({ page }) => {
+  await start(page)
+  for (const width of [1440, 700]) {
+    await page.setViewportSize({ width, height: 900 })
+    await body(page).locator('p').first().click()
+    await page.keyboard.press('End')
+    for (const key of ['Control+BracketRight', 'Control+BracketLeft']) {
+      await page.keyboard.press(key)
+      await expect(body(page)).not.toBeFocused()
+      await page.keyboard.press(key)
+      await expect(body(page)).toBeFocused()
+    }
+    await page.keyboard.type('at ' + width)
+    await expect(body(page).locator('p').first()).toHaveText(new RegExp('^The city.+at ' + width))
+  }
+})
+
+test('a passage in hand stays with its own note', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await start(page)
+  await notes(page).click()
+  await page.locator('.sidebar').getByRole('button', { name: 'Ideas' }).click()
+  await expect(title(page)).toHaveValue('Ideas')
+  await body(page).locator('p').first().dblclick()
+  await page.keyboard.press('Control+BracketRight')
+  await expect(page.locator('.ai-context').first()).toContainText('Selection')
+  await page.keyboard.press('Control+Alt+BracketLeft')
+  await expect(title(page)).toHaveValue('Kyoto in spring')
+  await expect(page.locator('.ai-context').first()).toContainText('Kyoto in spring')
+})
+
+test('on a phone the note menu fits, and the corners step aside while reading', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await start(page)
+  await button(page, 'Note options').click()
+  const menu = (await page.locator('.note-menu').boundingBox())!
+  expect(menu.x).toBeGreaterThanOrEqual(0)
+  expect(menu.x + menu.width).toBeLessThanOrEqual(320)
+  await page.keyboard.press('Escape')
+
+  await page.mouse.move(160, 400)
+  await page.mouse.wheel(0, 200)
+  await expect(notes(page)).toHaveCSS('opacity', '0')
+  await expect(assistant(page)).toHaveCSS('opacity', '0')
+  await page.mouse.wheel(0, -20)
+  await expect(notes(page)).toHaveCSS('opacity', '1')
+  await page.mouse.wheel(0, 120)
+  await expect(notes(page)).toHaveCSS('opacity', '0')
+  await page.mouse.wheel(0, 9999)
+  await expect(notes(page)).toHaveCSS('opacity', '1')
+})
+
+test('the corners stay in sight when the app turns to a place, not the reader', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await start(page)
+  await newNote(page, 'Harbour')
+  await write(page, 'A line.\n\n'.repeat(60) + 'The lighthouse.\n\n' + 'A line.\n\n'.repeat(60))
+  await (await find(page, 'packing')).first().click()
+  await expect(title(page)).toHaveValue('Packing list')
+  await (await find(page, 'lighthouse')).first().click()
+  const top = () => page.locator('.document-scroll').evaluate((e) => e.scrollTop)
+  await expect.poll(top).toBeGreaterThan(900)
+  await expect(page.locator('.workspace')).not.toHaveAttribute('data-reading')
+  await page.mouse.move(195, 420)
+  await page.mouse.wheel(0, 200)
+  await expect(page.locator('.workspace')).toHaveAttribute('data-reading')
+})
+
 test('a sideways trackpad swipe opens one leaf, and up and down never does', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await start(page)
@@ -170,14 +374,15 @@ test('the margin quotes the vault, lights the passage and stages a question', as
   await expect(sparks).toHaveCount(3)
   await expect(sparks.first()).toContainText('Bring the pocket notebook from Travel photography.')
   await expect(page.locator('.spark-thread')).toHaveCSS('opacity', '1')
-  await button(page, 'Continue this thought').click()
-  await expect(page.getByLabel('AI instructions')).toHaveValue(/getting lost\.”$/)
+  await button(page, 'Ask how to continue').click()
+  await expect(page.getByLabel('AI instructions')).toHaveValue(/for getting lost\.”$/)
   await expect(page.getByLabel('AI instructions')).toBeFocused()
   await button(page, 'Link these notes').click()
-  await expect(page.getByRole('dialog', { name: 'Find connections' })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Related notes' })).toBeVisible()
   await page.keyboard.press('Escape')
   await sparks.first().getByRole('button', { name: 'Open' }).click()
   await expect(title(page)).toHaveValue('Evening walk')
+  await expanded(page, false, true)
 })
 
 test('the thread answers from both ends, on the page and in the margin', async ({ page }) => {
@@ -186,27 +391,30 @@ test('the thread answers from both ends, on the page and in the margin', async (
   await assistant(page).click()
   const sparks = page.locator('.sparks article')
   await expect(page.locator('.spark-thread')).toHaveCSS('opacity', '1')
-  await expect(sparks.nth(2)).toHaveClass('near')
+  // It opens on what another note shares, not on what the page already says.
+  await expect(sparks.first()).toHaveClass('near')
   const line = () => page.locator('.spark-thread path').getAttribute('d')
   await page.mouse.move(700, 20)
   await page.waitForTimeout(1200) // the sheet and the line come to rest
-  const quote = await line()
+  const open = await line()
 
   const task = body(page).getByText('Walk the Philosopher’s Path', { exact: true })
   // An open task must not look done once its words are highlighted.
   await expect(task).toHaveCSS('text-decoration-line', 'none')
   await task.hover({ position: { x: 24, y: 12 } })
   await expect(sparks.nth(1)).toHaveClass('near')
-  await expect.poll(line).not.toBe(quote)
-  await sparks.nth(2).hover()
-  await expect(sparks.nth(2)).toHaveClass('near')
-  await expect.poll(line).toBe(quote)
+  await expect.poll(line).not.toBe(open)
+  await sparks.first().hover()
+  await expect(sparks.first()).toHaveClass('near')
+  await expect.poll(line).toBe(open)
 
   await task.click({ position: { x: 24, y: 12 } })
   await expect(sparks.nth(1)).toHaveClass('near')
 
-  // The first remark cites words below the fold. Picking it brings them up.
-  const words = body(page).getByText('A pocket notebook')
+  // Picking a remark whose words have gone by brings them back.
+  const words = body(page).getByText('with a pocket notebook')
+  await page.locator('.document-scroll').evaluate((e) => e.scrollTo(0, e.scrollHeight))
+  await expect(words).not.toBeInViewport()
   await sparks.first().getByTitle('Show on the page').click()
   await expect(words).toBeInViewport()
   await expect(sparks.first()).toHaveClass('near')
@@ -233,7 +441,7 @@ test('a slash lists the commands, narrows them, and keeps what was written', asy
   await page.keyboard.press('Enter')
   await expect(page.locator('.ai-welcome h3')).toHaveText('Generate a quiz')
   await expect(field).toHaveValue('')
-  await button(page, 'All AI actions').click()
+  await button(page, 'All commands').click()
   await field.fill('A walk along the canal')
   await button(page, 'Commands').click()
   await rows.filter({ hasText: 'Create a note' }).click()
@@ -251,12 +459,12 @@ test('a finger can star the open page from the index', async ({ browser, baseURL
   await start(page)
   await notes(page).tap()
   const shelf = page.locator('.sidebar')
-  const star = (name: string) => shelf.getByRole('button', { name, exact: true })
-  await expect(star('Remove favorite')).toHaveCSS('opacity', /^[01]$/)
-  await star('Remove favorite').tap()
-  await expect(star('Add favorite')).toHaveAttribute('aria-pressed', 'false')
-  await star('Add favorite').tap()
-  await expect(star('Remove favorite')).toHaveAttribute('aria-pressed', 'true')
+  const star = shelf.getByRole('button', { name: 'Favorite', exact: true })
+  await expect(star).toHaveCSS('opacity', /^[01]$/)
+  await star.tap()
+  await expect(star).toHaveAttribute('aria-pressed', 'false')
+  await star.tap()
+  await expect(star).toHaveAttribute('aria-pressed', 'true')
   await context.close()
 })
 
@@ -284,10 +492,43 @@ test('graph and study are sheets on the same desk, with one way back', async ({ 
     await shelf.getByRole('button', { name, exact: true }).last().click()
     await expect(page.locator(view)).toBeVisible()
     await expect(notes(page)).toHaveAttribute('aria-expanded', 'true')
+    await expect(page).toHaveTitle(name + ' — Mininote')
   }
   await button(page, 'Back to notes').click()
   await expect(body(page)).toBeVisible()
+  await expect(page).toHaveTitle('Kyoto in spring — Mininote')
   await button(page, 'More').click()
   await button(page, 'Trash').click()
   await expect(page.getByRole('dialog', { name: 'Trash' })).toBeVisible()
+})
+
+test('a view is laid over the page, never over an empty desk', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await start(page)
+  for (const key of ['Control+g', 'Control+Shift+l']) {
+    await page.evaluate(() => {
+      const seen = ((globalThis as unknown as { seen: number[] }).seen = [] as number[])
+      const look = () => {
+        // How much of the desk the page or the view hides in this frame.
+        seen.push(
+          Math.max(
+            ...[...document.querySelectorAll('.work-area, .graph-view, .study-view')].map((e) => {
+              const { visibility, opacity } = getComputedStyle(e)
+              return e.clientWidth && visibility === 'visible' ? Number(opacity) : 0
+            }),
+          ),
+        )
+        if (seen.length < 60) requestAnimationFrame(look)
+      }
+      look()
+    })
+    await page.keyboard.press(key)
+    await expect(page.locator(key === 'Control+g' ? '.graph-view' : '.study-view')).toBeVisible()
+    await expect(page.locator('.work-area')).toBeHidden()
+    expect(
+      await page.evaluate(() => Math.min(...(globalThis as unknown as { seen: number[] }).seen)),
+    ).toBeGreaterThan(0.9)
+    await page.keyboard.press('Escape')
+    await expect(body(page)).toBeVisible()
+  }
 })

@@ -295,7 +295,7 @@ export default function Outline({
         {!entries.length && (
           <p>
             {inbound
-              ? 'Link to this note from another page and the sentence will appear here.'
+              ? 'Link to this note from another note and the sentence will appear here.'
               : isTex(note.path)
                 ? 'Wiki links are available in Markdown notes.'
                 : 'Type [[ to link a note while writing.'}
@@ -305,7 +305,7 @@ export default function Outline({
       <div className="outline-foot">
         {!isTex(note.path) && (
           <button onClick={discover}>
-            <Ink /> Find connections
+            <Ink /> Related notes
           </button>
         )}
         <IconButton label="Open graph" icon={Network} size={17} onClick={graph} />

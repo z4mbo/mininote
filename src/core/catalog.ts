@@ -23,6 +23,8 @@ export const washes = [
 ]
 export const collection: Painting[] = [...original, ...washes, ...prints]
 export function coverUrl(id: string, thumb = false) {
-  if (original.some((a) => a.id === id)) return '/' + (id === 'ink' ? 'hero' : id) + '.webp'
-  if (prints.some((a) => a.id === id)) return '/art/' + id + (thumb ? '-small' : '') + '.webp'
+  const own = original.some((a) => a.id === id)
+  if (!own && !prints.some((a) => a.id === id)) return
+  if (thumb) return '/art/' + id + '-small.webp'
+  return own ? '/' + (id === 'ink' ? 'hero' : id) + '.webp' : '/art/' + id + '.webp'
 }

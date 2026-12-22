@@ -13,7 +13,7 @@ const lines = [
     'Kyoto in spring',
     'kyoto',
     'A slow morning',
-    'The city is quietest just before sunrise. Start along the canal, when the only sound is water moving beneath the bridges.',
+    'The city is quietest just before sunrise. Start along the canal with a pocket notebook, when the only sound is water moving beneath the bridges.',
     'Walk the canal at first light.',
   ],
   [

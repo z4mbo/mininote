@@ -108,7 +108,8 @@ export function Recall({
       if (!controller.signal.aborted) {
         type(query)
         show({ question: query, found, selected: found.slice(0, 3).map((e) => e.note.id) })
-        field.current?.blur()
+        // The passages take focus, so a phone puts its keyboard away.
+        root.current?.closest<HTMLElement>('.ai-scroll')?.focus({ preventScroll: true })
         root.current?.querySelector('.recall-reading')?.scrollTo(0, 0)
       }
     } catch (error) {
@@ -216,7 +217,8 @@ export function Recall({
             aria-label="Ask your vault"
             enterKeyHint={saved ? 'done' : 'search'}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.nativeEvent.isComposing && !e.shiftKey) {
+              const composing = e.nativeEvent.isComposing || e.keyCode === 229
+              if (e.key === 'Enter' && !composing && !e.shiftKey) {
                 e.preventDefault()
                 if (saved) field.current?.blur()
                 else if (!looking) void search(question)

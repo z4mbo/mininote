@@ -27,7 +27,9 @@ export async function encodeImage(file: File) {
   const source = file.type.startsWith('image/')
     ? file
     : file.slice(0, file.size, imageMime(file.name))
-  const bitmap = await createImageBitmap(source)
+  const bitmap = await createImageBitmap(source).catch(() => {
+    throw new Error('This picture could not be read. Try choosing it again.')
+  })
   try {
     if (bitmap.width * bitmap.height > 64000000)
       throw new Error('This image is too large to preview.')

@@ -180,7 +180,7 @@ export default function Clipping({ book, quote, close, saved }: Props) {
               >
                 {folders.map((f) => (
                   <option key={f} value={f}>
-                    {f || vault.name + ' · root'}
+                    {f || vault.name + ' (top level)'}
                   </option>
                 ))}
                 <option value=":new">New folder…</option>

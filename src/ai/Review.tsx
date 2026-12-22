@@ -130,7 +130,7 @@ export function Review({
       <select value={directory} onChange={(e) => setDirectory(e.target.value)}>
         {folders.map((p) => (
           <option key={p} value={p}>
-            {p || vault.name + ' · root'}
+            {p || vault.name + ' (top level)'}
           </option>
         ))}
       </select>
@@ -334,10 +334,10 @@ export function Review({
             }))}
             focus={focused}
           />
-          <h3>Connect ideas</h3>
+          <h3>Find connections</h3>
           <p>
             {review.local ? 'Found on this device.' : 'Drafts from your AI provider.'} Open a
-            suggestion to review the page before you link it.
+            suggestion to review the note before you link it.
           </p>
           {folder}
           {review.passage === null ? (
@@ -371,7 +371,7 @@ export function Review({
               {plan.added.length > 0
                 ? (plan.inline || plan.appended ? ' · ' : '') +
                   plan.added.length +
-                  (plan.added.length === 1 ? ' new file' : ' new files')
+                  (plan.added.length === 1 ? ' new note' : ' new notes')
                 : ''}
             </p>
           )}
@@ -536,7 +536,10 @@ export function Review({
           {plan ? (
             <>
               <Link2 />
-              Link {plan.links.length || ''} {plan.links.length === 1 ? 'note' : 'notes'}
+              {plan.added.length > 0 && plan.added.length === plan.links.length
+                ? 'Create and link '
+                : 'Link '}
+              {plan.links.length || ''} {plan.links.length === 1 ? 'note' : 'notes'}
             </>
           ) : deck ? (
             <>

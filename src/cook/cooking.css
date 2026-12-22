@@ -3,7 +3,6 @@
   width: 964px;
   max-height: 94dvh;
   overflow: hidden;
-  background: var(--canvas);
 }
 .cook-dialog > .dialog-inside {
   padding: 0;
@@ -32,7 +31,7 @@
   min-width: 0;
 }
 .recipe-prep {
-  background: color-mix(in srgb, var(--sidebar) 70%, var(--canvas));
+  background: color-mix(in srgb, var(--ink) 2%, var(--leaf));
   border-right: 1px solid var(--line);
   padding: var(--cook-pad) calc(var(--cook-pad) * 0.84) 22px;
 }
@@ -218,8 +217,11 @@
   color: var(--secondary);
 }
 .recipe-tools .icon-button {
-  width: 39px;
-  height: 39px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--hover);
+  color: var(--ink);
 }
 .recipe-wake {
   font-size: 12px;
@@ -245,7 +247,6 @@
 .recipe-method {
   padding: 68px 0 22px;
   gap: 5px;
-  background: var(--canvas);
 }
 .recipe-start-steps,
 .recipe-back {
@@ -659,6 +660,10 @@
     height: 100%;
     width: 100%;
     object-fit: cover;
+  }
+  /* The page dims its cover at night. So does its recipe. */
+  :root[data-theme='dark'] .prep-portrait img:not([src*='/dusk']) {
+    filter: saturate(0.78) brightness(0.53) hue-rotate(-6deg);
   }
   @media (min-height: 755px) {
     .prep-portrait {

@@ -76,7 +76,7 @@ test.describe('offline browser editor', () => {
     expect(paths.some((path) => /^\/(?:api|s|app)\//.test(path))).toBe(false)
     expect(
       paths.every((path) =>
-        /^\/(?:assets\/|art\/|[\w.-]+\.(?:png|svg|webp|webmanifest|html)$)/.test(path),
+        /^\/(?:assets\/|art\/|site\/|[\w.-]+\.(?:png|svg|webp|webmanifest|html)$)/.test(path),
       ),
     ).toBe(true)
     await context.setOffline(true)

@@ -23,6 +23,7 @@
 .assistant .ai-scroll {
   padding: 0 var(--gutter);
   scroll-padding: 28px 0 90px;
+  outline: none;
 }
 .assistant .ai-welcome {
   padding: clamp(27px, 6.2dvh, 85px) 0 18px;
@@ -67,7 +68,8 @@
 }
 .ai-sources .ai-context {
   border-radius: 6px;
-  max-width: calc(100% - 33px);
+  /* Attach and Commands stay on the same line. */
+  max-width: calc(100% - 64px);
   font-size: 12px;
   line-height: 1.42;
   white-space: nowrap;
@@ -443,17 +445,8 @@
   .assistant .ai-welcome h3 {
     font-size: 29px;
   }
-  .assistant .ai-composer textarea,
   .attach-search input {
     font-size: 16px;
-  }
-  .assistant .ai-head button,
-  .ai-sources .icon-button {
-    height: 34px;
-    width: 34px;
-  }
-  .ai-sources .ai-context {
-    max-width: calc(100% - 40px);
   }
   .term label {
     width: 36px;
@@ -497,7 +490,7 @@
   display: flex;
   flex-direction: column;
 }
-.desk .ai-scroll:has(> .ai-form) > * {
+.desk .assistant:not(.recall-mode) .ai-scroll > * {
   flex: none;
 }
 .desk .ai-scroll > .ai-form {
@@ -548,7 +541,7 @@
   display: flex;
   flex-direction: column;
   flex: 1 1 0 !important;
-  gap: 20px;
+  gap: clamp(30px, 5dvh, 52px);
   min-height: 170px;
   margin: 0 -8px 0 0;
   padding: 8px 8px 22px 0;
@@ -556,12 +549,19 @@
   overscroll-behavior: contain;
   scrollbar-width: none;
   mask-image: linear-gradient(to bottom, transparent, #000 8px calc(100% - 22px), transparent);
+  transition: opacity 0.2s;
+}
+.sparks.hushed {
+  opacity: 0;
 }
 .sparks article {
   position: relative;
   flex: none;
-  margin-block: auto;
   padding-left: 19px;
+}
+/* They keep together above the composer, with the one open space over them. */
+.sparks article:first-child {
+  margin-top: auto;
 }
 /* A pencil line down the margin, pressed harder beside the one at hand. */
 .sparks article::before {
@@ -614,6 +614,9 @@
   font: inherit;
   letter-spacing: inherit;
 }
+.sparks button:active {
+  opacity: 0.6;
+}
 .sparks p > button:focus-visible {
   outline-offset: -2px;
 }
@@ -654,12 +657,18 @@
   stroke-linecap: round;
   opacity: 0.85;
 }
-body:has(.desk[data-sliding]) .spark-thread {
+body:has(.desk[data-sliding]) .spark-thread,
+.spark-thread.hushed {
   opacity: 0 !important;
 }
-/* Every cited passage has a pencil line under it. The one at hand is washed. */
+/* It lets go before the words slide away. */
+.spark-thread.hushed {
+  transition-duration: 0.09s;
+}
+/* Every cited passage has a pencil line under it, grey as the remark's own at
+   rest. The one at hand is washed. In red it would read as misspelled. */
 ::highlight(mininote-cited) {
-  text-decoration: underline dotted color-mix(in srgb, var(--accent) 62%, transparent) 1.5px;
+  text-decoration: underline dotted var(--muted) 1.5px;
 }
 ::highlight(mininote-spark) {
   background-color: color-mix(in srgb, var(--accent) 15%, transparent);
@@ -680,11 +689,23 @@ body:has(.desk[data-sliding]) .spark-thread {
   background: var(--leaf);
   box-shadow: var(--stone);
   transform-origin: 30% bottom;
+  /* Above a keyboard it scrolls by itself, from its first row. */
+  max-height: max(120px, min(480px, 100dvh - 270px));
+  overflow: auto;
+  overscroll-behavior: contain;
 }
 .assistant .ai-commands button {
   border-radius: 13px;
 }
-.ai-commands button.current {
+.assistant .ai-actions button:active {
+  background: var(--selected);
+  transform: scale(0.985);
+}
+.assistant .ai-commands p {
+  margin: 0;
+  padding: 9px 11px;
+}
+.ai-commands:not(:focus-within) button.current {
   background: var(--hover);
 }
 
@@ -699,7 +720,7 @@ body:has(.desk[data-sliding]) .spark-thread {
 .desk .assistant .ai-composer:focus-within {
   box-shadow:
     var(--stone),
-    0 0 0 3.5px color-mix(in srgb, var(--accent) 17%, transparent);
+    0 0 0 1px color-mix(in srgb, var(--ink) 51%, transparent);
 }
 .desk .ai-composer textarea {
   min-height: 24px;
@@ -779,7 +800,34 @@ body:has(.desk[data-sliding]) .spark-thread {
     min-height: 40px;
     font-size: 14px;
   }
-  .sparks {
-    gap: 12px;
+  /* iOS zooms in on anything smaller, even a menu that is invisible. */
+  .desk .ai-composer textarea,
+  .assistant :is(.ai-context, .ai-count, .recall-row) select {
+    font-size: 16px;
+  }
+  .assistant .ai-head button,
+  .assistant .ai-composer :is(.icon-button, .send) {
+    width: 44px;
+    height: 44px;
+  }
+  .assistant .ai-composer .ai-context {
+    min-height: 44px;
+  }
+  .desk .ai-foot .ai-engine {
+    position: relative;
+  }
+  .desk .ai-foot .ai-engine::after {
+    content: '';
+    position: absolute;
+    inset: -12px -10px;
+  }
+  .assistant .ai-sources .ai-context {
+    max-width: calc(100% - 96px);
+  }
+}
+/* On the narrowest phones the name matters more than its icon. */
+@media (max-width: 380px) {
+  .desk .ai-composer label.ai-context svg:first-child {
+    display: none;
   }
 }

@@ -1,5 +1,5 @@
 import { Bell, Pause, Play, Timer, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { IconButton } from '../ui'
 import { type Duration, displayTime } from './recipe'
 
@@ -37,9 +37,18 @@ export function Clock({
       document.removeEventListener('visibilitychange', read)
     }
   }, [timer])
+  // Starting or ending a timer takes away the button just pressed.
+  const running = !!timer
+  const was = useRef(running)
+  const next = useRef<HTMLButtonElement>(null)
+  useLayoutEffect(() => {
+    if (was.current !== running && document.activeElement === document.body) next.current?.focus()
+    was.current = running
+  }, [running])
   if (!timer)
     return offer ? (
       <button
+        ref={next}
         className="recipe-start"
         aria-label={'Start timer for ' + offer.label}
         title="Visual countdown while the recipe is open"
@@ -59,6 +68,7 @@ export function Clock({
   return (
     <div className={'recipe-clock' + (!remaining ? ' complete' : '')}>
       <button
+        ref={next}
         className="timer-origin"
         aria-label={'Go to timer on step ' + (timer.step + 1)}
         onClick={() => jump(timer.step)}

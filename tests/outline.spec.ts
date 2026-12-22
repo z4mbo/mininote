@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { body, button, source, start, title, write } from './helpers'
+import { body, button, newNote, source, start, title, write } from './helpers'
 
 test('navigate sections in a long note and distinguish a heading from code', async ({ page }) => {
   await start(page)
@@ -73,7 +73,7 @@ test('follow incoming and outgoing links and open connections on a phone', async
   await expect(title(page)).toHaveValue('Kyoto in spring')
   await expect(body(page).getByRole('link', { name: 'Packing list' })).toBeInViewport()
   await page.keyboard.press('Control+Alt+o')
-  await button(page, 'Find connections').click()
+  await button(page, 'Related notes').click()
   await expect(page.locator('.related-spread')).toBeVisible()
   await expect(sheet).toHaveCount(0)
 })
@@ -99,4 +99,30 @@ test('TeX chapter navigation selects source without starting the typesetter', as
   ).toBe('\\section*{Dusk}')
   await expect(document).toHaveValue(original)
   await expect(page.locator('.print-empty')).toHaveCount(0)
+})
+
+test('Escape puts away what the editor has open, and only then leaves focus mode', async ({
+  page,
+}) => {
+  await start(page)
+  await newNote(page, 'Layers')
+  await body(page).click()
+  await page.keyboard.type('some words')
+  const focus = page.locator('.focus-mode')
+  for (const [keys, open] of [
+    [['Enter', '/'], '.suggestions'],
+    [['Backspace', 'Backspace', 'Shift+Home'], '.format-menu'],
+  ] as const) {
+    await page.keyboard.press('Control+Shift+f')
+    await expect(focus).toHaveCount(1)
+    for (const key of keys) await page.keyboard.press(key)
+    await expect(page.locator(open)).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.locator(open)).toBeHidden()
+    await expect(focus).toHaveCount(1)
+    await page.keyboard.press('Escape')
+    await expect(focus).toHaveCount(0)
+  }
+  await page.keyboard.type('!')
+  await expect(body(page)).toHaveText('some words!')
 })

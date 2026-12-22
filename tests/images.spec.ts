@@ -18,7 +18,13 @@ test('insert from a slash, zoom, switch source, move the note and reopen', async
   await page.keyboard.type('/image')
   await expect(page.locator('.suggestions,.slash-menu')).toContainText('Save a picture')
   await page.keyboard.press('Enter')
-  await (await chooser).setFiles(fixture)
+  // From memory: WebKit on Windows randomly refuses a disk file whose modified time is a whole second.
+  const file = {
+    name: 'great-wave-small.webp',
+    mimeType: 'image/webp',
+    buffer: await readFile(fixture),
+  }
+  await (await chooser).setFiles(file)
   await expect(loaded(page)).toBeVisible()
   await button(page, 'View great-wave-small').click()
   await expect(page.locator('.image-dialog img')).toBeVisible()

@@ -142,7 +142,7 @@ export function catalog({
     'Write',
     SquarePen,
     'New note',
-    'Pick a folder and a template, or start with a blank Markdown page.',
+    'Pick a folder and a template, or start with a blank Markdown note.',
     'create write blank md nuova nota scrivi',
     'Shift+M',
   )
@@ -151,9 +151,9 @@ export function catalog({
       'discover',
       'Connect',
       Waypoints,
-      'Find connections',
+      'Related notes',
       'Compare two passages side by side and decide whether to link the notes.',
-      'similar related backlinks discover unlinked mentions links connetti collegamenti',
+      'find connections similar backlinks discover unlinked mentions links connetti collegamenti',
       'Shift+G',
     )
   add(
@@ -204,7 +204,7 @@ export function catalog({
         'scan',
         'Ask AI',
         Waypoints,
-        'Find keywords',
+        'Find connections',
         'Scan the text for ideas, review draft notes and link the ones you want.',
         'create linked notes keywords terms connections words scan crea collega parole chiave',
       )
@@ -314,7 +314,7 @@ export function catalog({
       'Library',
       Star,
       note.favorite ? 'Remove favorite' : 'Add favorite',
-      'Keep important pages together in the starred view in Notes.',
+      'Keep important notes together in the starred view in Notes.',
       'pin bookmark favorites star preferiti',
     )
     add(
@@ -390,7 +390,7 @@ export function catalog({
     'Library',
     TableOfContents,
     'Browse notes',
-    'Open folders, recent pages, favorites and tags.',
+    'Open folders, recent notes, favorites and tags.',
     'sidebar files library tree tutte note cartelle',
     '\\',
   )
@@ -492,7 +492,7 @@ export function catalog({
       'Template',
       LayoutTemplate,
       'New from ' + title(n.path),
-      dirname(n.path) + ' · Use your saved template and choose where the new file belongs.',
+      dirname(n.path) + ' · Use your saved template and choose where the new note belongs.',
       'create template my personal ' + n.path,
       undefined,
       n.id,

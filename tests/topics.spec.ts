@@ -27,7 +27,7 @@ test('scan locally, rename a draft, link selected pages and follow a real backli
   const draft = page.locator('.term details[open]')
   await draft.getByLabel('Connection title').fill('The shrine')
   await draft.getByLabel('Linked draft').fill('Make a first visit in the early morning.')
-  await button(page, 'Link 3 notes').click()
+  await button(page, 'Create and link 3 notes').click()
   await expect(page.locator('.connected-list button')).toHaveCount(3)
   await expect(body(page).getByRole('link', { name: 'Fushimi Inari' })).toBeVisible()
   await expect(body(page).getByRole('link', { name: 'Portra 400' })).toHaveCount(0)

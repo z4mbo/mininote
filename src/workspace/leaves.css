@@ -35,8 +35,8 @@
   }
 }
 .workspace.desk {
-  --rail: 292px;
-  --companion: clamp(348px, 26cqw, 392px);
+  --rail: calc(292px + env(safe-area-inset-left));
+  --companion: calc(clamp(348px, 26cqw, 392px) + env(safe-area-inset-right));
   --page: 640px;
   --lift: 8px;
   --bar: 52px;
@@ -51,26 +51,46 @@
     margin var(--slide),
     translate var(--slide),
     border-radius 0.5s var(--ease),
-    box-shadow 0.5s var(--ease);
+    box-shadow 0.5s var(--ease),
+    visibility 0s;
 }
-.desk:is(.with-notes, .with-ai) > :is(.work-area, .graph-view, .study-view) {
+.desk:is(.with-notes, .with-ai) > :is(.work-area, .graph-view, .study-view),
+.desk:has(> :is(.graph-view, .study-view)) > .work-area {
   margin: var(--lift);
   border-radius: 14px;
   box-shadow: var(--sheet-shadow);
+}
+/* The graph and study are sheets of their own, laid over the page. */
+.desk > :is(.graph-view, .study-view) {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  margin: var(--lift);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  border-radius: 14px;
+  box-shadow: var(--sheet-shadow);
+  animation:
+    lay 0.55s var(--spring),
+    fade 0.14s ease-out;
 }
 .desk.with-notes > :is(.work-area, .graph-view, .study-view) {
   margin-left: var(--rail);
 }
-/* The graph and study are sheets of their own, laid over the page. */
-.desk > :is(.graph-view, .study-view) {
-  margin: var(--lift);
-  border-radius: 14px;
-  box-shadow: var(--sheet-shadow);
-  animation: lay 0.55s var(--spring);
+/* The page waits beneath until it is covered, and dims so two titles never
+   show at once. Back on top it is there from the first frame, still faint. */
+.desk > .work-area > .document-shell {
+  transition: opacity 0.3s var(--ease);
+}
+.desk:has(> :is(.graph-view, .study-view)) > .work-area {
+  visibility: hidden;
+  transition-delay: 0s, 0s, 0s, 0s, 0.34s;
+}
+.desk:has(> :is(.graph-view, .study-view)) > .work-area > .document-shell {
+  opacity: 0.3;
+  transition: opacity 0.1s;
 }
 @keyframes lay {
   from {
-    opacity: 0;
     transform: translateY(26px) scale(0.988);
   }
 }
@@ -83,7 +103,7 @@
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
-  padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
   background: none;
   transition:
     opacity 0.32s ease,
@@ -103,11 +123,13 @@
 .desk > .sidebar {
   left: 0;
   width: var(--rail);
+  padding-left: env(safe-area-inset-left);
   user-select: none;
 }
 .desk > .assistant {
   right: 0;
   width: var(--companion);
+  padding-right: env(safe-area-inset-right);
 }
 .desk:not(.with-notes) > .sidebar,
 .desk:not(.with-ai) > .assistant {
@@ -145,7 +167,8 @@
     background 0.3s,
     box-shadow 0.3s,
     opacity 0.4s,
-    scale 0.5s var(--spring);
+    scale 0.5s var(--spring),
+    visibility 0s;
 }
 .corner::after {
   content: '';
@@ -160,6 +183,12 @@
 }
 .corner[aria-expanded='true'] {
   background: var(--hover);
+  backdrop-filter: none;
+  box-shadow: none;
+}
+/* Glass is for artwork. Over a view the corners match its own controls. */
+.desk:has(> :is(.graph-view, .study-view)) > .corner {
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
   backdrop-filter: none;
   box-shadow: none;
 }
@@ -248,15 +277,26 @@
 .corner:is(.corner-ai, .corner-back) .corner-hint {
   right: calc(100% + 8px);
 }
+.desk:has(> :is(.graph-view, .study-view)) > .corner .corner-hint {
+  inset: calc(100% + 8px) auto auto 0;
+  translate: none;
+}
+.desk:has(> :is(.graph-view, .study-view)) > .corner-back .corner-hint {
+  inset: calc(100% + 8px) 0 auto auto;
+}
 .corner:focus-visible .corner-hint {
   opacity: 1;
   visibility: visible;
+}
+.corner.handed .corner-hint {
+  display: none;
 }
 @media (hover: hover) and (pointer: fine) {
   .corner:hover {
     background: var(--leaf);
   }
-  .corner[aria-expanded='true']:hover {
+  .corner[aria-expanded='true']:hover,
+  .desk:has(> :is(.graph-view, .study-view)) > .corner:hover {
     background: var(--selected);
   }
   .corner-notes:hover[aria-expanded='false'] .spine {
@@ -265,23 +305,22 @@
   .corner-ai:hover[aria-expanded='false'] .ink-symbol {
     transform: rotate(60deg);
   }
-  .corner:hover .corner-hint {
+  /* Beside an open leaf the hint would lie on its heading. */
+  .corner:not([aria-expanded='true']):hover .corner-hint {
     opacity: 1;
     visibility: visible;
     transition-delay: 0.5s;
   }
-  /* The sheet leans the way it is about to move. */
+  /* The sheet leans the way it is about to move. Once open it lies still. */
   .desk:not(.with-notes, .with-ai):has(.corner:hover) > .work-area {
     border-radius: 14px;
     box-shadow: var(--sheet-shadow);
   }
   @media (prefers-reduced-motion: no-preference) {
-    .desk:not(.with-notes):has(.corner-notes:hover) > .work-area,
-    .desk.with-ai:has(.corner-ai:hover) > .work-area {
+    .desk:not(.with-notes, .with-ai):has(.corner-notes:hover) > .work-area {
       translate: 8px;
     }
-    .desk:not(.with-ai):has(.corner-ai:hover) > .work-area,
-    .desk.with-notes:has(.corner-notes:hover) > .work-area {
+    .desk:not(.with-notes, .with-ai):has(.corner-ai:hover) > .work-area {
       translate: -8px;
     }
   }
@@ -305,7 +344,7 @@
   display: flex;
   align-items: center;
   height: 32px;
-  margin: 0 0 26px 2px;
+  margin: 0 0 26px;
   font: 450 13px/1.4 var(--sans);
   letter-spacing: -0.008em;
   color: var(--muted);
@@ -363,26 +402,27 @@
     padding-left: 60px;
   }
 }
+/* Sideways movement belongs to the sheet, up and down to the text. */
+.desk,
+.desk > *,
+.desk :is(.document-scroll, .side-nav, .ai-scroll, .study-scroll, .sparks, .ai-composer textarea) {
+  touch-action: pan-y pinch-zoom;
+}
 /* On a small screen the sheet keeps its width and slides most of the way off. */
 @container writing (max-width: 999px) {
   .desk > * {
-    --rail: min(320px, 100cqw - 60px);
-    --companion: min(400px, 100cqw - 26px);
+    --rail: min(320px + env(safe-area-inset-left), 100cqw - 60px);
+    --companion: min(400px + env(safe-area-inset-right), 100cqw - 26px);
     --bar: 68px;
   }
-  .desk > :is(.graph-view, .study-view) {
+  .desk > :is(.graph-view, .study-view),
+  .desk:has(> :is(.graph-view, .study-view)) > .work-area {
     margin: 0;
     border-radius: 0;
   }
   .desk:is(.with-notes, .with-ai) > :is(.work-area, .graph-view, .study-view) {
     margin: 0;
     border-radius: 20px;
-  }
-  /* Sideways movement belongs to the sheet, up and down to the text. */
-  .desk,
-  .desk > *,
-  .desk :is(.document-scroll, .side-nav, .ai-scroll, .study-scroll) {
-    touch-action: pan-y pinch-zoom;
   }
   .desk.with-notes > :is(.work-area, .graph-view, .study-view) {
     translate: var(--rail) !important;
@@ -406,11 +446,18 @@
   }
   .desk.with-notes > :is(.corner-ai, .corner-back),
   .desk.with-ai > .corner-notes {
-    display: none;
+    opacity: 0;
+    scale: 0.8;
+    visibility: hidden;
+    transition:
+      opacity 0.16s,
+      scale 0.5s var(--spring),
+      visibility 0s 0.16s;
   }
   .desk > .assistant.recall-mode {
     inset: 0;
     width: auto;
+    padding-left: env(safe-area-inset-left);
     z-index: 10;
     background: var(--leaf);
   }
@@ -515,6 +562,28 @@
   .byline {
     margin-bottom: 18px;
   }
+  /* The menu hangs from the whole line, so it never runs off the screen. */
+  .byline .menu-anchor {
+    position: static;
+  }
+  .byline .note-menu {
+    left: 0;
+  }
+}
+/* Text runs under the corners here, so they step aside while it is read. */
+@container writing (max-width: 760px) {
+  .desk > .graph-view {
+    padding-top: 0;
+  }
+  .desk .paper {
+    padding-inline: max(0px, env(safe-area-inset-left) - 22px)
+      max(0px, env(safe-area-inset-right) - 22px);
+  }
+  .desk[data-reading]:not(.with-notes, .with-ai)
+    > :is(.corner-notes, .corner-ai):not(:focus-visible) {
+    opacity: 0;
+    pointer-events: none;
+  }
 }
 .desk .wash-cover > span {
   top: 19px;
@@ -527,11 +596,13 @@
 /* A tablet has room to breathe: a wider measure and a taller cover. */
 @container writing (min-width: 700px) and (max-width: 999px) {
   .desk > * {
-    --rail: 340px;
-    --companion: 400px;
+    --rail: calc(340px + env(safe-area-inset-left));
+    --companion: calc(400px + env(safe-area-inset-right));
   }
   .desk .paper {
-    --gutter: clamp(72px, 11cqw, 108px);
+    --gutter: calc(
+      clamp(72px, 11cqw, 108px) + max(env(safe-area-inset-left), env(safe-area-inset-right))
+    );
   }
   .workspace.desk .note-title {
     font-size: 58px;
@@ -545,9 +616,12 @@
   }
 }
 
-/* Names and remarks arrive one after another. */
-:is(.folder-tree, .folder-children, .index-content > section, .ai-actions, .sparks) > * {
-  animation: settle-in 0.5s var(--ease) both;
+/* Names and remarks arrive one after another. Without motion they are in place
+   from the first frame, where the thread looks for them. */
+@media (prefers-reduced-motion: no-preference) {
+  :is(.folder-tree, .folder-children, .index-content > section, .ai-actions, .sparks) > * {
+    animation: settle-in 0.5s var(--ease) both;
+  }
 }
 :is(.folder-tree, .folder-children, .index-content > section, .ai-actions, .sparks)
   > :is(.windowed-notes, .windowed-notes *) {
@@ -584,8 +658,24 @@
   animation-delay: 208ms;
 }
 .sparks > :nth-child(1) {
-  animation-delay: 0.16s;
+  animation-delay: 0.08s;
 }
 .sparks > :nth-child(2) {
-  animation-delay: 0.26s;
+  animation-delay: 0.16s;
+}
+.sparks > :nth-child(3) {
+  animation-delay: 0.24s;
+}
+/* The commands belong to the field beneath, so they rise from it as one. */
+.assistant .ai-commands {
+  animation: rise 0.16s var(--ease);
+}
+.assistant .ai-commands > * {
+  animation: none;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
 }

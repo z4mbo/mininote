@@ -12,7 +12,7 @@
     0 12px 58px -6px #28241924,
     0 1px 5px #221f160b;
   border: 1px solid var(--line);
-  background: var(--canvas);
+  background: var(--leaf);
   overflow: hidden;
   animation: open-peek 0.32s var(--ease) both;
   transform-origin: 50% 0;

@@ -107,7 +107,6 @@ export function CommandResults({
 }: Props) {
   const current = rows[row]
   const onlyAI = rows.length > 1 && rows.every((item) => item.group === 'Ask AI')
-  const compact = matches >= rows.length && !rows.some((item) => detail(item, onlyAI))
   const scope =
     note &&
     current &&
@@ -144,7 +143,7 @@ export function CommandResults({
                     : matches + ' commands'}
           </div>
           <div
-            className={'search-results command-list' + (compact ? ' uniform' : '')}
+            className="search-results command-list"
             id="note-matches"
             role="listbox"
             aria-label="Commands"

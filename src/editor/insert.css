@@ -11,7 +11,7 @@
   padding: 6px;
   color: var(--ink);
   font: 13px/1.35 var(--sans);
-  background: var(--canvas);
+  background: var(--leaf);
   border: 1px solid var(--line);
   border-radius: 17px;
   box-shadow: var(--shadow);

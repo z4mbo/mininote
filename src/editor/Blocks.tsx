@@ -15,6 +15,7 @@ import {
 import { InsertMenu, isGrid, type Suggestion } from './InsertMenu'
 import { blockChoices, localChoices, navigateOptions } from './choices'
 import type { AnyExtension, Content } from '@tiptap/core'
+import { Selection } from '@tiptap/pm/state'
 import { EditorContent, useEditor, type Editor } from '@tiptap/react'
 import { Formatting } from './Formatting'
 import type { Task } from '../ai/tasks'
@@ -119,6 +120,8 @@ export function Blocks({
   const [linkError, setLinkError] = useState('')
   const wrapper = useRef<HTMLDivElement>(null)
   const keyHandler = useRef<(e: KeyboardEvent) => boolean>(() => false)
+  const menu = useRef(false)
+  menu.current = !!popup
   const pressed = useRef<ReturnType<typeof internalLink>>(undefined)
   const drag = useRef<{ index: number; before: number; origin: number; active: boolean } | null>(
     null,
@@ -161,6 +164,10 @@ export function Blocks({
       },
       handleKeyDown: (_, event) => keyHandler.current(event),
       handleDOMEvents: {
+        // ProseMirror takes every Escape. With nothing left to close here, the
+        // key belongs to the workspace.
+        keydown: ({ state }, event) =>
+          event.key === 'Escape' && !event.isComposing && state.selection.empty && !menu.current,
         mousedown: (_, event) => {
           // Focusing a wiki alias reveals its path and can move the label
           // away from the mouse before mouseup. Keep the original target.
@@ -379,6 +386,12 @@ export function Blocks({
         })
         .run()
       setEquation({ latex: '', display: true })
+      return true
+    }
+    if (e.key === 'Escape' && !popup && !e.isComposing) {
+      // Put the selection tools away first.
+      const { tr, selection } = editor.state
+      editor.view.dispatch(tr.setSelection(Selection.near(selection.$to)))
       return true
     }
     if (!popup || e.isComposing) return false

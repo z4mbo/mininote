@@ -15,6 +15,8 @@ const button = (row?: Element) =>
 
 // A small list is cheaper to render in full. For a large flat folder the
 // sidebar is the scroll container and each row has the same measured height.
+// shortcut: a window under 420px high scrolls the whole index and renders every
+// row, follow that outer scroller if large folders feel slow there.
 export function NoteRows(props: Props) {
   return props.files.length > 150 ? <Windowed {...props} /> : <>{props.files.map(props.render)}</>
 }

@@ -214,7 +214,8 @@ function Session({
                       current.length > 225 ? 'verbose' : current.length > 121 ? 'medium' : ''
                     }
                   >
-                    {current}
+                    {/* An amount stays with its unit. */}
+                    {current.replace(/(\d) (?=\p{L})/gu, '$1\u00a0')}
                   </p>
                 ) : (
                   <>

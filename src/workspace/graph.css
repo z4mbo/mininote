@@ -23,7 +23,7 @@
   padding-inline: var(--margin);
 }
 .map-header {
-  height: calc(var(--bar) + 6px);
+  height: var(--bar);
   padding: 0 66px;
 }
 .map-header > .icon-button {
@@ -33,15 +33,16 @@
   margin: 0 -8px 0 -4px;
   color: var(--ink);
 }
-.map-header h2 {
-  font: 460 30px/1 var(--display);
+.map-header h1 {
+  font: 500 21px/1.2 var(--display);
   padding-top: 6px;
-  letter-spacing: -0.036em;
+  letter-spacing: -0.03em;
+  outline: none;
 }
 .map-header > span {
   font-size: 13px;
   color: var(--muted);
-  margin-top: 9px;
+  margin-top: 4px;
 }
 .map-filters {
   display: flex;
@@ -108,6 +109,14 @@
   color: var(--ink);
   letter-spacing: -0.015em;
 }
+.graph-find input::placeholder {
+  color: var(--muted);
+}
+@media (pointer: coarse) {
+  .graph-find {
+    font-size: 16px;
+  }
+}
 .graph-find:focus-within {
   border-color: var(--ink);
 }
@@ -155,6 +164,10 @@
     opacity 0.38s;
   stroke-width: 1.1;
 }
+/* Pointing at one note repaints hundreds here. */
+.graph-canvas.dense :is(.map-edge, .map-dot) {
+  transition: none;
+}
 .map-edge.tagged {
   stroke-dasharray: 3 5;
 }
@@ -194,6 +207,12 @@
   outline-offset: 6px;
   overflow: visible;
 }
+@media (pointer: coarse) {
+  .map-dot {
+    width: max(44px, var(--dot));
+    height: max(44px, var(--dot));
+  }
+}
 .map-name {
   position: absolute;
   width: max-content;
@@ -207,7 +226,9 @@
   padding: 2px 4px;
   box-decoration-break: clone;
   background: var(--ground);
-  border-radius: 5px;
+  /* Ground for the clip path to cut from, under the dot. */
+  box-shadow: 0 0 0 99px var(--ground);
+  z-index: -1;
   animation: fade 0.5s var(--delay) both var(--ease);
 }
 .map-seed {
@@ -245,6 +266,9 @@
 .map-dot.painted .map-seed {
   background: var(--sidebar);
 }
+:root[data-theme='dark'] .map-seed img {
+  filter: saturate(0.8) brightness(0.78);
+}
 /* A warm rim, so a pale cover still ends somewhere. */
 .map-dot.painted .map-seed:after {
   content: '';
@@ -275,6 +299,10 @@
   border-radius: 50%;
   border: 1.4px solid var(--accent);
 }
+/* Lines end at the ring, not inside it. */
+.map-dot:is(.origin, .highlight, .on-route) .map-seed {
+  box-shadow: 0 0 0 5.4px var(--ground);
+}
 .map-dot.origin .map-name {
   font: 480 25px/1.1 var(--display);
   letter-spacing: -0.034em;
@@ -293,6 +321,9 @@
 }
 .map-dot.highlight .map-seed {
   transform: translateY(-3px) scale(1.11);
+}
+.map-dot:active .map-seed {
+  transform: scale(0.92);
 }
 .map-dot.highlight .map-name {
   font-weight: 540;
@@ -319,6 +350,9 @@
   background: var(--ground);
   padding: 20px;
   border-radius: 12px;
+}
+.graph-empty .button {
+  margin-top: 6px;
 }
 .map-foot {
   justify-content: space-between;
@@ -646,7 +680,9 @@
     display: none;
   }
   .graph-find {
-    padding-inline: 8px;
+    flex: 1;
+    width: auto;
+    padding-inline: 4px;
     gap: 3px;
   }
   .graph-find kbd {

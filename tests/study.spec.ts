@@ -181,3 +181,77 @@ test('writes a deck by hand and restores scheduled cards after reloading the app
   await row.locator('strong').click()
   await expect(page.locator('.study-card')).toContainText('Two?')
 })
+
+test('the library opens on its heading and a tab stays under the pointer', async ({ page }) => {
+  await start(page)
+  await study(page)
+  await expect(page.getByRole('heading', { name: 'Study', level: 1 })).toBeFocused()
+  const tab = button(page, 'Quizzes')
+  const before = await tab.boundingBox()
+  await tab.click()
+  await expect(page.locator('.deck-row')).toHaveCount(1)
+  expect(await tab.boundingBox()).toEqual(before)
+  await page.locator('.deck-row').click()
+  await expect(page.locator('.quiz-step')).toBeVisible()
+  await button(page, 'Study').click()
+  await expect(page.getByRole('heading', { name: 'Study', level: 1 })).toBeFocused()
+})
+
+test('a finger on the library moves the sheet, since nothing in it goes sideways', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 780 })
+  await start(page)
+  await study(page)
+  const sheet = page.locator('.study-view')
+  await page.getByRole('heading', { name: 'Study', level: 1 }).evaluate(async (heading) => {
+    const send = (target: Element, type: string, clientX: number) =>
+      target.dispatchEvent(
+        new PointerEvent(type, {
+          pointerId: 7,
+          pointerType: 'touch',
+          isPrimary: true,
+          bubbles: true,
+          cancelable: true,
+          clientX,
+          clientY: 300,
+        }),
+      )
+    send(heading, 'pointerdown', 60)
+    for (let x = 70; x <= 300; x += 10) {
+      send(document.querySelector('.workspace')!, 'pointermove', x)
+      await new Promise((done) => requestAnimationFrame(done))
+    }
+    send(document.querySelector('.workspace')!, 'pointerup', 300)
+  })
+  await expect.poll(async () => (await sheet.boundingBox())!.x).toBeGreaterThan(200)
+  await expect(button(page, 'Notes')).toHaveAttribute('aria-expanded', 'true')
+})
+
+test('an answer never slips from under a pointer on its edge', async ({ page }) => {
+  await practice(page)
+  const still = async (target: ReturnType<Page['locator']>) => {
+    const box = (await target.boundingBox())!
+    for (const [x, y] of [
+      [box.x + 0.6, box.y + box.height / 2],
+      [box.x + box.width / 2, box.y + box.height - 0.6],
+    ]) {
+      await page.mouse.move(x, y)
+      const spots = await target.evaluate(async (el) => {
+        const seen = new Set<string>()
+        for (let i = 0; i < 12; i++) {
+          await new Promise((done) => requestAnimationFrame(done))
+          const { x, y } = el.getBoundingClientRect()
+          seen.add(x + ' ' + y)
+        }
+        return [...seen]
+      })
+      expect(spots).toHaveLength(1)
+    }
+  }
+  await still(page.locator('.choice').first())
+  await button(page, 'Study').click()
+  await button(page, 'Review 5 cards').click()
+  await page.keyboard.press('Space')
+  await still(page.locator('.score-row button').first())
+})

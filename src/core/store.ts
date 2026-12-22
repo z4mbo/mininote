@@ -692,7 +692,8 @@ export class Notebook {
       .trim()
       .replace(/\.(md|tex)$/i, '')
       .trim()
-    if (!clean || clean.includes('/')) throw new Error('Enter a filename without slashes.')
+    if (!clean) throw new Error('A note needs a title.')
+    if (clean.includes('/')) throw new Error('Titles can’t contain a slash.')
     const path = validatePath(join(folder, clean + extension(n.path)))
     if (n.path === path) return
     if (this.disk && keyForPath(path) === keyForPath(n.path))

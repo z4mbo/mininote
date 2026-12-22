@@ -73,7 +73,7 @@ export function Offline() {
       {phase === 'ready' ? (
         <>
           <Check size={14} />
-          Personal editor ready offline
+          Ready to use offline
         </>
       ) : phase === 'preparing' ? (
         <>
