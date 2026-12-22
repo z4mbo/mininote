@@ -16,6 +16,11 @@
   --paper: #fffefa;
   --canvas: #fff;
   --sidebar: #f8f8f6;
+  --leaf: #fdfcf9;
+  --desk: #f1efe9;
+  --veil: #4a3f2e06;
+  --slip: 0 1px 2px #3a2f1d14, 0 0 0 1px #3a2f1d08;
+  --sheet-shadow: 0 0 0 1px #3a2f1d0d, 0 1px 2px #3a2f1d0a, 0 18px 50px -18px #3a2f1d26;
   --ink: #242420;
   --body: #393b38;
   --secondary: #5d5f5a;
@@ -44,6 +49,11 @@
   --paper: #191a19;
   --canvas: #1f201f;
   --sidebar: #191a19;
+  --leaf: #1c1c1a;
+  --desk: #121211;
+  --veil: #0006;
+  --slip: 0 0 0 1px #ffffff0a;
+  --sheet-shadow: 0 0 0 1px #ffffff0d, 0 18px 50px -14px #000a;
   --ink: #eeeee9;
   --body: #dbdcd8;
   --secondary: #b8bab4;

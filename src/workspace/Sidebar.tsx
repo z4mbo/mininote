@@ -6,12 +6,9 @@ import {
   ChevronRight,
   Cloud,
   FileText,
-  FolderClosed,
-  FolderOpen,
   FolderPlus,
+  GraduationCap,
   Hash,
-  Pin,
-  PinOff,
   Plus,
   Search,
   Settings2,
@@ -19,7 +16,7 @@ import {
   Star,
   Trash2,
   Users,
-  X,
+  Waypoints,
 } from 'lucide-react'
 import { desktop } from '../core/disk'
 import { IconButton, mod, external } from '../ui'
@@ -47,13 +44,12 @@ export function NoteIcon({ n }: { n: Note }) {
 
 type Props = WorkspaceActions & {
   state: Snapshot
-  collapse: () => void
   today: () => void
+  toggleGraph: () => void
+  showStudy: () => void
   syncLabel: string
   graph: boolean
-  pinned: boolean
-  drawer: boolean
-  pin: () => void
+  shown: boolean
 }
 const views = ['Folders', 'Recent', 'Tags', 'Favorites'] as const
 const byDate = new Intl.DateTimeFormat(undefined, {
@@ -109,7 +105,6 @@ function moveCursor(e: KeyboardEvent<HTMLElement>) {
 export function Sidebar({
   state,
   book,
-  collapse,
   open,
   create,
   show,
@@ -117,9 +112,9 @@ export function Sidebar({
   safe,
   syncLabel,
   graph,
-  pinned,
-  drawer,
-  pin,
+  shown,
+  toggleGraph,
+  showStudy,
 }: Props) {
   const side = useRef<HTMLElement>(null)
   const [present, setPresent] = useState(false)
@@ -138,7 +133,6 @@ export function Sidebar({
   })
   const [seeTags, setSeeTags] = useState<Set<string>>(() => new Set())
   const [drop, setDrop] = useState<string | null>(null)
-  const shown = drawer || pinned
   const { active, vault } = state
   const activePath = state.notes.find((n) => n.id === active)?.path
   const notes = useMemo(
@@ -186,7 +180,7 @@ export function Sidebar({
       setPresent(true)
       return
     }
-    const timer = setTimeout(() => setPresent(false), 300)
+    const timer = setTimeout(() => setPresent(false), 620)
     return () => clearTimeout(timer)
   }, [shown])
   useEffect(() => {
@@ -202,16 +196,16 @@ export function Sidebar({
     })
   }, [activePath])
   useEffect(() => {
-    if (!drawer) return
+    if (!shown) return
     const panel = side.current
     const button =
       panel?.querySelector<HTMLButtonElement>('[aria-current=page]') ??
       panel?.querySelector<HTMLButtonElement>('.vault-switch')
-    // Keep the keyboard in the drawer without moving the editor underneath it.
+    // Keep the keyboard in the sidebar without moving the editor underneath it.
     if (document.activeElement?.matches(':focus-visible')) button?.focus({ preventScroll: true })
     const cursor = panel?.querySelector<HTMLButtonElement>('.folder-tree [aria-current=page]')
     if (cursor) cursor.scrollIntoView({ block: 'nearest', behavior: 'instant' })
-  }, [drawer])
+  }, [shown])
   function toggle(path: string, tags = false) {
     const next = new Set(tags ? seeTags : closed)
     if (next.has(path)) next.delete(path)
@@ -258,7 +252,7 @@ export function Sidebar({
           e.dataTransfer.effectAllowed = 'move'
         }}
       >
-        <NoteIcon n={n} />
+        {(detail || isTex(n.path)) && <NoteIcon n={n} />}
         <span>
           {title(n.path)}
           {detail === 'recent' && <small>{dirname(n.path) || vault.name}</small>}
@@ -279,7 +273,6 @@ export function Sidebar({
       <>
         {group.folders.map((folder) => {
           const isClosed = closed.has(folder)
-          const Icon = isClosed ? FolderClosed : FolderOpen
           return (
             <div key={folder} className="folder-branch" data-branch>
               <div
@@ -295,7 +288,6 @@ export function Sidebar({
                   title={folder}
                 >
                   <ChevronRight className="fold-mark" size={13} />
-                  <Icon size={16} />
                   <span>{basename(folder)}</span>
                   <small aria-hidden="true">{folders.get(folder)?.count}</small>
                 </button>
@@ -338,45 +330,37 @@ export function Sidebar({
           <span>{vault.name}</span>
           <ChevronDown size={14} />
         </button>
-        <IconButton
-          className="pin-library"
-          icon={pinned ? PinOff : Pin}
-          label={pinned ? 'Unpin notes' : 'Pin notes'}
-          onClick={pin}
-          size={15}
-        />
-        <IconButton icon={X} label="Close notes" onClick={collapse} size={16} />
+        <IconButton icon={SquarePen} label="New note" onClick={() => create()} size={17} />
       </div>
       <div className="side-actions">
-        <button className="library-find" onClick={() => show('search')}>
+        <button className="side-place" onClick={() => show('search')}>
           <Search size={16} />
-          <span>Find a note</span>
+          <span>Search</span>
           <kbd aria-hidden="true">{mod}K</kbd>
         </button>
-        <div className="quick-create">
-          <button onClick={() => create()}>
-            <SquarePen size={15} />
-            New note
-          </button>
-          <button onClick={today}>
-            <CalendarDays size={15} />
-            Today
+        <div className="side-day">
+          <button className="side-place" onClick={today}>
+            <CalendarDays size={16} />
+            <span>Today</span>
           </button>
           <IconButton
-            className="calendar-open"
             label="Calendar"
-            icon={ChevronDown}
+            icon={ChevronRight}
             size={15}
             onClick={() => show('calendar')}
           />
         </div>
+        <button className="side-place" onClick={toggleGraph}>
+          <Waypoints size={16} />
+          <span>Graph</span>
+        </button>
+        <button className="side-place" onClick={showStudy}>
+          <GraduationCap size={16} />
+          <span>Study</span>
+        </button>
         {collected && (
-          <button
-            className="open-passages"
-            aria-label="Saved passages"
-            onClick={() => show('passages')}
-          >
-            <BookMarked size={15} />
+          <button className="side-place" onClick={() => show('passages')}>
+            <BookMarked size={16} />
             <span>Saved passages</span>
           </button>
         )}

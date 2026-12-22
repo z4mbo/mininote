@@ -1,4 +1,4 @@
-import { ToolDock } from '../workspace/ToolDock'
+import { Corners } from '../workspace/Corners'
 import { PrintedBlocks } from './PrintedBlocks'
 import { BookmarkArt } from '../BookmarkArt'
 import { tourArt } from './paintings'
@@ -171,7 +171,7 @@ function SavedPage() {
             </div>
           </div>
         </div>
-        <ToolDock ai={false} />
+        <Corners />
       </div>
     </div>
   )
@@ -312,7 +312,7 @@ function Page({ scene, cue }: { scene: Scene; cue: number }) {
             </div>
           </div>
         </div>
-        <ToolDock ai={ai} />
+        <Corners ai={ai} />
       </div>
       {ai && (
         <div className="tour-companion" key={scene}>

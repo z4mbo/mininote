@@ -44,7 +44,7 @@ export type WorkspaceActions = {
   safe: (action: () => unknown) => void
 }
 export const defaults: Preferences = {
-  font: 'sans',
+  font: 'serif',
   size: 16,
   wide: false,
   theme: 'system',

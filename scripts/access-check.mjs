@@ -183,7 +183,7 @@ try {
           await p.getByLabel('Ask your vault', { exact: true }).fill('Kyoto camera')
           await p.keyboard.press('Enter')
         }
-        if (name === 'more') await p.locator('.writing-dock .menu-anchor button').first().click()
+        if (name === 'more') await p.getByRole('button', { name: 'Note options' }).click()
         if (name === 'settings') await p.keyboard.press('Control+,')
         if (name === 'covers') await p.locator('.note-cover').first().click()
         await p.evaluate(() => document.fonts.ready)

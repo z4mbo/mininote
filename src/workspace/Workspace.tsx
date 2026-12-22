@@ -27,6 +27,7 @@ import {
   CookingPot,
   Copy,
   Download,
+  Ellipsis,
   FileText,
   FolderInput,
   FolderOpen,
@@ -45,7 +46,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react'
-import { ToolDock } from './ToolDock'
+import { Corners } from './Corners'
 import { dailyPlan, readDay } from '../core/days'
 import { starterFor } from '../core/starters'
 import { asRecipe } from '../cook/recipe'
@@ -71,6 +72,7 @@ import { Search } from './Search'
 import { Panels } from './Panels'
 import { defaults, type Preferences, type Panel } from './types'
 import './workspace.css'
+import './menu.css'
 import './writing.css'
 import './library.css'
 const Passages = lazy(() => import('./Passages'))
@@ -84,6 +86,8 @@ const ShareDialog = lazy(() => import('../share/ShareDialog'))
 const Study = lazy(() => import('../study/Study').then((m) => ({ default: m.Study })))
 const Assistant = lazy(() => import('../ai/Assistant').then((m) => ({ default: m.Assistant })))
 const Graph = lazy(() => import('./Graph').then((m) => ({ default: m.Graph })))
+
+const edited = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'long' })
 
 function Source({
   note,
@@ -169,13 +173,13 @@ export default function Workspace({ book }: { book: Notebook }) {
     clippings?: PassageSelection
     passage?: Passage | null
     selectedSource?: string
+    quiet?: boolean
   } | null>(null)
-  const [sidebar, setSidebar] = usePreference(demo ? 'demoLibraryPinned' : 'libraryPinned', false)
+  const [shelf, setShelf] = useState(false)
   const [study, setStudy] = useState<string | null>(null)
   const [writing, setWriting] = useState(false)
   const hasStudy = study !== null
   const isSet = note && parseDeck(note.text)
-  const [drawer, setDrawer] = useState(false)
   const [outline, setOutline] = useState(false)
   const [focus, setFocus] = useState(false)
   const [menu, setMenu] = useState(false)
@@ -210,13 +214,36 @@ export default function Workspace({ book }: { book: Notebook }) {
   }))
   const tex = note && isTex(note.path)
   const [typeset, print] = useState<string>()
+  const reading = ai && note && !focus ? { ai, note } : null
+  // Hold the closing assistant in place while the page slides back over it.
+  const lastReading = useRef(reading)
+  const [settled, settle] = useState(true)
+  useLayoutEffect(() => {
+    if (reading) lastReading.current = reading
+  })
+  useEffect(() => {
+    if (reading) {
+      settle(false)
+      return
+    }
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+    const timer = setTimeout(() => settle(true), still ? 0 : 520)
+    return () => clearTimeout(timer)
+  }, [!reading])
+  const companion = reading ?? (settled || graph || hasStudy ? null : lastReading.current)
+  const width = () => root.current?.offsetWidth ?? 0
+  // Both leaves fit beside a readable page from 1280px. Below 1000px one
+  // leaf covers most of the screen, so choosing a note returns to the page.
+  function tuck(below: number) {
+    if (width() < below) setShelf(false)
+  }
   const printing = tex && typeset === note?.id && !ai && !focus && !outline && !hasStudy && !graph
   function typesetPage() {
     if (!tex || !note) return
     setAI(null)
     setMenu(false)
     setFocus(false)
-    setDrawer(false)
+    setShelf(false)
     setOutline(false)
     setWriting(false)
     print(printing ? undefined : note.id)
@@ -297,7 +324,7 @@ export default function Workspace({ book }: { book: Notebook }) {
     setWriting(false)
     setStudy(null)
     setFocus(false)
-    setDrawer(false)
+    tuck(1280)
     setGraph(false)
     setMenu(false)
     setOutline(false)
@@ -311,8 +338,10 @@ export default function Workspace({ book }: { book: Notebook }) {
     setOutline(!outline)
   }
   function toggleAI() {
-    if (ai) setAI(null)
-    else askAI()
+    if (!ai) return askAI()
+    if (document.activeElement?.closest('.assistant'))
+      root.current?.querySelector<HTMLElement>('.corner-ai')?.focus()
+    setAI(null)
   }
 
   const ready = useCallback((ed: Editor | null) => {
@@ -353,10 +382,10 @@ export default function Workspace({ book }: { book: Notebook }) {
       notify(message(e))
     }
   }
-  function navigate() {
+  function navigate(keepAI = false) {
     print(undefined)
     setGraph(false)
-    setAI(null)
+    setAI((old) => (keepAI && old ? { selection: '', quiet: true } : null))
     setStudy(null)
     setWriting(false)
     const id = book.state().active
@@ -365,7 +394,16 @@ export default function Workspace({ book }: { book: Notebook }) {
       setForward([])
     }
     show(null)
-    setDrawer(false)
+    tuck(1000)
+  }
+  // Picking from the shelf keeps the assistant beside the new page.
+  function browse(id: string) {
+    if (id === active && !graph && !hasStudy) {
+      tuck(1000)
+      return
+    }
+    book.select(id)
+    navigate(true)
   }
   function open(id: string, terms?: string[]) {
     book.select(id)
@@ -527,7 +565,7 @@ export default function Workspace({ book }: { book: Notebook }) {
   useEffect(() => {
     setBack([])
     setForward([])
-    setDrawer(false)
+    setShelf(false)
     setGraph(false)
     setAI(null)
     setStudy(null)
@@ -618,29 +656,47 @@ export default function Workspace({ book }: { book: Notebook }) {
       if (e.key === 'Escape') {
         setWriting(false)
         if (!panel) {
+          if (
+            shelf &&
+            !menu &&
+            (width() < 1000 || document.activeElement?.closest('.sidebar, .corner-notes'))
+          ) {
+            toggleShelf()
+            return
+          }
           if (hasStudy) {
             setStudy(null)
             return
           }
           if (ai) {
-            setAI(null)
+            toggleAI()
             return
           }
-          if (printing && !menu && !drawer) {
+          if (printing && !menu) {
             print(undefined)
             return
           }
-          if (!menu && !drawer) setOutline(false)
+          if (!menu) setOutline(false)
           setMenu(false)
           setFocus(false)
-          setDrawer(false)
           setGraph(false)
         }
         return
       }
       if (panel || !(e.ctrlKey || e.metaKey)) return
       const k = e.key.toLowerCase()
-      if (k === 'j' && e.shiftKey && note) {
+      const bracket = e.getModifierState('AltGraph')
+        ? ''
+        : e.code === 'BracketLeft' || k === '['
+          ? '['
+          : e.code === 'BracketRight' || k === ']'
+            ? ']'
+            : ''
+      if (bracket && e.altKey) moveHistory(bracket === '[')
+      else if (bracket === '[' || k === '\\') toggleShelf()
+      else if (bracket === ']') {
+        if (note) toggleAI()
+      } else if (k === 'j' && e.shiftKey && note) {
         askAI()
         setAI({ selection: '', vaultSearch: true })
       } else if (k === 'j' && note) toggleAI()
@@ -670,7 +726,6 @@ export default function Workspace({ book }: { book: Notebook }) {
                   : 'Saved',
             )
         })
-      else if (k === '\\') toggleSidebar()
       else if (
         e.code === 'KeyO' &&
         e.altKey &&
@@ -683,8 +738,6 @@ export default function Workspace({ book }: { book: Notebook }) {
       else if (k === 'g' && e.shiftKey && note && !tex) show('discover')
       else if (k === 'g') toggleGraph()
       else if (k === 'l' && e.shiftKey) showStudy()
-      else if (k === '[') moveHistory(true)
-      else if (k === ']') moveHistory(false)
       else if (k === 'm' && e.shiftKey) create()
       else if (k === 'e' && e.shiftKey) toggleSource()
       else if (k === 'f' && e.shiftKey) setFocus(!focus)
@@ -716,7 +769,7 @@ export default function Workspace({ book }: { book: Notebook }) {
   function toggleGraph() {
     setStudy(null)
     setAI(null)
-    setDrawer(false)
+    setShelf(false)
     setMenu(false)
     setFocus(false)
     setWriting(false)
@@ -725,7 +778,7 @@ export default function Workspace({ book }: { book: Notebook }) {
   function showStudy(id = '') {
     setStudy(id)
     setAI(null)
-    setDrawer(false)
+    setShelf(false)
     setMenu(false)
     setFocus(false)
     setWriting(false)
@@ -733,7 +786,7 @@ export default function Workspace({ book }: { book: Notebook }) {
   }
   function execute({ target, preset }: Command) {
     show(null)
-    setDrawer(false)
+    tuck(1000)
     function writer() {
       setGraph(false)
       setStudy(null)
@@ -779,7 +832,7 @@ export default function Workspace({ book }: { book: Notebook }) {
         if (note) safe(() => exportNote(note))
         return
       case 'library':
-        setDrawer(true)
+        openShelf()
         return
       case 'shared':
         safe(async () => {
@@ -807,12 +860,17 @@ export default function Workspace({ book }: { book: Notebook }) {
         show(target)
     }
   }
-  function toggleSidebar() {
+  function openShelf() {
+    if (width() < 1280) setAI(null)
+    setFocus(false)
+    setShelf(true)
+  }
+  function toggleShelf() {
     setWriting(false)
-    if (sidebar && (root.current?.offsetWidth ?? 0) > 760) {
-      setSidebar(false)
-      setDrawer(false)
-    } else setDrawer(!drawer)
+    if (!shelf) return openShelf()
+    if (document.activeElement?.closest('.sidebar'))
+      root.current?.querySelector<HTMLElement>('.corner-notes')?.focus()
+    setShelf(false)
   }
   function rename() {
     const input = headline.current
@@ -836,16 +894,17 @@ export default function Workspace({ book }: { book: Notebook }) {
     if (params.get('panel') === 'graph') setGraph(true)
     if (params.get('panel') === 'discover' && note) show('discover')
     if (params.get('panel') === 'study') showStudy()
-    if (params.get('panel') === 'notes') setDrawer(true)
+    if (params.get('panel') === 'notes') openShelf()
     if (params.get('panel') === 'ai' && note) askAI()
     if (params.has('new') || params.has('panel')) window.history.replaceState(null, '', '/app')
   }, [book])
   const actions = { book, show, open, create, notify, safe }
   const style = {
-    '--editor-size': prefs.size + 'px',
+    // Newsreader is drawn smaller on its body than Inter.
+    '--editor-size': prefs.size * (prefs.font === 'serif' ? 1.19 : 1) + 'px',
     '--editor-font':
       prefs.font === 'serif'
-        ? '"Lora Variable",Georgia,serif'
+        ? 'var(--display)'
         : prefs.font === 'mono'
           ? 'var(--mono)'
           : 'var(--sans)',
@@ -862,21 +921,20 @@ export default function Workspace({ book }: { book: Notebook }) {
     <div
       ref={root}
       className={
-        'workspace ' +
+        'workspace desk ' +
         (demo ? 'demo ' : '') +
-        (sidebar ? 'with-sidebar ' : '') +
-        (drawer ? 'drawer ' : '') +
+        (shelf && !focus ? 'with-notes ' : '') +
         (focus ? 'focus-mode ' : '') +
         (prefs.wide ? 'wide ' : '') +
-        (writing && !menu && !panel && !ai && !drawer ? 'writing ' : '') +
-        (ai ? 'with-ai ' : '')
+        (writing && !menu && !panel && !ai && !shelf ? 'writing ' : '') +
+        (reading ? 'with-ai ' : '')
       }
       style={style}
       onPointerMove={(e) => {
         if (
           writing &&
           e.pointerType === 'mouse' &&
-          (Math.abs(e.movementX) + Math.abs(e.movementY) > 1 || e.clientY > innerHeight - 100)
+          Math.abs(e.movementX) + Math.abs(e.movementY) > 1
         )
           setWriting(false)
       }}
@@ -884,21 +942,34 @@ export default function Workspace({ book }: { book: Notebook }) {
         if (writing) setWriting(false)
       }}
     >
-      {drawer && (
-        <button className="scrim" onClick={() => setDrawer(false)} aria-label="Close sidebar" />
+      {!focus && (shelf || !(graph || hasStudy)) && (
+        <Corners
+          notes={shelf}
+          ai={!!ai}
+          empty={!note || graph || hasStudy}
+          toggle={{ notes: toggleShelf, ai: toggleAI }}
+        />
+      )}
+      {(shelf || reading) && !focus && (
+        <button
+          className="scrim"
+          tabIndex={-1}
+          onClick={() => {
+            setShelf(false)
+            setAI(null)
+          }}
+          aria-label="Back to the page"
+        />
       )}
       <Sidebar
         key={vault.id}
         {...actions}
         state={state}
-        collapse={toggleSidebar}
-        pinned={sidebar}
-        drawer={drawer}
-        pin={() => {
-          setSidebar(!sidebar)
-          setDrawer(false)
-        }}
+        open={browse}
+        shown={shelf && !focus}
         today={today}
+        toggleGraph={toggleGraph}
+        showStudy={() => showStudy()}
         graph={graph || hasStudy}
         syncLabel={demo ? 'Try Mininote' : sync.label}
       />
@@ -948,204 +1019,6 @@ export default function Workspace({ book }: { book: Notebook }) {
         style={graph || hasStudy ? { display: 'none' } : undefined}
       >
         {note && <h1 className="sr-only">{title(note.path)}</h1>}
-        <ToolDock
-          actions={{
-            notes: toggleSidebar,
-            search: () => show('search'),
-            graph: toggleGraph,
-            study: () => showStudy(),
-            ask: toggleAI,
-            more: () => setMenu(!menu),
-            new: () => create(),
-          }}
-          library={sidebar || drawer}
-          ai={!!ai}
-          options={menu}
-          empty={!note}
-          onWake={() => setWriting(false)}
-        >
-          {menu && note && (
-            <Popover className="note-menu" close={() => setMenu(false)}>
-              <div className="menu-file">
-                <div>
-                  <strong>{title(note.path)}</strong>
-                  <small>
-                    {count} {count === 1 ? 'word' : 'words'} · {Math.max(1, Math.ceil(count / 215))}{' '}
-                    min read
-                  </small>
-                </div>
-                {(back.length > 0 || forward.length > 0) && (
-                  <div className="history-buttons">
-                    <IconButton
-                      icon={ArrowLeft}
-                      label="Go back"
-                      size={16}
-                      disabled={!back.length}
-                      onClick={() => moveHistory(true)}
-                    />
-                    <IconButton
-                      icon={ArrowRight}
-                      label="Go forward"
-                      size={16}
-                      disabled={!forward.length}
-                      onClick={() => moveHistory(false)}
-                    />
-                  </div>
-                )}
-                {!demo && (
-                  <IconButton
-                    icon={Share}
-                    label={desktop ? 'Shared workspaces on the web' : 'Share note'}
-                    title={
-                      desktop ? 'Shared workspaces on the web' : 'Share note · ' + mod + 'Alt+S'
-                    }
-                    onClick={() =>
-                      desktop
-                        ? safe(() => external('https://mininote.imbored.fun/app/shared'))
-                        : show('share')
-                    }
-                  />
-                )}
-                <IconButton
-                  icon={Star}
-                  className={note.favorite ? 'starred' : ''}
-                  label={note.favorite ? 'Remove favorite' : 'Add favorite'}
-                  onClick={() => book.favorite(note)}
-                />
-              </div>
-              {!tex && asRecipe(note.text) && (
-                <Action icon={CookingPot} className="start-cooking" onClick={() => show('cook')}>
-                  Cook this recipe
-                </Action>
-              )}
-              <div className="menu-quick">
-                <button
-                  aria-label={note.cover ? 'Change cover' : 'Add cover'}
-                  onClick={() => show('cover')}
-                >
-                  {note.cover ? (
-                    <span className="mini-cover">
-                      <Artwork id={note.cover} thumb />
-                    </span>
-                  ) : (
-                    <ImagePlus />
-                  )}
-                  Cover
-                </button>
-                {!tex && (
-                  <button
-                    aria-label={source ? 'Edit as blocks' : 'Markdown source'}
-                    title={mod + '⇧E'}
-                    onClick={toggleSource}
-                  >
-                    {source ? <BookOpen /> : <CodeXml />}
-                    {source ? 'Blocks' : 'Source'}
-                  </button>
-                )}
-                {tex && (
-                  <button aria-label="Preview PDF" onClick={typesetPage}>
-                    <FileText />
-                    PDF
-                  </button>
-                )}
-                <button
-                  aria-label="Outline and backlinks"
-                  aria-pressed={outline}
-                  onClick={toggleOutline}
-                >
-                  <ListTree />
-                  Outline
-                </button>
-                <button
-                  aria-label="Focus mode"
-                  onClick={() => {
-                    setFocus(true)
-                    setMenu(false)
-                  }}
-                >
-                  <Maximize2 />
-                  Focus
-                </button>
-              </div>
-              <div className="menu-manage">
-                <Action icon={FolderInput} onClick={() => show('move')}>
-                  Move to…
-                </Action>
-                <Action
-                  icon={Copy}
-                  onClick={() => {
-                    safe(() => open(book.duplicate(note)))
-                    setMenu(false)
-                  }}
-                >
-                  Duplicate
-                </Action>
-                <Action
-                  icon={LayoutTemplate}
-                  onClick={() => show('saveTemplate')}
-                  aria-label="Save as template"
-                >
-                  Template
-                </Action>
-                <Action icon={History} onClick={() => show(demo ? 'demo' : 'history')}>
-                  Version history
-                </Action>
-                <Action
-                  icon={Download}
-                  onClick={() => {
-                    safe(() => exportNote(note))
-                    setMenu(false)
-                  }}
-                  aria-label={tex ? 'Export LaTeX' : 'Export Markdown'}
-                >
-                  Export
-                </Action>
-                <Action icon={Settings2} onClick={() => show('settings')}>
-                  Settings
-                </Action>
-              </div>
-              <div className="menu-bottom">
-                <button
-                  className="menu-save"
-                  title={note.path}
-                  onClick={() => show(demo ? 'demo' : 'vaults')}
-                >
-                  {busy ? (
-                    <RefreshCw size={13} className="spinning" />
-                  ) : error || isDetached ? (
-                    <Cloud size={13} />
-                  ) : (
-                    <Check size={14} />
-                  )}
-                  {busy
-                    ? 'Saving…'
-                    : error
-                      ? 'Save failed'
-                      : demo
-                        ? 'Sample notebook'
-                        : isDetached
-                          ? 'Cached locally'
-                          : vault.connection
-                            ? sync.label
-                            : vault.kind === 'browser'
-                              ? desktop
-                                ? 'Saved on device'
-                                : 'Saved in browser'
-                              : 'Saved in folder'}
-                </button>
-                <IconButton
-                  icon={Trash2}
-                  label="Move to trash"
-                  onClick={() => {
-                    book.trash(note)
-                    setMenu(false)
-                    notify('Moved to trash')
-                  }}
-                />
-              </div>
-            </Popover>
-          )}
-        </ToolDock>
         {focus && (
           <IconButton
             icon={Minimize2}
@@ -1190,7 +1063,7 @@ export default function Workspace({ book }: { book: Notebook }) {
             className="document-scroll"
             ref={paper}
             onInput={() => {
-              if (!demo && !drawer && !ai) setWriting(true)
+              if (!demo && !shelf && !ai) setWriting(true)
             }}
           >
             {note?.cover && (
@@ -1280,6 +1153,213 @@ export default function Workspace({ book }: { book: Notebook }) {
                     }
                   }}
                 />
+                {!focus && (
+                  <div className="byline">
+                    <span>{dirname(note.path) || vault.name}</span>
+                    <time dateTime={new Date(note.modified).toISOString()}>
+                      {edited.format(note.modified)}
+                    </time>
+                    <span>{Math.max(1, Math.ceil(count / 215))} min read</span>
+                    <div className="menu-anchor">
+                      <IconButton
+                        icon={Ellipsis}
+                        label="Note options"
+                        aria-expanded={menu}
+                        active={menu}
+                        onClick={() => setMenu(!menu)}
+                      />
+                      {menu && (
+                        <Popover className="note-menu" close={() => setMenu(false)}>
+                          <div className="menu-file">
+                            <div>
+                              <strong>{title(note.path)}</strong>
+                              <small>
+                                {count} {count === 1 ? 'word' : 'words'} ·{' '}
+                                {Math.max(1, Math.ceil(count / 215))} min read
+                              </small>
+                            </div>
+                            {(back.length > 0 || forward.length > 0) && (
+                              <div className="history-buttons">
+                                <IconButton
+                                  icon={ArrowLeft}
+                                  label="Go back"
+                                  size={16}
+                                  disabled={!back.length}
+                                  onClick={() => moveHistory(true)}
+                                />
+                                <IconButton
+                                  icon={ArrowRight}
+                                  label="Go forward"
+                                  size={16}
+                                  disabled={!forward.length}
+                                  onClick={() => moveHistory(false)}
+                                />
+                              </div>
+                            )}
+                            {!demo && (
+                              <IconButton
+                                icon={Share}
+                                label={desktop ? 'Shared workspaces on the web' : 'Share note'}
+                                title={
+                                  desktop
+                                    ? 'Shared workspaces on the web'
+                                    : 'Share note · ' + mod + 'Alt+S'
+                                }
+                                onClick={() =>
+                                  desktop
+                                    ? safe(() =>
+                                        external('https://mininote.imbored.fun/app/shared'),
+                                      )
+                                    : show('share')
+                                }
+                              />
+                            )}
+                            <IconButton
+                              icon={Star}
+                              className={note.favorite ? 'starred' : ''}
+                              label={note.favorite ? 'Remove favorite' : 'Add favorite'}
+                              onClick={() => book.favorite(note)}
+                            />
+                          </div>
+                          {!tex && asRecipe(note.text) && (
+                            <Action
+                              icon={CookingPot}
+                              className="start-cooking"
+                              onClick={() => show('cook')}
+                            >
+                              Cook this recipe
+                            </Action>
+                          )}
+                          <div className="menu-quick">
+                            <button
+                              aria-label={note.cover ? 'Change cover' : 'Add cover'}
+                              onClick={() => show('cover')}
+                            >
+                              {note.cover ? (
+                                <span className="mini-cover">
+                                  <Artwork id={note.cover} thumb />
+                                </span>
+                              ) : (
+                                <ImagePlus />
+                              )}
+                              Cover
+                            </button>
+                            {!tex && (
+                              <button
+                                aria-label={source ? 'Edit as blocks' : 'Markdown source'}
+                                title={mod + '⇧E'}
+                                onClick={toggleSource}
+                              >
+                                {source ? <BookOpen /> : <CodeXml />}
+                                {source ? 'Blocks' : 'Source'}
+                              </button>
+                            )}
+                            {tex && (
+                              <button aria-label="Preview PDF" onClick={typesetPage}>
+                                <FileText />
+                                PDF
+                              </button>
+                            )}
+                            <button
+                              aria-label="Outline and backlinks"
+                              aria-pressed={outline}
+                              onClick={toggleOutline}
+                            >
+                              <ListTree />
+                              Outline
+                            </button>
+                            <button
+                              aria-label="Focus mode"
+                              onClick={() => {
+                                setFocus(true)
+                                setMenu(false)
+                              }}
+                            >
+                              <Maximize2 />
+                              Focus
+                            </button>
+                          </div>
+                          <div className="menu-manage">
+                            <Action icon={FolderInput} onClick={() => show('move')}>
+                              Move to…
+                            </Action>
+                            <Action
+                              icon={Copy}
+                              onClick={() => {
+                                safe(() => open(book.duplicate(note)))
+                                setMenu(false)
+                              }}
+                            >
+                              Duplicate
+                            </Action>
+                            <Action
+                              icon={LayoutTemplate}
+                              onClick={() => show('saveTemplate')}
+                              aria-label="Save as template"
+                            >
+                              Template
+                            </Action>
+                            <Action icon={History} onClick={() => show(demo ? 'demo' : 'history')}>
+                              Version history
+                            </Action>
+                            <Action
+                              icon={Download}
+                              onClick={() => {
+                                safe(() => exportNote(note))
+                                setMenu(false)
+                              }}
+                              aria-label={tex ? 'Export LaTeX' : 'Export Markdown'}
+                            >
+                              Export
+                            </Action>
+                            <Action icon={Settings2} onClick={() => show('settings')}>
+                              Settings
+                            </Action>
+                          </div>
+                          <div className="menu-bottom">
+                            <button
+                              className="menu-save"
+                              title={note.path}
+                              onClick={() => show(demo ? 'demo' : 'vaults')}
+                            >
+                              {busy ? (
+                                <RefreshCw size={13} className="spinning" />
+                              ) : error || isDetached ? (
+                                <Cloud size={13} />
+                              ) : (
+                                <Check size={14} />
+                              )}
+                              {busy
+                                ? 'Saving…'
+                                : error
+                                  ? 'Save failed'
+                                  : demo
+                                    ? 'Sample notebook'
+                                    : isDetached
+                                      ? 'Cached locally'
+                                      : vault.connection
+                                        ? sync.label
+                                        : vault.kind === 'browser'
+                                          ? desktop
+                                            ? 'Saved on device'
+                                            : 'Saved in browser'
+                                          : 'Saved in folder'}
+                            </button>
+                            <IconButton
+                              icon={Trash2}
+                              label="Move to trash"
+                              onClick={() => {
+                                book.trash(note)
+                                setMenu(false)
+                                notify('Moved to trash')
+                              }}
+                            />
+                          </div>
+                        </Popover>
+                      )}
+                    </div>
+                  </div>
+                )}
                 {source ? (
                   <Source
                     key={rev}
@@ -1300,7 +1380,7 @@ export default function Workspace({ book }: { book: Notebook }) {
                             setWriting(false)
                             setAI({ initial: 'ask', selection: '', pair: target.id })
                             setFocus(false)
-                            setDrawer(false)
+                            tuck(1280)
                             setOutline(false)
                           }
                     }
@@ -1344,36 +1424,6 @@ export default function Workspace({ book }: { book: Notebook }) {
               />
             </Suspense>
           )}
-          {ai && note && !focus && (
-            <Suspense fallback={<div className="assistant" />}>
-              <Assistant
-                key={
-                  note.id +
-                  (ai.pair ?? '') +
-                  (ai.clippings ? 'saved:' + readingId : ai.vaultSearch ? 'vault' : '') +
-                  (ai.initial ?? '')
-                }
-                {...actions}
-                note={note}
-                {...ai}
-                browseSaved={(value) => {
-                  resume(value)
-                  show('passages')
-                }}
-                clip={() =>
-                  keepPassage({
-                    selection: ai.selection,
-                    highlight: ai.highlight,
-                    passage: ai.passage,
-                    selectedSource: ai.selectedSource,
-                  })
-                }
-                close={() => setAI(null)}
-                graph={toggleGraph}
-                study={showStudy}
-              />
-            </Suspense>
-          )}
           {!ai && outline && note && !focus && !graph && !hasStudy && (
             <Suspense fallback={null}>
               <Outline
@@ -1396,12 +1446,42 @@ export default function Workspace({ book }: { book: Notebook }) {
             </Suspense>
           )}
         </div>
-        {writing && !focus && !ai && (
-          <button className="dock-recall" aria-label="Show tools" onClick={() => setWriting(false)}>
-            <i />
-          </button>
-        )}
       </div>
+      {companion && (
+        <Suspense fallback={<aside className="assistant" aria-label="Mininote AI" />}>
+          <Assistant
+            key={
+              companion.note.id +
+              (companion.ai.pair ?? '') +
+              (companion.ai.clippings
+                ? 'saved:' + readingId
+                : companion.ai.vaultSearch
+                  ? 'vault'
+                  : '') +
+              (companion.ai.initial ?? '')
+            }
+            {...actions}
+            note={companion.note}
+            {...companion.ai}
+            leaving={!reading}
+            browseSaved={(value) => {
+              resume(value)
+              show('passages')
+            }}
+            clip={() =>
+              keepPassage({
+                selection: companion.ai.selection,
+                highlight: companion.ai.highlight,
+                passage: companion.ai.passage,
+                selectedSource: companion.ai.selectedSource,
+              })
+            }
+            close={() => setAI(null)}
+            graph={toggleGraph}
+            study={showStudy}
+          />
+        </Suspense>
+      )}
       {quote && (
         <Suspense fallback={null}>
           <Clipping

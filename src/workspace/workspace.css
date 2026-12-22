@@ -32,40 +32,6 @@
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-.sidebar {
-  flex: none;
-  width: var(--rail);
-  background: var(--sidebar);
-  border-right: 1px solid var(--line);
-  display: flex;
-  flex-direction: column;
-  user-select: none;
-  transition:
-    margin 0.34s var(--ease),
-    transform 0.34s var(--ease),
-    visibility 0.34s;
-  z-index: 10;
-  min-height: 0;
-}
-.workspace:not(.with-sidebar) .sidebar,
-.workspace.focus-mode .sidebar {
-  margin-left: calc(-1 * var(--rail));
-  visibility: hidden;
-}
-.work-top {
-  height: var(--top);
-  flex-shrink: 0;
-  display: flex;
-  gap: 4px;
-  align-items: center;
-  padding: 0 12px;
-}
-.breadcrumb > span,
-.breadcrumb > button {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 .work-area {
   flex: 1;
   display: flex;
@@ -73,34 +39,6 @@
   min-width: 0;
   background: var(--canvas);
   position: relative;
-}
-.work-top {
-  padding: 0 19px;
-  height: var(--top);
-  user-select: none;
-  color: var(--muted);
-  gap: 3px;
-}
-.ai-trigger {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  border-radius: 8px;
-  font-size: 12.5px;
-  font-weight: 520;
-  letter-spacing: -0.02em;
-  color: var(--secondary);
-  padding: 6px 9px;
-  margin-right: 5px;
-}
-.ai-trigger svg {
-  color: var(--accent-fg);
-  stroke-width: 1.75;
-}
-.ai-trigger:hover,
-.ai-trigger[aria-pressed='true'] {
-  background: var(--tint);
-  color: var(--accent-fg);
 }
 .history-buttons {
   display: flex;
@@ -110,52 +48,11 @@
 .history-buttons .icon-button {
   width: 26px;
 }
-.breadcrumb {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  flex: 1;
-  font-size: 13px;
-  margin: 0 10px 0 1px;
-}
-.breadcrumb > button {
-  max-width: 48%;
-  color: var(--muted);
-}
-.breadcrumb > button:hover {
-  text-decoration: underline;
-}
-.breadcrumb > span {
-  color: var(--secondary);
-  font-weight: 470;
-}
-.breadcrumb > svg {
-  color: var(--faint);
-}
 .starred svg {
   fill: #e9ba62;
   color: #d9a64c;
   stroke-width: 1.5;
   animation: tilt 0.38s var(--ease);
-}
-.work-top .top-new,
-.work-top .top-search,
-.with-sidebar .open-sidebar,
-.demo-open {
-  display: none;
-}
-.menu-anchor {
-  position: relative;
-}
-.note-menu {
-  right: 0;
-  top: calc(100% + 6px);
-  transform-origin: top right;
-  width: 239px;
-}
-.note-menu .action {
-  min-height: 32px;
 }
 .document-shell {
   flex: 1;
@@ -241,34 +138,6 @@
   overflow: hidden;
   caret-color: var(--accent);
 }
-.statusbar {
-  display: flex;
-  gap: 18px;
-  align-items: center;
-  font-size: 11.5px;
-  color: var(--muted);
-  padding: 0 20px 4px;
-  height: 33px;
-  user-select: none;
-}
-.statusbar button {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  border-radius: 6px;
-  padding: 4px 6px;
-  margin: 0 -6px;
-  font-size: inherit;
-}
-.statusbar button:first-child {
-  margin-right: auto;
-  min-width: 0;
-}
-.statusbar button:hover,
-.statusbar button.current {
-  background: var(--hover);
-  color: var(--ink);
-}
 .notice {
   display: flex;
   align-items: center;
@@ -312,9 +181,6 @@
   justify-content: center;
   flex-wrap: wrap;
   margin-top: 12px;
-}
-.focus-mode :is(.statusbar, .work-top) {
-  display: none;
 }
 .exit-focus {
   position: absolute;
@@ -508,56 +374,9 @@
   background: var(--sidebar);
   border-radius: 10px;
 }
-.scrim {
-  position: absolute;
-  inset: 0;
-  background: #1917143d;
-  z-index: 9;
-  animation: fade 0.2s ease;
-}
-@container (max-width:980px) {
-  .sidebar {
-    width: 220px;
-  }
-}
 @container (max-width:760px) {
-  .workspace .sidebar {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    width: min(290px, 86%);
-    transform: translateX(-100%);
-    visibility: hidden;
-    margin-left: 0 !important;
-  }
-  .workspace.drawer .sidebar {
-    transform: none;
-    visibility: visible;
-  }
-  .ai-trigger {
-    margin: 0;
-    padding: 8px 7px;
-    gap: 4px;
-    font-size: 12px;
-  }
-  .work-top {
-    padding: 0 12px;
-    gap: 1px;
-    height: 52px;
-  }
-  .work-top :is(.open-sidebar, .top-new, .top-search) {
-    display: flex;
-  }
-  .history-buttons,
-  .work-top .outline-toggle,
-  .work-top .starred,
-  .work-top button[aria-label='Add favorite'] {
+  .history-buttons {
     display: none;
-  }
-  .breadcrumb {
-    margin-left: 5px;
-    font-size: 12px;
   }
   .paper,
   .wide .paper {
@@ -577,19 +396,5 @@
   }
   .document-scroll {
     scrollbar-gutter: auto;
-  }
-  .statusbar {
-    font-size: 11px;
-    padding: 0 16px 3px;
-    gap: 13px;
-  }
-}
-@container (max-width:430px) {
-  .breadcrumb > button,
-  .breadcrumb > svg {
-    display: none;
-  }
-  .statusbar span {
-    display: none;
   }
 }

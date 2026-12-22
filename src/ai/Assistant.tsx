@@ -27,7 +27,7 @@ import { instructionsFor, readFields, type Form } from './pattern'
 import { title, isTex } from '../core/paths'
 import { message } from '../core/store'
 import { Handoff } from './Handoff'
-import { IconButton, mod } from '../ui'
+import { IconButton } from '../ui'
 import { Waitlist } from '../Waitlist'
 import type { WorkspaceActions } from '../workspace/types'
 import { ConnectionDialog } from './ConnectionDialog'
@@ -68,6 +68,8 @@ type Props = WorkspaceActions & {
   vaultSearch?: boolean
   clippings?: PassageSelection
   browseSaved: (value: PassageSelection) => void
+  quiet?: boolean
+  leaving?: boolean
   close: () => void
   study: (id: string) => void
   graph: () => void
@@ -113,6 +115,8 @@ export function Assistant({
   graph,
   show,
   close,
+  quiet,
+  leaving,
 }: Props) {
   const [config, connect] = useState(currentConnection)
   const [settings, configure] = useState(false)
@@ -241,7 +245,12 @@ export function Assistant({
   )
   useEffect(() => {
     scroll.current?.scrollTo(0, 0)
-    if (!result && !manual && (!matchMedia('(pointer:coarse)').matches || task))
+    if (
+      !result &&
+      !manual &&
+      !(quiet && !task) &&
+      (!matchMedia('(pointer:coarse)').matches || task)
+    )
       field.current?.focus({ preventScroll: true })
   }, [task, result, manual])
   function choose(action?: Task) {
@@ -432,6 +441,7 @@ export function Assistant({
     <aside
       className={'assistant' + (recall ? ' recall-mode' : '')}
       aria-label="Mininote AI"
+      inert={leaving}
       onKeyDown={(e) => {
         if (recall && e.key === 'Escape' && !busy && !document.querySelector('dialog[open]')) {
           e.preventDefault()
@@ -448,10 +458,8 @@ export function Assistant({
       }}
     >
       <div className="ai-head">
-        {(recall || task || result || manual) && !busy ? (
+        {(recall || task || result || manual) && !busy && (
           <IconButton icon={ArrowLeft} label="All AI actions" onClick={() => choose()} />
-        ) : (
-          <Ink />
         )}
         <strong>{recall ? book.state().vault.name + ' · Mininote AI' : 'Mininote AI'}</strong>
         <IconButton
@@ -460,7 +468,6 @@ export function Assistant({
           disabled={busy}
           onClick={() => configure(true)}
         />
-        <IconButton icon={X} label="Close AI" onClick={close} />
       </div>
       <div className="ai-scroll" ref={scroll}>
         {busy ? (
@@ -547,6 +554,45 @@ export function Assistant({
                 </p>
               )}
             </div>
+            {!task && !inferred && (
+              <div className="ai-actions">
+                <button
+                  type="button"
+                  onClick={() => {
+                    explore(true)
+                    warn('')
+                    scroll.current?.scrollTo(0, 0)
+                  }}
+                >
+                  <BookOpenText size={17} />
+                  <span>
+                    <b>Ask your vault</b>
+                    <small>Choose passages from across your notes</small>
+                  </span>
+                  <ChevronRight size={14} />
+                </button>
+                {(Object.keys(actions) as Task[])
+                  .filter((key) => key !== 'ask' && !(isTex(note.path) && key === 'scan'))
+                  .map((key) => {
+                    const Icon = icons[key]
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        title={actions[key].hint}
+                        onClick={() => choose(key)}
+                      >
+                        <Icon size={17} />
+                        <span>
+                          <b>{actions[key].name}</b>
+                          <small>{actions[key].hint}</small>
+                        </span>
+                        <ChevronRight size={14} />
+                      </button>
+                    )
+                  })}
+              </div>
+            )}
             <form
               className="ai-form"
               onSubmit={(e) => {
@@ -734,45 +780,6 @@ export function Assistant({
                 </>
               )}
             </form>
-            {!task && !inferred && (
-              <div className="ai-actions">
-                <button
-                  type="button"
-                  onClick={() => {
-                    explore(true)
-                    warn('')
-                    scroll.current?.scrollTo(0, 0)
-                  }}
-                >
-                  <BookOpenText size={17} />
-                  <span>
-                    <b>Ask your vault</b>
-                    <small>Choose passages from across your notes</small>
-                  </span>
-                  <ChevronRight size={14} />
-                </button>
-                {(Object.keys(actions) as Task[])
-                  .filter((key) => key !== 'ask' && !(isTex(note.path) && key === 'scan'))
-                  .map((key) => {
-                    const Icon = icons[key]
-                    return (
-                      <button
-                        key={key}
-                        type="button"
-                        title={actions[key].hint}
-                        onClick={() => choose(key)}
-                      >
-                        <Icon size={17} />
-                        <span>
-                          <b>{actions[key].name}</b>
-                          <small>{actions[key].hint}</small>
-                        </span>
-                        <ChevronRight size={14} />
-                      </button>
-                    )
-                  })}
-              </div>
-            )}
             {form ? (
               <details className="context-preview">
                 <summary>
@@ -826,12 +833,6 @@ export function Assistant({
           </div>
         )}
       </div>
-      {!recall && !result && !busy && !manual && (
-        <div className="ai-footer">
-          <span>Toggle assistant</span>
-          <kbd>{mod}J</kbd>
-        </div>
-      )}
       {picking && (
         <Attachments
           notes={form ? notes.filter((n) => n.id !== form.pattern.id) : notes}

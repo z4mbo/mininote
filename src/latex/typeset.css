@@ -259,10 +259,6 @@
   color: var(--secondary);
   padding-bottom: max(18px, env(safe-area-inset-bottom));
 }
-.work-area:has(.typeset) .writing-dock,
-.work-area:has(.typeset) .dock-recall {
-  display: none;
-}
 .workspace .document-shell:has(.typeset) .paper {
   --gutter: clamp(46px, 8cqw, 76px);
   width: min(780px, calc(100% - var(--gutter) * 2));

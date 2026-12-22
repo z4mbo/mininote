@@ -72,12 +72,12 @@ try {
             frame === 'blocks' ? '.tour-slash .printed-blocks' : '.tour-suggest',
           )
           const menu = await card.boundingBox()
-          const dock = await target.locator('.writing-dock').boundingBox()
+          const frameBox = await target.boundingBox()
           const input = await target
             .locator(frame === 'blocks' ? '.tour-slash' : '.tour-link')
             .boundingBox()
           assert.ok(
-            menu.y >= input.y + input.height && menu.y + menu.height < dock.y,
+            menu.y >= input.y + input.height && menu.y + menu.height < frameBox.y + frameBox.height,
             frame + ' at ' + width,
           )
           if (frame === 'blocks') assert.equal(await card.locator('.print-grid > span').count(), 16)

@@ -9,9 +9,11 @@ A local-first second brain in Markdown and LaTeX.
 
 </div>
 
-![Mininote showing a Kyoto travel note with linked pages, a checklist and a cherry blossom cover](docs/images/app.png)
+![Mininote with a Kyoto travel note between the notes sidebar and the assistant](docs/images/app.png)
 
-Mininote opens on the page. Type `/` for blocks, `[[` for a connection, or switch to Markdown source. You can use a folder of plain files, keep a notebook in your browser or sync through a server you control. No account is needed for personal notes.
+Mininote opens on the page and nothing else. The top left corner slides it aside to show your notes (`Ctrl [`). The top right corner does the same for the assistant (`Ctrl ]`). Options for a page sit under its title.
+
+Type `/` for blocks, `[[` for a connection, or switch to Markdown source. You can use a folder of plain files, keep a notebook in your browser or sync through a server you control. No account is needed for personal notes.
 
 The block picker shows a small example of every choice. Use the arrow keys to browse or type a command such as `/table`, `/equation` or `/tabella`. Inside a table, press **Alt ↓** for column alignment and row or column actions. With text selected, **Alt ↓** opens five AI actions for that passage. You can check the source and instructions before sending anything.
 

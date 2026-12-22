@@ -1,8 +1,5 @@
 .workspace {
   --page: 680px;
-  --rail: 282px;
-  --dock-floor: max(23px, env(safe-area-inset-bottom));
-  --leaf: color-mix(in srgb, var(--canvas) 61%, var(--paper));
   background: var(--leaf);
   font-feature-settings: 'cv11';
 }
@@ -218,62 +215,9 @@
   border-radius: 8px;
   margin-bottom: 12px;
 }
-.workspace .sidebar {
-  background: var(--leaf);
-  border-right-color: var(--line);
-}
-.workspace:not(.with-sidebar) .sidebar {
-  position: absolute;
-  inset: 14px auto 14px 14px;
-  max-width: calc(100% - 28px);
-  width: 300px;
-  visibility: hidden;
-  transform: translate(-32px, 8px) scale(0.97);
-  margin: 0;
-  opacity: 0;
-  pointer-events: none;
-  transition:
-    opacity 0.2s,
-    transform 0.34s var(--ease),
-    visibility 0.25s;
-  border-radius: 21px;
-  border: 1px solid var(--line);
-  box-shadow: var(--shadow);
-  overflow: hidden;
-}
-.workspace.drawer .sidebar {
-  transform: none;
-  opacity: 1;
-  visibility: visible;
-  pointer-events: auto;
-}
-.workspace .scrim {
-  background: #2519090a;
-}
-@container (max-width:1110px) {
-  .workspace .assistant {
-    inset: 0 0 0 auto;
-    z-index: 8;
-  }
-}
 @container (max-width:760px) {
   .workspace .document-scroll {
     padding-bottom: env(safe-area-inset-bottom);
-  }
-  .workspace .sidebar,
-  .workspace:not(.with-sidebar) .sidebar {
-    position: absolute;
-    inset: 9px auto 9px 9px;
-    max-width: calc(100% - 18px);
-    width: min(325px, 88%);
-    border-radius: 17px;
-  }
-  .workspace .scrim {
-    background: #19171429;
-    backdrop-filter: blur(3px);
-  }
-  .pin-library {
-    display: none;
   }
   .workspace .note-title {
     font-size: clamp(39px, 8cqw, 48px);
@@ -403,13 +347,6 @@
 .workspace .prose blockquote > p {
   margin: 0;
 }
-.workspace:not(.writing, .focus-mode, .public-page, .shared-room) .document-scroll {
-  mask-image: linear-gradient(
-    to bottom,
-    #000 calc(100% - max(111px, var(--dock-floor) + 88px)),
-    transparent calc(100% - var(--dock-floor) - 42px)
-  );
-}
 :root[data-theme='dark'] .workspace:not(.demo) .wash-cover img {
   filter: saturate(0.78) brightness(0.53) hue-rotate(-6deg);
 }
@@ -421,14 +358,6 @@
 }
 .workspace .wash-cover:focus-visible {
   outline-offset: -3px;
-}
-.workspace.with-ai .document-scroll:after {
-  content: '';
-  position: fixed;
-  inset: 0 auto auto 0;
-}
-.workspace.with-ai .wash-cover {
-  mask-image: linear-gradient(to right, #000 79%, transparent);
 }
 @container (max-width:600px) {
   .workspace .paper.has-cover .note-title {

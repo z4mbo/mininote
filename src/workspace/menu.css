@@ -1,0 +1,100 @@
+.note-menu .menu-file {
+  margin: 4px 2px 13px 8px;
+  gap: 4px;
+}
+.note-menu .menu-file .history-buttons {
+  display: flex;
+  flex: none;
+  margin: 0;
+}
+.note-menu .menu-file strong {
+  font: 500 22px/1.12 var(--display);
+  letter-spacing: -0.03em;
+}
+.note-menu .menu-file small {
+  font-size: 12px;
+}
+.note-menu .action.start-cooking {
+  background: var(--tint);
+  color: var(--accent-fg);
+  margin: 3px auto 10px;
+  padding-block: 11px;
+}
+.note-menu .action.start-cooking:hover {
+  background: var(--hover);
+}
+.menu-quick {
+  display: flex;
+  align-items: center;
+  border-block: 1px solid var(--line);
+  margin: 0 0 6px;
+  padding: 7px 0;
+}
+.menu-quick button {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 8px;
+  border-radius: 10px;
+  height: 60px;
+  font-size: 12px;
+  letter-spacing: -0.01em;
+}
+.menu-quick button:hover {
+  background: var(--hover);
+}
+.menu-quick svg {
+  width: 19px;
+  height: 19px;
+}
+.mini-cover {
+  position: relative;
+  width: 28px;
+  height: 19px;
+  display: block;
+  overflow: hidden;
+  border-radius: 4px;
+}
+.mini-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.menu-manage {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+}
+.menu-manage button.action {
+  font-size: 13px;
+  letter-spacing: -0.018em;
+  gap: 8px;
+  padding: 9px;
+}
+.menu-bottom {
+  margin: 6px 0 -7px;
+  padding: 6px 2px 0 0;
+  border-top: 1px solid var(--line);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.menu-bottom .menu-save {
+  padding: 7px;
+  color: var(--secondary);
+}
+.menu-bottom .menu-save:hover {
+  color: var(--ink);
+}
+.menu-bottom .icon-button:hover {
+  color: var(--danger);
+}
+@container (max-width:355px) {
+  .menu-manage button.action {
+    padding: 9px 5px;
+    font-size: 12px;
+    gap: 5px;
+  }
+}

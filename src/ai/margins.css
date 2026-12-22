@@ -1,21 +1,10 @@
-.workspace .assistant {
-  --gutter: clamp(21px, 1.9vw, 34px);
-  width: clamp(360px, 28cqw, 430px);
-  background: var(--canvas);
-  border-left: 1px solid var(--line);
-  padding-top: env(safe-area-inset-top);
-  padding-bottom: env(safe-area-inset-bottom);
+.assistant {
+  --gutter: 22px;
 }
 .assistant .ai-head {
   padding: 21px calc(var(--gutter) - 7px) 7px var(--gutter);
   gap: 7px;
   min-height: 60px;
-}
-.ai-head .ink-symbol {
-  width: 24px;
-  color: var(--accent);
-  margin-left: -2px;
-  margin-right: 2px;
 }
 .assistant .ai-head strong {
   font:
@@ -34,10 +23,6 @@
 .assistant .ai-scroll {
   padding: 0 var(--gutter);
   scroll-padding: 28px 0 90px;
-}
-.assistant .ai-footer {
-  padding: 13px var(--gutter) 19px;
-  color: var(--secondary);
 }
 .assistant .ai-welcome {
   padding: clamp(27px, 6.2dvh, 85px) 0 18px;
@@ -448,18 +433,7 @@
   color: var(--accent-fg);
   text-decoration: underline;
 }
-@container (max-width:1110px) {
-  .workspace .assistant {
-    width: min(100%, 395px);
-    box-shadow: -12px 0 40px -10px #17171215;
-  }
-}
 @container (max-width:600px) {
-  .workspace .assistant {
-    width: 100%;
-    border: 0;
-    box-shadow: none;
-  }
   .assistant .ai-head {
     padding-top: 12px;
   }
@@ -505,4 +479,77 @@
   .term input[type='checkbox'] {
     appearance: auto;
   }
+}
+
+/* Quiet at the top, with the question at hand height. */
+.desk .assistant .ai-head {
+  height: 68px;
+  min-height: 68px;
+  padding: 0 60px 0 var(--gutter);
+}
+.desk .assistant .ai-head strong {
+  font: 500 21px/1.2 var(--display);
+  letter-spacing: -0.03em;
+  padding-top: 6px;
+}
+.desk .ai-scroll:has(> .ai-form) {
+  display: flex;
+  flex-direction: column;
+}
+.desk .ai-scroll:has(> .ai-form) > * {
+  flex: none;
+}
+.desk .ai-scroll > .ai-form {
+  margin-top: auto;
+  padding-top: 24px;
+}
+.desk .assistant .ai-welcome {
+  padding: clamp(20px, 9dvh, 96px) 0 14px;
+}
+.desk .assistant .ai-actions {
+  margin: 0 -10px;
+}
+.desk .assistant .ai-actions button {
+  min-height: 38px;
+  padding: 0 10px;
+  gap: 12px;
+}
+/* Each name says enough. The hint is the tooltip and the next screen. */
+.desk .ai-actions button small {
+  display: none;
+}
+.desk .ai-actions button b {
+  font-size: 13.5px;
+  font-weight: 470;
+  color: var(--body);
+}
+.desk .ai-actions button:hover b {
+  color: var(--ink);
+}
+.desk .ai-actions button svg:first-child {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+}
+.desk .ai-actions button > svg:last-child {
+  opacity: 0;
+}
+.desk .ai-actions button:is(:hover, :focus-visible) > svg:last-child {
+  opacity: 0.7;
+}
+.desk .assistant .ai-composer {
+  background: var(--leaf);
+  border-color: transparent;
+  border-radius: 18px;
+  box-shadow: var(--sheet-shadow);
+}
+.desk .ai-scroll p.ai-explain {
+  margin: 12px 4px 18px;
+  padding: 0;
+  border: 0;
+  color: var(--muted);
+}
+.desk .assistant:not(.recall-mode) .ai-apply {
+  background: var(--desk);
+  box-shadow: 0 -8px 10px var(--desk);
 }

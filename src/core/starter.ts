@@ -15,6 +15,14 @@ export function starterNotes() {
 
 > Leave a little room in the day for getting lost.
 
+Meter for the shadows and let the sky go pale. *Portra forgives almost everything.*
+
+\`\`\`text
+05:50   first light     1/30    f/2.0
+06:20   mist on water   1/60    f/2.8
+07:10   open shade      1/250   f/4.0
+\`\`\`
+
 ## Things to bring
 
 A pocket notebook, a roll of Portra 400, and the small camera from my [[Packing list]]. Walk slowly and gather a few frames for [[Travel photography]].

@@ -3,7 +3,6 @@
   pointer-events: none;
 }
 .demo-border .demo.workspace {
-  --dock-floor: 18px;
   --page: 630px;
   --gutter: 56px;
   --editor-font: var(--sans);
@@ -198,13 +197,6 @@
 .tour-suggest > div svg:last-child:not(:only-child) {
   margin-left: auto;
   color: var(--secondary);
-}
-.demo .tour-book .writing-dock {
-  display: flex;
-  left: 50%;
-  gap: 0;
-  transform: translateX(-50%) scale(0.92);
-  transform-origin: center bottom;
 }
 
 .demo .tour-companion {
@@ -879,7 +871,6 @@
 .tour-paused * {
   animation-play-state: paused !important;
 }
-.tour-paused .writing-dock,
 .tour-paused .paper,
 .tour-paused .demo {
   animation: none;
@@ -1013,9 +1004,6 @@
   .demo .tour-book .prose h2 {
     font-size: 18px;
     margin-top: 16px;
-  }
-  .demo .tour-book .writing-dock {
-    transform: translateX(-50%) scale(0.84);
   }
 
   .demo .tour-writing {

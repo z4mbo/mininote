@@ -217,9 +217,6 @@ const scenes = {
   museumPhone: [390, 844, '/app'],
   wave: [1370, 860, '/app'],
   wash: [1440, 885, '/app'],
-  dock: [1440, 900, '/app'],
-  dockPhone: [390, 844, '/app'],
-  dockDark: [1280, 830, '/app'],
   outline: [1350, 860, '/app'],
   outlineLong: [1350, 860, '/app'],
   outlineLongPhone: [390, 844, '/app'],
@@ -536,7 +533,6 @@ try {
         await page.getByRole('button', { name: 'Cloud', exact: true }).click()
       await page.mouse.move(1, 1)
     }
-    if (name === 'pinned') await page.getByLabel('Pin notes').click()
     if (name === 'tagsDark') {
       await page.getByRole('button', { name: 'Tags', exact: true }).click()
       await page.locator('.tag-row').filter({ hasText: 'travel' }).click()
@@ -815,22 +811,6 @@ try {
         document.querySelectorAll('.reveal').forEach((el) => el.classList.add('visible')),
       )
     await page.waitForTimeout(140)
-    if (name === 'dock')
-      await page.locator('.writing-dock').evaluate((e) => {
-        const rect = e.getBoundingClientRect()
-        e.dataset.clip = JSON.stringify({
-          x: rect.left - 41,
-          y: rect.top - 20,
-          width: rect.width + 82,
-          height: rect.height + 39,
-        })
-      })
-    if (name === 'dock')
-      await page.screenshot({
-        path: 'artifacts/screens/dockDetail.png',
-        clip: JSON.parse(await page.locator('.writing-dock').getAttribute('data-clip')),
-        animations: 'disabled',
-      })
     await page.screenshot({
       path: 'artifacts/screens/' + name + '.png',
       fullPage: name === 'full' || name === 'guidesFull',

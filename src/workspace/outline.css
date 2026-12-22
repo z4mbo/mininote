@@ -1,9 +1,6 @@
 .work-area:has(aside.outline) {
   --side-index: clamp(312px, 25vw, 370px);
 }
-.work-area:has(aside.outline) .writing-dock {
-  left: calc((100% - var(--side-index)) / 2);
-}
 .outline {
   --inset: 23px;
   min-height: 0;

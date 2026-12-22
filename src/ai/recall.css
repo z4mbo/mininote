@@ -1,18 +1,6 @@
-.document-scroll:has(~ .recall-mode),
-.work-area:has(.recall-mode) .writing-dock {
-  display: none;
-}
 .workspace .assistant.recall-mode {
-  position: relative;
-  flex: 1;
-  width: auto;
-  min-width: 0;
-  border: 0;
-  background: var(--leaf);
-  box-shadow: none;
   container-type: inline-size;
   animation: fade 0.34s;
-  z-index: 9;
 }
 
 .recall-mode .ai-review h3 {
