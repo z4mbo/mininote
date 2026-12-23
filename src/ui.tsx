@@ -98,7 +98,7 @@ function leave(node: HTMLElement) {
   copy.setAttribute('aria-hidden', 'true')
   copy.inert = true
   node.after(copy)
-  if (node instanceof HTMLDialogElement) {
+  if (node instanceof HTMLDialogElement || node.popover) {
     copy.popover = 'manual'
     copy.showPopover?.()
   }
@@ -180,6 +180,60 @@ export function Dialog({
   )
 }
 
+// The note menu lies above every pane, so none can cut it off. It hangs from its
+// button within its own page, and moves over the button on a screen too short
+// for both. Placed by hand, since the homepage loads this file too.
+function hang(menu: HTMLElement) {
+  if (!menu.showPopover) return
+  menu.popover = 'manual'
+  menu.showPopover()
+  const button = menu.previousElementSibling!
+  const line = menu.closest('.byline')!
+  const pane = menu.closest('.document-scroll')!
+  const view = window.visualViewport!
+  let size = ''
+  let up = false
+  function place() {
+    // A keyboard takes room away. A pinch does not, it only looks closer.
+    const pinched = view.scale > 1.01
+    const width = view.width * view.scale
+    const height = view.height * view.scale
+    const x = pinched ? 0 : view.offsetLeft
+    const y = pinched ? 0 : view.offsetTop
+    const inset = getComputedStyle(menu)
+    const top = y + parseFloat(inset.scrollMarginTop)
+    const bottom = y + height - parseFloat(inset.scrollMarginBottom)
+    menu.style.maxHeight = bottom - top + 'px'
+    const { offsetWidth: w, offsetHeight: h } = menu
+    const page = pane.getBoundingClientRect()
+    const left = Math.max(x, page.left) + parseFloat(inset.scrollMarginLeft)
+    const right = Math.min(x + width, page.right) - parseFloat(inset.scrollMarginRight)
+    const spot = button.getBoundingClientRect()
+    const above = spot.top - 6 - h
+    const below = spot.bottom + 6
+    // It keeps its side while the page scrolls beneath it.
+    const now = [width, height, h].join()
+    if (now !== size) up = below + h > bottom && above >= top
+    size = now
+    const edge = Math.min(right, line.getBoundingClientRect().right)
+    menu.style.left = Math.max(left, Math.min(spot.left - 10, edge - w)) + 'px'
+    menu.style.top = Math.max(top, Math.min(up ? above : below, bottom - h)) + 'px'
+  }
+  place()
+  const resized = new ResizeObserver(place)
+  resized.observe(menu)
+  resized.observe(pane)
+  document.addEventListener('scroll', place, true)
+  view.addEventListener('resize', place)
+  view.addEventListener('scroll', place)
+  return () => {
+    resized.disconnect()
+    document.removeEventListener('scroll', place, true)
+    view.removeEventListener('resize', place)
+    view.removeEventListener('scroll', place)
+  }
+}
+
 export function Popover({
   children,
   close,
@@ -198,7 +252,9 @@ export function Popover({
       opener = popover.previousElementSibling
       ;(opener as HTMLElement | null)?.focus({ preventScroll: true })
     }
+    const drop = className === 'note-menu' ? hang(popover) : undefined
     return () => {
+      drop?.()
       leave(popover)
       const focus = document.activeElement
       if (focus === document.body || popover.contains(focus))

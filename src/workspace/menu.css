@@ -34,7 +34,7 @@
   flex-direction: column;
   gap: 8px;
   border-radius: 10px;
-  height: 60px;
+  min-height: 60px;
   font-size: 12px;
 }
 .menu-quick button:active {
@@ -70,7 +70,7 @@
 .menu-manage button.action {
   font-size: 13px;
   gap: 8px;
-  padding: 9px;
+  padding: 11px 9px;
 }
 .menu-bottom {
   margin: 6px 0 -7px;
@@ -90,9 +90,15 @@
 .menu-bottom .icon-button:hover {
   color: var(--danger);
 }
+/* The last row is as tall as the reach of a finger, see base.css. */
+@media (pointer: coarse) {
+  .menu-bottom > button {
+    min-height: 44px;
+  }
+}
 @container (max-width:355px) {
   .menu-manage button.action {
-    padding: 9px 5px;
+    padding: 12px 5px;
     font-size: 12px;
     gap: 5px;
   }
