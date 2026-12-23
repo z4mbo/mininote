@@ -305,6 +305,8 @@ export function Assistant({
     const area = field.current
     if (
       area &&
+      // It may arrive late, when someone has already opened the note menu.
+      !document.querySelector('.note-menu:not(.leaving)') &&
       (task ||
         // The first sentence of an empty note belongs on its page.
         ((turned.current || (!quiet && note.text.trim())) &&

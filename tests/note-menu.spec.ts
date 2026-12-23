@@ -36,6 +36,8 @@ for (const [width, height] of [
     await fits(page)
     await expect(button(page, 'Move to trash')).toBeInViewport({ ratio: 1 })
     expect(await menu(page).evaluate((e) => e.scrollHeight - e.clientHeight)).toBe(0)
+    // It arrives a little smaller than it is.
+    await menu(page).evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished)))
     for (const row of await menu(page).locator('.menu-manage button').all())
       expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(40)
     // Opening it moves neither the page nor the keyboard.

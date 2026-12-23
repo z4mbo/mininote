@@ -238,7 +238,9 @@
     color 0.3s,
     opacity 0.3s;
 }
-/* Here the bloom does not turn under a pointer, as it does elsewhere. */
+/* The bloom rests at the angle it has in the assistant, before those styles load,
+   and does not turn under a pointer, as it does elsewhere. */
+.corner .ink-symbol,
 .corner .ink-symbol:hover {
   transform: rotate(-18deg);
 }

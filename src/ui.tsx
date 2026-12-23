@@ -291,6 +291,8 @@ export function Popover({
   return (
     <div
       ref={ref}
+      // Firefox would stop at one that scrolls. Safari puts the focus of a pressed button here.
+      tabIndex={-1}
       className={'popover ' + className}
       onKeyDown={(e) => {
         if (!['ArrowDown', 'ArrowUp'].includes(e.key)) return

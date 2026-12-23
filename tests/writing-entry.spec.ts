@@ -90,6 +90,8 @@ test('a blank page can be named on the page, and a taken name never replaces its
   await name(page).press('Enter')
   await expect(title(page)).toHaveValue('Ideas 2')
   await saved(page)
+  // The word Saved may still stand there from the first time.
+  await expect.poll(() => paths(page)).toContain('Ideas 2.md')
   const now = await files(page)
   expect(now.find((n) => n.path === 'Ideas.md')!.text).toBe(ideas)
   expect(now.find((n) => n.path === 'Ideas 2.md')!.text).toBe('')
