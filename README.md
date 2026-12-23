@@ -11,7 +11,9 @@ A local-first second brain in Markdown and LaTeX.
 
 ![Mininote with a Kyoto travel note between the notes sidebar and the assistant](docs/images/app.png)
 
-Mininote opens on the page and nothing else. The top left corner slides it aside to show your notes (`Ctrl [`). The top right corner does the same for the assistant (`Ctrl ]`). On a touch screen, swipe the page itself. Options for a page sit under its title.
+On a first visit, [Start writing](https://mininote.imbored.fun/app?new=1) opens a clean notebook with a new note ready for its title. [Open app](https://mininote.imbored.fun/app) starts with a few sample notes to explore.
+
+You see the page and nothing else. The top left corner slides it aside to show your notes (`Ctrl [`). The top right corner does the same for the assistant (`Ctrl ]`). On a touch screen, swipe the page itself. Options for a page sit under its title.
 
 Beside the page, the assistant's margin holds one or two remarks read from your own notes on your device, such as a phrase another page shares or a question you left open. No model is needed for them.
 
@@ -67,11 +69,11 @@ Select text in a book, recipe or study note. Use the quotation marks in the sele
 
 The result is a Markdown blockquote, an ordinary `[[link]]` to the source, and your observation. The source needs no edits. Follow the link to highlight the quoted words when they still match uniquely, or to return to the section when available. This works without an AI provider.
 
-Open **Notes → Saved passages** or search for it with `Ctrl P`. Filter by source or search a word you remember. Follow a citation to read in context. Choose **Select** to work with up to six excerpts at once. Make flashcards or a quiz locally, or prepare a question for AI. The review shows the titles and excerpts included. Your reflections are left out of this request.
+Open **Notes → More → Saved passages** or search for it with `Ctrl P`. Filter by source or search a word you remember. Follow a citation to read in context. Choose **Select** to work with up to six excerpts at once. Make flashcards or a quiz locally, or prepare a question for AI. The review shows the titles and excerpts included. Your reflections are left out of this request.
 
 ## Optional AI
 
-Type `/` in the assistant for its commands. Ask AI can propose a grammar edit, draft a note, extract linked topics or make study materials. **Ask your vault** first looks for matching passages on this device. Choose the sources to include, review the answer and follow its citations. Local keyword suggestions and practice generation work without a provider.
+Type `/` in the assistant for its commands. It can propose a grammar edit, draft a note, extract linked topics or make study materials. **Ask your vault** first looks for matching passages on this device. Choose the sources to include, review the answer and follow its citations. Local keyword suggestions and practice generation work without a provider.
 
 In **Create a note → Use a template**, choose a starter or one of your Markdown templates. Mininote finds custom fields such as `{{Author}}` and blank headings. Pick the fields to include and open **Review request** before sending. The provider receives those labels and their expected formats with your instructions and selected sources. Mininote fills in the title, date and folder locally. Use **Edit fields** to supply private answers by hand. Check the draft, pick its folder and decide whether to use the cover and link back to the source before saving.
 
@@ -86,20 +88,21 @@ Open the assistant and choose **AI connection** to pick a way to work.
 
 ## At the keyboard
 
-Use Command in place of Ctrl on macOS. Press `Ctrl P` to find a command, or type `>` in note search. Try `>fix grammar`, `>graph`, `>new recipe` or the name of a template you made. Press Backspace on an empty command line to return to your note search.
+Use Command in place of Ctrl on macOS. Press `Ctrl P` for **Commands**, or type `>` in note search. Try `>fix grammar`, `>graph`, `>new recipe` or the name of a template you made. Press Backspace on an empty command line to return to your note search.
 
 | Action                                         | Shortcut                                    |
 | ---------------------------------------------- | ------------------------------------------- |
 | New note · Find a note                         | `Ctrl Shift M` · `Ctrl K`                   |
-| Show notes · Focus mode                        | `Ctrl \` · `Ctrl Shift F`                   |
+| Notes · Assistant                              | `Ctrl [` · `Ctrl ]`                         |
+| Commands · Focus mode                          | `Ctrl P` · `Ctrl Shift F`                   |
 | Switch Markdown source · Insert equation       | `Ctrl Shift E` · `Ctrl /`                   |
 | Link selected words · Preview a link · Open it | `Ctrl Shift K` · `Alt Enter` · `Ctrl Enter` |
 | Save passage as note                           | `Ctrl Alt H`                                |
 | Graph · Related notes                          | `Ctrl G` · `Ctrl Shift G`                   |
 | Outline and backlinks                          | `Ctrl Alt O`                                |
 | Study · Calendar                               | `Ctrl Shift L` · `Ctrl Alt D`               |
-| Ask AI · Ask your vault                        | `Ctrl J` · `Ctrl Shift J`                   |
-| Share on the web · Settings                    | `Ctrl Alt S` · `Ctrl ,`                     |
+| Ask a question · Ask your vault                | `Ctrl J` · `Ctrl Shift J`                   |
+| Share note · Settings                          | `Ctrl Alt S` · `Ctrl ,`                     |
 
 ## Run from source
 

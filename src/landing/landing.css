@@ -610,7 +610,7 @@
     height: 16px;
   }
   .scene.morning {
-    padding-top: clamp(257px, calc(421px - 22vw), 361px);
+    padding-top: calc(421px - 22vw);
   }
   .scene.evening {
     mask-image: linear-gradient(transparent, #000 30%, #000 80%, transparent);
@@ -619,7 +619,7 @@
   .demo-wrap {
     --stage: 470px;
     width: calc(100% - 32px);
-    margin-top: clamp(92px, calc(16vw + 43px), 149px);
+    margin-top: min(16vw + 43px, 149px);
   }
   .demo-border {
     padding: 4px;
@@ -683,6 +683,25 @@
     gap: clamp(10px, 8vw - 15px, 20px);
     font-size: 13px;
     white-space: nowrap;
+  }
+}
+/* Too narrow for the sun and the pine to stand beside the buttons. The lake hangs from the
+   foot of the copy instead, however it wraps, and the tour begins just past the boat. */
+@media (max-width: 540px) {
+  .intro {
+    --lake: calc(100vw * 802 / 1961);
+    display: grid;
+    grid-template: auto auto auto / 100%;
+  }
+  .scene.morning {
+    grid-area: 1 / 1 / 3 / 2;
+    bottom: calc(var(--lake) * -0.87);
+    display: grid;
+    align-content: end;
+    padding-top: 0;
+  }
+  .demo-wrap {
+    margin-top: calc(var(--lake) * 0.78);
   }
 }
 /* On a phone the two sentences run on, and break where the lines come out even. */

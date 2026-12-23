@@ -130,7 +130,18 @@ export default function Landing() {
     return () => observer.disconnect()
   }, [near])
   const download = () => setModal('download')
-  const close = () => setModal(null)
+  const close = () => {
+    setModal(null)
+    // Once dismissed, a refresh does not bring it back. The rest of the address stays as it was.
+    const { pathname, search, hash } = location
+    const rest = search
+      .slice(1)
+      .split('&')
+      .filter((part) => !/^(download|waitlist)(=|$)/.test(part))
+      .join('&')
+    if (rest !== search.slice(1))
+      history.replaceState(history.state, '', pathname + (rest && '?' + rest) + hash)
+  }
   const links = (
     <>
       <a href="#features" onClick={close}>

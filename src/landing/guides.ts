@@ -34,7 +34,7 @@ export const guides: Record<Starter['slug'], Guide> = {
       ],
       [
         'Connect it to something you have',
-        'Type two opening brackets, [[, and pick a note. Add a sentence explaining the connection. In the example, an observation from a train becomes an assignment for an evening walk. Open the outline on the walk note to see the link back.',
+        'Type two opening brackets, [[, and pick a note. Add a sentence explaining the connection. In the example, an observation from a train becomes an assignment for an evening walk. On the walk note, open Note options and choose Outline to see the link back.',
       ],
       [
         'Follow the graph in both directions',
@@ -42,7 +42,7 @@ export const guides: Record<Starter['slug'], Guide> = {
       ],
       [
         'Find the next question',
-        'In Ask AI, type / and choose Find connections. The local option looks for terms in the text. A connected model can draft a short explanation for each one. Review the suggestions, choose a folder and save only the ones you want.',
+        'Open the Assistant, type / and choose Find connections. The local option looks for terms in the text. A connected model can draft a short explanation for each one. Review the suggestions, choose a folder and save only the ones you want.',
       ],
     ],
     extra: [
@@ -77,7 +77,7 @@ export const guides: Record<Starter['slug'], Guide> = {
       ],
       [
         'Make a practice set',
-        'Select the passage you want to practice. Open Ask AI, type / and choose Make flashcards or Generate a quiz. Without a model, Mininote can hide words from your own sentences. With a model connected, ask it to vary the examples or compare two attached notes.',
+        'Select the passage you want to practice. Open the Assistant, type / and choose Make flashcards or Generate a quiz. Without a model, Mininote can hide words from your own sentences. With a model connected, ask it to vary the examples or compare two attached notes.',
       ],
       [
         'Check the cards before studying',
@@ -108,7 +108,7 @@ export const guides: Record<Starter['slug'], Guide> = {
     steps: [
       [
         'Start with the dish',
-        'Name a page after the dish you would look for on a Wednesday evening. Choose the Recipe template and enter the servings and time needed. Pick a Recipes folder, or make one with the folder button.',
+        'Name a page after the dish you would look for on a Wednesday evening. Choose the Recipe template and enter the servings and time needed. Under Save to, pick a Recipes folder or choose New folder.',
       ],
       [
         'Write for the next cook',
@@ -151,7 +151,7 @@ export const guides: Record<Starter['slug'], Guide> = {
     steps: [
       [
         'Make a reading list',
-        'Start a note called Reading list and add a checklist for the books on your shelf. Create a book note when you start reading. Choose Book in New note and enter the author. A date goes into the page automatically.',
+        'Start a note called Reading list and add a checklist for the books on your shelf. Create a book note when you start reading. In New note, choose Browse templates, then Book, and enter the author. A date goes into the page automatically.',
       ],
       [
         'Give passages an address',
@@ -163,7 +163,7 @@ export const guides: Record<Starter['slug'], Guide> = {
       ],
       [
         'Finish with a question',
-        'Open Saved passages in Notes. Select lines from two books. Choose Ask AI and ask where the authors disagree, or use Flashcards to practice without a model. Review the selected titles and quotes first. Your private reflections stay separate.',
+        'In Notes, open More and choose Saved passages. Choose Select and pick lines from two books. Choose Ask AI and ask where the authors disagree, or use Flashcards to practice without a model. Review the selected titles and quotes first. Your private reflections stay separate.',
       ],
     ],
     extra: [
@@ -193,7 +193,7 @@ export const guides: Record<Starter['slug'], Guide> = {
       ],
       [
         'Use the date as a starting point',
-        'Open Calendar from the arrow beside Today. Choose a date, select Write an entry and pick Journal. Set a folder and save these settings for daily notes. Tomorrow, Today will open your next page with the same prompts.',
+        'In Notes, choose the date beside Today to open Calendar. Pick a day, choose Write an entry, then the Journal entry template. Set a folder and tick Use these settings for daily notes. Tomorrow, Today will open your next page with the same prompts.',
       ],
       [
         'Follow a small detail',
@@ -229,7 +229,7 @@ export const guides: Record<Starter['slug'], Guide> = {
     steps: [
       [
         'Give the day one page',
-        'In Notes, open the arrow beside Today. Choose Daily note settings, then pick Daily plan and the folder where these pages belong. Open Today to write down one task you can finish before the day gets crowded.',
+        'In Notes, choose the date beside Today to open Calendar. Choose Daily note settings, then pick Daily plan and the folder where these pages belong. Open Today to write down one task you can finish before the day gets crowded.',
       ],
       [
         'Capture the loose ends',

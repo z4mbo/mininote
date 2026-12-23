@@ -289,6 +289,13 @@
 .go-back:hover svg {
   transform: translateX(-4px);
 }
+/* A link that stands alone is as tall as a button. What it gains, its margins give back. */
+.go-back,
+.guide-actions a,
+.sample-page figcaption a,
+.guide-body .page-link {
+  min-height: 44px;
+}
 .landing > main:not(.reading) > .guide-nav {
   max-width: min(calc(100% - var(--edge) * 2), 1040px);
   margin: 0 auto;
@@ -371,7 +378,7 @@
 .go-back {
   font-size: 13px;
   color: #625a4f;
-  margin-bottom: 38px;
+  margin-block: -14px 24px;
   width: fit-content;
 }
 .guide-words h1 {
@@ -480,7 +487,7 @@
 }
 .sample-page figcaption {
   position: absolute;
-  bottom: -30px;
+  top: 100%;
   right: 5px;
   font: 400 11px/1.4 var(--sans);
   letter-spacing: 0;
@@ -534,12 +541,15 @@
   font-weight: 550;
 }
 .chapter .page-link {
-  margin-top: 8px;
+  margin-top: -4px;
   font-size: 13px;
 }
 .paragraphs {
   max-width: 612px;
   padding-left: 38px;
+}
+.paragraphs .page-link {
+  margin-block: -12px;
 }
 .paragraphs section {
   position: relative;
@@ -709,7 +719,7 @@
     gap: 43px;
   }
   .go-back {
-    margin-bottom: 26px;
+    margin-bottom: 12px;
   }
   .guide-words h1 {
     font-size: clamp(52px, 11vw, 79px);

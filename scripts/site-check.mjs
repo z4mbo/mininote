@@ -186,6 +186,76 @@ try {
     }
   }
   console.log('The tour loads on approach without moving the page. Links and menu verified.')
+  // Where the painting holds its sun, its left pine and its boat, as shares of its own size.
+  const drawn = {
+    sun: [0.801, 0.401, 0.828, 0.449],
+    pine: [0, 0.217, 0.212, 0.964],
+    boat: [0.17, 0.78, 0.215, 0.855],
+  }
+  // The second number is a scrollbar that takes its room from the page.
+  for (const [width, bar] of [
+    ...[320, 360, 375, 390, 430, 480, 540, 541, 600, 700, 701, 768, 1024, 1440].map((w) => [w, 0]),
+    [375, 10],
+    [390, 10],
+    [430, 17],
+  ]) {
+    await p.setViewportSize({ width, height: 812 })
+    await p.goto(base + '/')
+    const { marks, buttons, tour } = await p.evaluate(
+      async ({ drawn, bar }) => {
+        document.body.style.marginRight = bar + 'px'
+        await document.fonts.ready
+        const box = (el) => {
+          const { left, top, right, bottom } = el.getBoundingClientRect()
+          return { left, top, right, bottom }
+        }
+        const at = box(document.querySelector('.morning .painting'))
+        const x = (share) => at.left + share * (at.right - at.left)
+        const y = (share) => at.top + share * (at.bottom - at.top)
+        return {
+          marks: Object.fromEntries(
+            Object.entries(drawn).map(([name, [left, top, right, bottom]]) => [
+              name,
+              { left: x(left), top: y(top), right: x(right), bottom: y(bottom) },
+            ]),
+          ),
+          buttons: [...document.querySelectorAll('.hero-buttons .button')].map(box),
+          tour: box(document.querySelector('.demo-border')),
+        }
+      },
+      { drawn, bar },
+    )
+    const where = ' at ' + width + (bar ? ' with a scrollbar' : '')
+    const gap = (a, b) =>
+      Math.hypot(
+        Math.max(0, a.left - b.right, b.left - a.right),
+        Math.max(0, a.top - b.bottom, b.top - a.bottom),
+      )
+    assert.equal(buttons.length, 2)
+    for (const button of buttons)
+      for (const name of ['sun', 'pine'])
+        assert.ok(gap(marks[name], button) >= 10, 'The ' + name + ' crowds a button' + where)
+    assert.ok(gap(marks.sun, tour) >= 10, 'The sun crowds the tour' + where)
+    if (width <= 540) assert.ok(marks.boat.bottom < tour.top, 'The tour hides the boat' + where)
+  }
+  console.log('The painted sun, pine and boat stand clear of the buttons and tour at 320–1440px.')
+  for (const [from, to, title] of [
+    ['/?ref=a%20b&download&ref=c#faq', '/?ref=a%20b&ref=c#faq', 'Download Mininote'],
+    ['/?waitlist=ai', '/', 'Join early access'],
+  ]) {
+    await p.goto(base + from)
+    const dialog = p.getByRole('dialog', { name: title })
+    await dialog.waitFor()
+    assert.equal(p.url(), base + from)
+    const entries = await p.evaluate(() => history.length)
+    await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+    await dialog.waitFor({ state: 'hidden' })
+    assert.equal(p.url(), base + to)
+    assert.equal(await p.evaluate(() => history.length), entries)
+    await p.reload({ waitUntil: 'networkidle' })
+    assert.equal(await dialog.count(), 0, title + ' came back after a refresh')
+  }
+  console.log('A dismissed dialog stays closed after a refresh and leaves the address intact.')
   await p.setViewportSize({ width: 1280, height: 800 })
   await p.goto(base + '/#tour')
   await p.locator('#tour .prose').waitFor()
@@ -279,6 +349,24 @@ try {
     await guide.click()
     await p.locator('article').waitFor()
     assert.ok(await p.evaluate(() => document.body.scrollWidth <= innerWidth))
+    const targets = await p.locator('.reading :is(a, button)').evaluateAll((nodes) =>
+      nodes
+        .map((el) => {
+          const { left, top, right, bottom, height } = el.getBoundingClientRect()
+          const alone = el.matches('.go-back, .guide-actions a, figcaption a, .page-link')
+          return { name: el.textContent.trim(), alone, left, top, right, bottom, height }
+        })
+        .filter((box) => box.height),
+    )
+    assert.ok(targets.filter((it) => it.alone).length >= 5)
+    for (const [i, a] of targets.entries()) {
+      if (a.alone) assert.ok(a.height >= 44, a.name + ' height at ' + width)
+      for (const b of targets.slice(i + 1))
+        assert.ok(
+          a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top,
+          a.name + ' overlaps ' + b.name + ' at ' + width,
+        )
+    }
     if (item.slug === 'recipe-book') {
       await p.getByRole('button', { name: 'Try cooking mode' }).click()
       await p.locator('.prep-checks label').first().click()

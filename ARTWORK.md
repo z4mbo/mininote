@@ -1,6 +1,6 @@
 # Art in Mininote
 
-The three original landscapes were created for Mininote with AI assistance. The moving washes and the atmosphere on the landing page are rendered in code.
+The three original landscapes were created for Mininote with AI assistance. The moving color washes among the covers are drawn in code. The lake on the homepage is a still image, with its edges and color softened in code.
 
 ## Museum collection
 
