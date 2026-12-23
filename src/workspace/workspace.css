@@ -143,20 +143,28 @@
 .workspace .prose :is(pre, .katex) {
   direction: ltr;
 }
+/* The corners lie at both ends of it, so it is as tall as they are and its words
+   stay between them. Where those need the width, the buttons go beneath. */
 .notice {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 16px;
-  padding: 6px 21px;
-  min-height: 36px;
-  font-size: 12px;
+  align-content: center;
+  gap: 2px 16px;
+  padding: calc(10px + env(safe-area-inset-top)) calc(66px + env(safe-area-inset-right)) 10px
+    calc(66px + env(safe-area-inset-left));
+  min-height: calc(68px + env(safe-area-inset-top));
+  font-size: 13px;
   background: var(--tint);
   color: var(--accent-fg);
 }
 .notice span {
-  flex: 1;
+  flex: 1 1 260px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .notice button {
+  min-height: 36px;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -171,17 +179,17 @@
   padding: 35px;
 }
 .empty-work h1 {
-  font: 500 36px/1.15 var(--display);
+  font: 500 clamp(42px, 4.4vw, 56px) / 1.04 var(--display);
   letter-spacing: -0.022em;
   text-wrap: balance;
-  margin-top: 12px;
 }
 .empty-work p {
   font-size: 15px;
   line-height: 1.55;
   text-wrap: balance;
   color: var(--secondary);
-  max-width: 315px;
+  max-width: 340px;
+  overflow-wrap: anywhere;
 }
 .empty-work > div {
   display: flex;
@@ -227,6 +235,11 @@
 }
 .toast button {
   pointer-events: auto;
+  margin: -5px 0;
+  min-height: 34px;
+  padding-left: 8px;
+  border-left: 1px solid var(--faint);
+  font-weight: 600;
 }
 .trash-row {
   display: flex;

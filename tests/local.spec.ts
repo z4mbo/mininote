@@ -194,6 +194,120 @@ for (const refused of ['notes', 'notes versions'])
     await expect(await find(page, '"And the last ones"')).toHaveCount(1)
   })
 
+// The record of earlier study progress can't be read, and notes can't be saved
+// while the session says so.
+async function trouble(page: Page) {
+  await page.addInitScript(() => {
+    const { get, put } = IDBObjectStore.prototype
+    IDBObjectStore.prototype.get = function (key) {
+      if (String(key).startsWith('study:') && !sessionStorage.getItem('readable'))
+        throw Error('unreadable')
+      return get.call(this, key)
+    }
+    IDBObjectStore.prototype.put = function (...args) {
+      if (this.name === 'notes' && sessionStorage.getItem('full'))
+        throw new DOMException('Full', 'QuotaExceededError')
+      return put.apply(this, args)
+    }
+  })
+}
+
+for (const [width, height] of [
+  [320, 568],
+  [390, 844],
+  [568, 320],
+  [1360, 855],
+])
+  test(`the longest notice keeps clear of the corners at ${width} by ${height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height })
+    await trouble(page)
+    await start(page)
+    await page.evaluate(() => sessionStorage.setItem('full', '1'))
+    await write(page, 'Not saved yet.')
+    const notice = page.locator('.notice')
+    await expect(notice).toContainText('Storage is full')
+    await expect(notice).toContainText('study progress')
+    await expect(button(page, 'Retry save')).toBeEnabled()
+    const {
+      corners,
+      parts,
+      page: left,
+    } = await page.evaluate(() => {
+      const boxes = (list: Iterable<DOMRect>) =>
+        [...list].map(({ left, top, right, bottom }) => ({ left, top, right, bottom }))
+      const words = document.createRange()
+      words.selectNodeContents(document.querySelector('.notice span')!)
+      const all = (query: string) =>
+        [...document.querySelectorAll(query)].map((e) => e.getBoundingClientRect())
+      return {
+        corners: boxes(all('.corner')),
+        parts: boxes([...words.getClientRects(), ...all('.notice button')]),
+        page: document.querySelector('.document-scroll')!.clientHeight,
+      }
+    })
+    expect(corners).toHaveLength(2)
+    expect(parts.length).toBeGreaterThan(2)
+    for (const part of parts) {
+      expect(part.left).toBeGreaterThanOrEqual(0)
+      expect(part.right).toBeLessThanOrEqual(width)
+      for (const corner of corners)
+        expect(
+          part.right <= corner.left ||
+            part.left >= corner.right ||
+            part.bottom <= corner.top ||
+            part.top >= corner.bottom,
+        ).toBe(true)
+    }
+    expect(left).toBeGreaterThan(height / 2)
+
+    // Playwright only presses what nothing else covers.
+    await page.evaluate(() => sessionStorage.clear())
+    await button(page, 'Export ZIP').click({ trial: true })
+    await button(page, 'Retry save').click()
+    await expect(button(page, 'Move progress')).toBeVisible()
+    await expect(notice).not.toContainText('Storage is full')
+  })
+
+test('study progress left behind is not called an unsaved note, and a partial ZIP says so for long enough', async ({
+  page,
+}) => {
+  await trouble(page)
+  await start(page)
+  await write(page, 'These words are safe.')
+  await saved(page)
+  const notice = page.locator('.notice')
+  await expect(notice).toContainText('study progress')
+  await expect(button(page, 'Retry save')).toHaveCount(0)
+  await button(page, 'Note options').click()
+  await expect(page.locator('.menu-save')).toHaveText('Saved in browser')
+  await page.keyboard.press('Escape')
+
+  const toast = page.locator('.toast')
+  await expect(toast).toHaveCount(0)
+  await source(page).focus()
+  await page.keyboard.press('Control+s')
+  await expect(toast).toHaveText('Saved')
+  await expect(toast.getByRole('button')).toHaveCount(0)
+  await expect(toast).toHaveCount(0, { timeout: 4500 })
+
+  const download = page.waitForEvent('download')
+  await button(page, 'Export ZIP').click()
+  await download
+  await expect(toast).toContainText('it is not included')
+  // Longer than any other message stays.
+  await page.waitForTimeout(7500)
+  await expect(toast).toContainText('Try again later for a full backup.')
+  await toast.getByRole('button', { name: 'Dismiss' }).press('Enter')
+  await expect(toast).toHaveCount(0)
+  await expect(source(page)).toBeFocused()
+
+  await page.evaluate(() => sessionStorage.setItem('readable', '1'))
+  await button(page, 'Move progress').click()
+  await expect(notice).toHaveCount(0)
+})
+
 for (const left of ['beforeunload', 'visibilitychange'])
   test(`a note deleted after ${left} without leaving stays deleted`, async ({ page }) => {
     await start(page)

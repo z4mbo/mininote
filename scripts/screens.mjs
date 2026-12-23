@@ -348,11 +348,11 @@ try {
     if (name.startsWith('empty')) {
       await page.keyboard.press('Escape')
       await page.locator('dialog').waitFor({ state: 'detached', timeout: 4000 })
-      // These words stand here only while the notebook holds no note at all.
+      // This title stands here only while the notebook holds no note at all.
       await page
-        .locator('.empty-work')
-        .getByText('Create your first note or open a folder of Markdown files.')
+        .getByRole('heading', { name: 'No notes yet', exact: true })
         .waitFor({ timeout: 4000 })
+      await page.locator('.empty-work .primary:focus').waitFor({ timeout: 4000 })
     }
     await page.evaluate(async () => {
       await document.fonts.ready

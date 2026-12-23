@@ -543,6 +543,10 @@
     padding-inline: max(0px, env(safe-area-inset-left) - 22px)
       max(0px, env(safe-area-inset-right) - 22px);
   }
+  /* The corners lie on the notice then, and the page needs no room for them. */
+  .desk .notice + .document-shell .paper:not(.has-cover) {
+    padding-top: 28px;
+  }
   .desk[data-reading]:not(.with-notes, .with-ai)
     > :is(.corner-notes, .corner-ai):not(:focus-visible) {
     opacity: 0;

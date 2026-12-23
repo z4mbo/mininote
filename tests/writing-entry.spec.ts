@@ -56,11 +56,46 @@ test('a first visit that is called off leaves an empty notebook, without the exa
   await expect(name(page)).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await expect(page.getByText('A blank page awaits.')).toBeVisible()
+  const empty = page.locator('.empty-work')
+  const add = empty.getByRole('button', { name: 'New note', exact: true })
+  await expect(empty.getByRole('heading')).toHaveText('No notes yet')
+  await expect(empty).toContainText('saved in this browser, on this device.')
+  await expect(empty).not.toContainText('trash')
+
+  // The keyboard goes straight on from here, as often as it likes.
+  await expect(add).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(name(page)).toBeFocused()
+  await expect(name(page)).toHaveValue('')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(add).toBeFocused()
+
+  // A dialog opened from here keeps the focus, and gives it back.
+  await empty.getByRole('button', { name: 'Your vaults', exact: true }).press('Enter')
+  await expect(dialog(page, 'Your vaults')).toBeVisible()
+  await expect(add).not.toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(empty.getByRole('button', { name: 'Your vaults', exact: true })).toBeFocused()
+
   await page.reload()
-  await expect(page.getByText('A blank page awaits.')).toBeVisible()
+  await expect(empty.getByRole('heading')).toHaveText('No notes yet')
   await expect(page.getByRole('dialog')).toHaveCount(0)
   expect(await paths(page)).toEqual([])
+})
+
+test('an emptied notebook says what the trash still has', async ({ page }) => {
+  await page.goto('/app?new=1')
+  await name(page).fill('Only one')
+  await name(page).press('Enter')
+  await expect(body(page)).toBeFocused()
+  await button(page, 'Note options').click()
+  await button(page, 'Move to trash').click()
+  const empty = page.locator('.empty-work')
+  await expect(empty.getByRole('heading')).toHaveText('No notes here')
+  await expect(empty).toContainText('You can restore 1 note from the trash.')
+  await expect(empty.getByRole('button', { name: 'New note', exact: true })).toBeFocused()
 })
 
 test('a template link on a first visit makes that one note', async ({ page }) => {

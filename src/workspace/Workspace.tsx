@@ -46,7 +46,6 @@ import {
   SquarePen,
   Star,
   Trash2,
-  X,
 } from 'lucide-react'
 import { Corners } from './Corners'
 import { prepareOffline } from './Offline'
@@ -66,7 +65,7 @@ import { wordsIn, type Note } from '../core/model'
 import { message, Notebook } from '../core/store'
 import { title, isTex, dirname, basename, cleanTitle } from '../core/paths'
 import { exportNote, exportVault } from '../core/transfer'
-import { Action, IconButton, Mark, Popover, external, leaves, mod, usePreference } from '../ui'
+import { Action, IconButton, Popover, external, leaves, mod, usePreference } from '../ui'
 import { hold } from './hold'
 import { lateWords } from './late'
 import { seek, clearMatch, revealQuote, revealSection } from './seek'
@@ -124,6 +123,7 @@ function whenQuiet(run: () => void, wait: number) {
   }
 }
 
+const device = desktop ? 'on this device' : 'in this browser, on this device'
 const edited = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'long' })
 
 function Source({
@@ -233,7 +233,7 @@ export default function Workspace({ book }: { book: Notebook }) {
   const [quote, setQuote] = useState<PassageNote>()
   const [resumeReading, resume] = useState<PassageSelection>()
   const [readingId, nextReading] = useState(0)
-  const [toast, setToast] = useState<{ text: string; noteId?: string }>()
+  const [toast, setToast] = useState<{ text: string; noteId?: string; long?: boolean }>()
   const [sourceOverride, setSourceOverride] = useState<{ id: string; enabled: boolean } | null>(
     null,
   )
@@ -428,6 +428,9 @@ export default function Workspace({ book }: { book: Notebook }) {
     } else if (text.matches('.prose')) editor.current?.view.focus()
     else text.focus({ preventScroll: true })
   }
+  // An empty notebook has no page to rest on, only a note to start.
+  const rest = () =>
+    paper.current?.querySelector<HTMLElement>('.empty-work .primary') ?? paper.current
   const corner = (side: Side) => root.current!.querySelector<HTMLElement>('.corner-' + side)
   // Focus leaves a closing leaf for the text, or for its corner.
   function leave(side: Side, close: () => void) {
@@ -490,8 +493,11 @@ export default function Workspace({ book }: { book: Notebook }) {
   }
   function notify(text: string, noteId?: string) {
     clearTimeout(toastTimer.current)
-    setToast({ text, noteId })
-    toastTimer.current = setTimeout(() => setToast(undefined), noteId ? 7200 : 2800)
+    // A warning of several lines stays for as long as it takes to read.
+    const long = text.length > 80
+    setToast({ text, noteId, long })
+    const time = long ? text.length * 70 : noteId ? 7200 : 2800
+    toastTimer.current = setTimeout(() => setToast(undefined), time)
   }
   function safe(action: () => unknown) {
     try {
@@ -712,7 +718,7 @@ export default function Workspace({ book }: { book: Notebook }) {
   useLayoutEffect(() => {
     const at = document.activeElement
     if (landed.current && !graph && !hasStudy && (at === document.body || at?.closest('[inert]')))
-      land(covered ? corner(shelf ? 'notes' : 'ai') : paper.current)
+      land(covered ? corner(shelf ? 'notes' : 'ai') : rest())
     landed.current = true
   }, [active, graph, hasStudy, panel, focus, source, outline, printing, shelf, covered])
   const heading = graph ? 'Graph' : hasStudy ? 'Study' : note && title(note.path)
@@ -1247,7 +1253,7 @@ export default function Workspace({ book }: { book: Notebook }) {
             </span>
             {error && !isDetached && vault.kind === 'browser' && (
               <button disabled={busy} onClick={() => void book.retrySave()}>
-                Retry save
+                {book.blocked ? 'Retry save' : 'Move progress'}
               </button>
             )}
             {(isDetached || error) && (
@@ -1262,11 +1268,17 @@ export default function Workspace({ book }: { book: Notebook }) {
                   )
                 }
               >
-                {isDetached ? 'Reconnect' : vault.kind === 'browser' ? 'Export ZIP' : 'Refresh'}
+                {isDetached
+                  ? 'Reconnect'
+                  : vault.kind === 'browser'
+                    ? 'Export ZIP'
+                    : book.blocked
+                      ? 'Refresh'
+                      : 'Move progress'}
               </button>
             )}
             {warning && !error && !isDetached && (
-              <IconButton icon={X} label="Dismiss" onClick={() => book.warn()} />
+              <button onClick={() => book.warn()}>Dismiss</button>
             )}
           </div>
         )}
@@ -1531,14 +1543,14 @@ export default function Workspace({ book }: { book: Notebook }) {
                             >
                               {busy ? (
                                 <RefreshCw size={13} className="spinning" />
-                              ) : error || isDetached ? (
+                              ) : book.blocked || isDetached ? (
                                 <Cloud size={13} />
                               ) : (
                                 <Check size={14} />
                               )}
                               {busy
                                 ? 'Saving…'
-                                : error
+                                : book.blocked
                                   ? 'Save failed'
                                   : demo
                                     ? 'Sample notebook'
@@ -1605,19 +1617,28 @@ export default function Workspace({ book }: { book: Notebook }) {
               </article>
             ) : (
               <div className="empty-work">
-                <Mark size={52} />
-                <h1>A blank page awaits.</h1>
+                <h1>{notes.length ? 'No notes here' : 'No notes yet'}</h1>
                 <p>
-                  {book.state().notes.length
-                    ? 'Create a note, or restore one from the trash.'
-                    : 'Create your first note or open a folder of Markdown files.'}
+                  {demo
+                    ? 'This is a sample notebook. Changes here disappear when you leave.'
+                    : isDetached
+                      ? `What you write is saved ${device}. Reconnect the folder “${vault.name}” to save it there.`
+                      : vault.kind === 'browser'
+                        ? `What you write is saved ${device}.`
+                        : `What you write is saved as plain files in the folder “${vault.name}”.`}
                 </p>
+                {!!notes.length && (
+                  <p>
+                    You can restore {notes.length} {notes.length === 1 ? 'note' : 'notes'} from the
+                    trash.
+                  </p>
+                )}
                 <div>
                   <button className="button primary" onClick={() => create('')}>
                     <SquarePen />
                     New note
                   </button>
-                  <button className="button" onClick={() => show(demo ? 'demo' : 'vaults')}>
+                  <button className="button quiet" onClick={() => show(demo ? 'demo' : 'vaults')}>
                     <FolderOpen />
                     Your vaults
                   </button>
@@ -1733,6 +1754,18 @@ export default function Workspace({ book }: { book: Notebook }) {
               }}
             >
               Open
+            </button>
+          )}
+          {toast.long && (
+            <button
+              // Whoever is writing keeps the caret.
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                flushSync(() => setToast(undefined))
+                if (document.activeElement === document.body) land(rest())
+              }}
+            >
+              Dismiss
             </button>
           )}
         </div>

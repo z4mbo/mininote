@@ -124,11 +124,9 @@ try {
         if (name === 'empty') {
           await p.keyboard.press('Escape')
           await p.locator('dialog').waitFor({ state: 'detached' })
-          // These words stand here only while the notebook holds no note at all.
-          await p
-            .locator('.empty-work')
-            .getByText('Create your first note or open a folder of Markdown files.')
-            .waitFor()
+          // This title stands here only while the notebook holds no note at all.
+          await p.getByRole('heading', { name: 'No notes yet', exact: true }).waitFor()
+          await p.locator('.empty-work .primary:focus').waitFor()
         }
         if (name.startsWith('download')) {
           await p.locator('.download-row a').first().waitFor()
