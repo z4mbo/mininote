@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import { body, button, find, newNote, saved, source, start, title, write } from './helpers'
 
 test('two tabs see additions and separate unsaved edits even when messages are unavailable', async ({
@@ -158,6 +158,74 @@ test('every note that could not be saved comes back, also one that is no longer 
   await expect(title(page)).toHaveValue('Second')
   expect(await page.evaluate(() => localStorage.getItem('mini:late'))).toBe('[]')
 })
+
+const late = (page: Page) => page.evaluate(() => localStorage.getItem('mini:late'))
+
+// With the history refused as well, the words come back in a note of their own.
+for (const refused of ['notes', 'notes versions'])
+  test(`words read back stay on record while the database refuses ${refused}`, async ({ page }) => {
+    await page.addInitScript(() => {
+      const { put } = IDBObjectStore.prototype
+      IDBObjectStore.prototype.put = function (...args) {
+        if (sessionStorage.getItem('refused')?.split(' ').includes(this.name))
+          throw new DOMException('Full', 'QuotaExceededError')
+        return put.apply(this, args)
+      }
+    })
+    await start(page)
+    await newNote(page, 'Late')
+    await write(page, 'Early words.')
+    await saved(page)
+    await page.evaluate((names) => sessionStorage.setItem('refused', names), refused)
+    await write(page, 'And the last ones.')
+    await expect(page.locator('.notice')).toBeVisible()
+    await page.reload()
+    await expect(page.locator('.notice')).toContainText('Storage is full')
+    // Looked at before this page closes, which would write the record again.
+    expect(await late(page)).toContain('And the last ones.')
+    await expect(await find(page, '"And the last ones"')).toHaveCount(1)
+    await page.keyboard.press('Escape')
+
+    await page.evaluate(() => sessionStorage.removeItem('refused'))
+    await button(page, 'Retry save').click()
+    await expect.poll(() => late(page)).toBe('[]')
+    await page.reload()
+    await expect(body(page)).toBeVisible()
+    await expect(await find(page, '"And the last ones"')).toHaveCount(1)
+  })
+
+for (const left of ['beforeunload', 'visibilitychange'])
+  test(`a note deleted after ${left} without leaving stays deleted`, async ({ page }) => {
+    await start(page)
+    await newNote(page, 'Nearly left')
+    await write(page, 'Early words.')
+    await saved(page)
+    const record = await source(page).evaluate((area: HTMLTextAreaElement, type) => {
+      area.setRangeText(' And more.', area.value.length, area.value.length)
+      area.dispatchEvent(new InputEvent('input', { bubbles: true }))
+      if (type === 'beforeunload') window.dispatchEvent(new Event(type, { cancelable: true }))
+      else {
+        Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
+        document.dispatchEvent(new Event(type))
+        Reflect.deleteProperty(document, 'visibilityState')
+      }
+      return localStorage.getItem('mini:late')
+    }, left)
+    expect(record).toContain('And more.')
+    await expect.poll(() => late(page)).toBe('[]')
+
+    await button(page, 'Note options').click()
+    await button(page, 'Move to trash').click()
+    await button(page, 'Notes').click()
+    await button(page, 'More').click()
+    await button(page, 'Trash').click()
+    await button(page, 'Delete Nearly left forever').click()
+    await button(page, 'Delete forever').click()
+    await expect(page.getByText('No notes in the trash')).toBeVisible()
+    await page.reload()
+    await expect(body(page)).toBeVisible()
+    await expect(await find(page, '"Early words"')).toHaveCount(0)
+  })
 
 test('the caret stays beside its words when another tab rewrites the note', async ({
   context,

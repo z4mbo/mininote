@@ -63,12 +63,12 @@ import { sourceRecommended } from '../editor/extensions'
 import { desktop } from '../core/disk'
 import { linkIndex } from '../core/links'
 import { wordsIn, type Note } from '../core/model'
-import { storage } from '../core/db'
 import { message, Notebook } from '../core/store'
 import { title, isTex, dirname, basename, cleanTitle } from '../core/paths'
 import { exportNote, exportVault } from '../core/transfer'
 import { Action, IconButton, Mark, Popover, external, leaves, mod, usePreference } from '../ui'
 import { hold } from './hold'
+import { lateWords } from './late'
 import { seek, clearMatch, revealQuote, revealSection } from './seek'
 import { quotedText, type PassageNote } from '../core/quotes'
 import { Sidebar } from './Sidebar'
@@ -192,6 +192,7 @@ export default function Workspace({ book }: { book: Notebook }) {
   const state = useSyncExternalStore(book.subscribe, book.state)
   const { vault, notes, active, rev, busy, error, warning, isDetached } = state
   const demo = book.demo
+  const [late] = useState(() => lateWords(book))
   useEffect(() => book.watchTabs(), [book])
   const sync = useSync(book, vault)
   const finishSync = useRef(sync.finish)
@@ -783,70 +784,31 @@ export default function Workspace({ book }: { book: Notebook }) {
     window.addEventListener('beforeunload', confirm)
     return () => window.removeEventListener('beforeunload', confirm)
   }, [book, busy, error, demo])
+  // Before the words of an earlier visit are read back, so that their records
+  // go as soon as they are saved.
+  useEffect(() => (demo ? undefined : book.subscribe(late.release)), [book, demo, late])
+  useEffect(() => {
+    if (!demo) void late.recover()
+  }, [demo, late, vault.id])
   useEffect(() => {
     if (demo) return
-    try {
-      const all: [string, Note][] = JSON.parse(localStorage.getItem('mini:late') ?? '[]')
-      const mine = all.filter(([id]) => id === vault.id)
-      if (!mine.length) return
-      localStorage.setItem('mini:late', JSON.stringify(all.filter(([id]) => id !== vault.id)))
-      for (const [, late] of mine) safe(() => recover(late))
-    } catch {
-      // Nothing readable was left behind.
+    // The database may not answer a page that is closing. What was written at
+    // the last moment is put down where the next page finds it. A phone may
+    // close a hidden page without another word.
+    const leave = () => {
+      void book.save()
+      late.hold()
     }
-    function recover(late: Note) {
-      const find = () => book.state().notes.find((n) => n.id === late.id)
-      const old = find()
-      if (!old) return late.trashed ? undefined : book.addNotes([late], { open: false })
-      if (old.modified >= late.modified) {
-        // Another tab wrote after these words. They stay in the history.
-        if (old.text !== late.text) return storage.checkpoint({ ...old, text: late.text }, true)
-        return
-      }
-      book.edit(old.id, late.text, true)
-      try {
-        if (title(old.path) !== title(late.path)) book.rename(find()!, title(late.path))
-      } catch {
-        // The name was taken in the meantime. The note keeps its own.
-      }
-    }
-  }, [book, demo, vault.id])
-  useEffect(() => {
-    if (demo) return
     const hide = () => {
-      if (document.visibilityState === 'hidden') void book.save()
+      if (document.visibilityState === 'hidden') leave()
     }
     const focusWindow = () => {
       if (book.state().vault.kind !== 'browser' && !book.state().isDetached) void book.refresh()
     }
-    // The database may not answer a page that is closing. What was written at
-    // the last moment is put down where the next page finds it.
-    const pagehide = () => {
-      void book.save()
-      const { vault, active, busy, error } = book.state()
-      if (!busy && !error) return
-      const own = book.unsaved().sort((a, b) => +(b.id === active) - +(a.id === active))
-      let all: [string, Note][] = []
-      try {
-        all = JSON.parse(localStorage.getItem('mini:late') ?? '[]')
-      } catch {
-        // Nothing readable was left behind.
-      }
-      const kept = all.filter(([id, n]) => id !== vault.id || !own.some((o) => o.id === n.id))
-      // When there is no room for every note, the open one goes first.
-      for (let count = own.length; count; count >>= 1) {
-        try {
-          const late = own.slice(0, count).map((n) => [vault.id, n])
-          return localStorage.setItem('mini:late', JSON.stringify([...kept, ...late]))
-        } catch {
-          // Without it, the database still has a chance.
-        }
-      }
-    }
     document.addEventListener('visibilitychange', hide)
     window.addEventListener('focus', focusWindow)
-    window.addEventListener('pagehide', pagehide)
-    window.addEventListener('beforeunload', pagehide)
+    window.addEventListener('pagehide', leave)
+    window.addEventListener('beforeunload', leave)
     let unlisten: (() => void) | undefined
     let disposed = false,
       closing = false
@@ -877,11 +839,11 @@ export default function Workspace({ book }: { book: Notebook }) {
       disposed = true
       document.removeEventListener('visibilitychange', hide)
       window.removeEventListener('focus', focusWindow)
-      window.removeEventListener('pagehide', pagehide)
-      window.removeEventListener('beforeunload', pagehide)
+      window.removeEventListener('pagehide', leave)
+      window.removeEventListener('beforeunload', leave)
       unlisten?.()
     }
-  }, [book, demo])
+  }, [book, demo, late])
   // Refresh shortcut state in the same commit that removes a modal. WebKit
   // can deliver the next keystroke before a passive effect has run.
   useLayoutEffect(() => {
