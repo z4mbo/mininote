@@ -656,7 +656,9 @@ img[src$='/ink-small.webp'] {
   }
   /* These are bare words with no room for a line inside. */
   :is(.workspace, .dialog)
-    :is(.side-view[aria-current], .segments [aria-pressed='true']):not(:focus-visible) {
+    :is(.side-view[aria-current], :is(.segments, .help-modes) [aria-pressed='true']):not(
+      :focus-visible
+    ) {
     outline-offset: 2px;
   }
   :is(.form :is(input, select), .field):focus-visible {
