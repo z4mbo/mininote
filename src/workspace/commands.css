@@ -1,5 +1,4 @@
-.switch-lookup,
-.command-open {
+.switch-lookup {
   display: inline-flex;
   gap: 7px;
   align-items: center;
@@ -16,289 +15,169 @@
     color 0.22s;
 }
 
-.switch-lookup:hover,
-.command-open:hover {
+.switch-lookup:hover {
   background: var(--hover);
   color: var(--ink);
 }
 .search-line input {
   min-width: 0;
 }
-.command-columns .find-count {
-  padding-bottom: 11px;
+/* Set like a contents page: the section in the margin, its entries beside it. */
+.search-dialog .command-list {
+  padding-inline: 14px;
+}
+.command-group {
+  display: grid;
+  grid-template-columns: 128px minmax(0, 1fr);
+  padding-block: 8px;
+}
+.command-group + .command-group {
+  border-top: 1px solid var(--line);
+}
+.command-heading {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  padding: 11px 14px 8px 10px;
+  font: italic 400 16px/1.3 var(--display);
+  color: var(--secondary);
+}
+.search-dialog .command-list .command-heading small {
+  margin-top: 2px;
+  font: 400 12px/1.4 var(--sans);
+  color: var(--muted);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
 }
 .search-dialog .command-list button {
   gap: 12px;
   min-height: 44px;
-  padding-block: 6px;
-  transition: background 0.13s;
+  padding: 4px 12px;
+  border-radius: 8px;
 }
-.command-list .command-related {
-  padding: 18px 12px 8px;
-  font-size: 12px;
-  color: var(--secondary);
-  font-weight: 500;
-  margin-top: 8px;
-  border-top: 1px solid var(--line);
-}
-.command-list .command-mark {
-  background: none;
-  width: 24px;
-  flex: none;
-  height: 26px;
-  display: grid;
-  place-items: center;
-  position: relative;
-  border-radius: 3px;
-  overflow: hidden;
-  color: var(--secondary);
-}
-.command-mark img,
-.command-mark .wash-pigment {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.command-mark .ink-symbol {
-  width: 22px;
-  height: 22px;
-}
-.command-list .current .command-mark {
-  color: var(--accent-fg);
+.search-dialog .command-list button.current {
+  background: var(--selected);
 }
 .search-dialog .command-list button > svg {
-  opacity: 0;
-}
-.search-dialog .command-list button.current > svg {
-  opacity: 1;
+  flex: none;
   color: var(--secondary);
 }
-.search-dialog .command-list button strong {
-  font: 450 14px/1.43 var(--sans);
+.search-dialog .command-list .current > .command-mark {
+  color: var(--accent-fg);
 }
+.command-list .command-enter {
+  opacity: 0;
+}
+.command-list .current > .command-enter {
+  opacity: 1;
+}
+.command-list button div {
+  display: grid;
+  grid-template-columns: 184px minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+}
+.search-dialog .command-list button :is(strong, small) {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.search-dialog .command-list button strong {
+  font: 450 17px/1.2 var(--display);
+}
+/* Every row keeps room for its description, so choosing one moves nothing. */
 .search-dialog .command-list button small {
-  display: none;
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.36;
+  opacity: 0;
+}
+.search-dialog .command-list.searching button small,
+.search-dialog .command-list button.current small {
+  opacity: 1;
 }
 .command-list button kbd {
+  flex: none;
   font: 400 12px/1.3 var(--sans);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   color: var(--secondary);
 }
-.search-dialog .command-list button.current strong {
-  font-weight: 550;
-}
-.search-dialog .command-list button.current {
-  background: var(--selected);
-}
-.command-peek {
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  justify-content: center;
-  gap: 20px;
-  overflow: auto;
-  padding: 22px 33px;
-}
-.command-print {
-  height: 170px;
-  width: 263px;
-  position: relative;
+.command-foot span {
   flex: none;
 }
-.command-paper {
-  position: absolute;
-  left: 48px;
-  top: 17px;
-  filter: drop-shadow(0 1px 2px rgb(22 17 12 / 0.19)) drop-shadow(0 8px 13px rgb(41 36 18 / 0.09));
-  transform: rotate(-8deg);
-}
-.command-stamp {
-  width: 112px;
-  height: 136px;
-  padding: 8px;
-  background: #fffdf6;
-  animation: command-print-in 0.49s var(--ease) both;
-}
-.command-stamp > div {
-  position: relative;
-  isolation: isolate;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  background: #eeeadf;
-  color: #5a5950;
-}
-.command-stamp > div::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border: 1px solid #3426161c;
-}
-.command-stamp :is(img, .bookplate) {
-  height: 100%;
-  width: 100%;
-  object-fit: cover;
-}
-.postmark {
-  position: absolute;
-  top: 47px;
-  left: 104px;
-  width: 170px;
-  aspect-ratio: 174/114;
-  color: var(--accent-fg);
-  animation: command-imprint 0.38s var(--ease) both;
-  rotate: 9deg;
-}
-.postmark svg:first-child {
-  width: 100%;
-  height: 100%;
-}
-.postmark svg:nth-child(2) {
-  width: 34px;
-  height: 34px;
-  position: absolute;
-  top: 50%;
-  left: 32.15%;
-  translate: -50% -50%;
-}
-.postmark svg.ink-symbol {
-  width: 44px;
-  height: 44px;
-}
-.command-message {
-  width: 100%;
-  animation: command-arrive 0.25s var(--ease);
-}
-.command-message span {
-  display: block;
-  color: var(--secondary);
-  font-size: 12px;
+.command-foot .command-effect {
+  flex: 0 1 auto;
+  min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.command-message span i {
+.command-effect b {
+  font-weight: 550;
+  color: var(--ink);
+}
+.command-effect i {
   font-style: normal;
-  padding-inline: 4px;
 }
-.command-message h3,
-.command-open,
-.command-message p {
-  overflow-wrap: anywhere;
-}
-.command-message h3 {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  color: var(--ink);
-  font: 450 30px/1.12 var(--display);
-  letter-spacing: -0.02em;
-  margin: 12px auto 10px;
-  text-wrap: balance;
-}
-.command-message p {
-  font-size: 14px;
-  line-height: 1.55;
-  text-wrap: pretty;
-  max-width: 302px;
-  margin-inline: auto;
-  color: var(--secondary);
-}
-.command-open {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--ink);
-  padding-inline: 13px;
-  gap: 10px;
-}
-.command-open svg {
-  transition: translate 0.35s var(--ease);
-}
-.command-open:hover svg {
-  translate: 3px 0;
-}
-@keyframes command-print-in {
-  from {
-    transform: translate(-5px, 8px) rotate(6deg);
-    opacity: 0.2;
-  }
-}
-@keyframes command-imprint {
-  from {
-    opacity: 0;
-    transform: scale(1.09) rotate(4deg);
-  }
-  45% {
-    transform: scale(0.987) rotate(-1deg);
-  }
-}
-@keyframes command-arrive {
-  from {
-    translate: 0 3px;
-    opacity: 0.5;
-  }
-}
-@media (max-height: 790px) {
-  .command-peek {
-    gap: 12px;
-  }
-  .command-print {
-    scale: 0.85;
-    margin-block: -12px;
-  }
-  .command-message h3 {
-    font-size: 25px;
-  }
-}
-@media (max-height: 650px) {
-  .command-print {
-    scale: 0.65;
-    margin-block: -29px;
-  }
-}
-@media (max-height: 530px) {
-  .command-print {
-    display: none;
-  }
+.command-effect i::before {
+  content: '·';
+  padding-inline: 6px;
 }
 @media (max-width: 740px), (max-height: 420px) {
-  .command-peek {
-    display: none;
+  .search-dialog .command-list {
+    padding-inline: 8px;
+  }
+  .command-group {
+    display: block;
+    padding-block: 4px 8px;
+  }
+  .command-heading {
+    position: static;
+    display: flex;
+    align-items: baseline;
+    gap: 9px;
+    padding: 10px 12px 6px;
+  }
+  .search-dialog .command-list .command-heading small {
+    display: block;
+    min-width: 0;
+    margin: 0;
+    white-space: nowrap;
+  }
+  /* Bring the heading back into view with the first entry under it. */
+  .command-rows button:first-child {
+    scroll-margin-top: 44px;
   }
   .search-dialog .command-list button {
-    min-height: 48px;
+    min-height: 52px;
     padding-block: 7px;
-    gap: 12px;
   }
-  .search-dialog .command-list button div small {
+  .command-list button div {
     display: block;
-    white-space: nowrap;
-    margin-top: 2px;
-    font-size: 12px;
   }
-  .search-dialog .command-list button strong {
-    display: -webkit-box;
-    overflow-wrap: anywhere;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    font-size: 16px;
-    line-height: 1.35;
-    white-space: normal;
+  .search-dialog .command-list button small {
+    margin-top: 2px;
+    opacity: 1;
   }
   .command-list button kbd {
     display: none;
   }
-  .command-list .command-mark {
-    width: 28px;
-    height: 31px;
+  .search-dialog .command-list button > .command-enter {
+    display: block;
   }
-  .command-mark .ink-symbol {
-    width: 24px;
-    height: 24px;
+}
+@media (hover: none) and (pointer: coarse) {
+  .search-dialog .command-list button small {
+    opacity: 1;
+  }
+  .search-dialog .command-list button > :is(kbd, .command-enter) {
+    display: none;
   }
 }
 @media (pointer: coarse) {
@@ -326,9 +205,6 @@
   }
   .search-line input {
     width: 0;
-  }
-  .search-dialog .command-list button {
-    padding-inline: 8px;
   }
 }
 @media (max-width: 410px) {

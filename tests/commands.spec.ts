@@ -92,3 +92,39 @@ test('narrow palette, wrapped navigation and unmatched commands offer text searc
   await page.keyboard.press('Control+k')
   await expect(page.getByLabel('Search notes')).toHaveValue('blue morning clouds')
 })
+test('New note leads, arrows cross the headings and a resting mouse stays out of the way', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1290, height: 800 })
+  await start(page)
+  const input = await palette(page)
+  const chosen = page.getByRole('option', { selected: true })
+  await expect(chosen).toContainText('New note')
+  await expect(page.locator('.command-effect')).toContainText('Continue')
+  await page.getByRole('option', { name: /^Find a note/ }).hover()
+  await expect(chosen).toContainText('Find a note')
+  // The list scrolls beneath the pointer here. Only the keys may move the selection.
+  for (let i = 2; i < 20; i++) {
+    await input.press('ArrowDown')
+    await expect(input).toHaveAttribute('aria-activedescendant', 'result-' + i)
+    await expect(chosen).toHaveAttribute('id', 'result-' + i)
+    await expect(chosen).toBeInViewport({ ratio: 0.9 })
+  }
+  await input.fill('fix grammar')
+  await expect(chosen).toHaveAttribute('id', 'result-0')
+  await expect(page.getByRole('group', { name: 'Related' })).toBeVisible()
+  await input.fill('')
+  await expect(chosen).toContainText('New note')
+  await input.press('Enter')
+  await expect(page.getByLabel('New note title')).toBeVisible()
+})
+test('a phone lists commands with their descriptions and opens one by touch', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 })
+  await start(page)
+  await palette(page)
+  await expect(page.getByText('Pick a folder and a template', { exact: false })).toBeVisible()
+  const list = page.locator('.command-list')
+  expect(await list.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true)
+  await page.getByRole('option', { name: /^Keyboard shortcuts/ }).click()
+  await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible()
+})

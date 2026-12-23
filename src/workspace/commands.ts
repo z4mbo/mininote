@@ -75,8 +75,6 @@ export type Command = {
   alias: string
   shortcut?: string
   preset?: string
-  folder?: string
-  art?: string
 }
 export type Inventory = {
   notes: Note[]
@@ -112,10 +110,8 @@ export function catalog({
     alias = '',
     shortcut?: string,
     preset?: string,
-    art?: string,
-    folder?: string,
   ) {
-    out.push({ target, group, icon, label, hint, alias, shortcut, preset, art, folder })
+    out.push({ target, group, icon, label, hint, alias, shortcut, preset })
   }
   const tex = !!note && isTex(note.path)
   if (note && !tex && asRecipe(note.text))
@@ -373,7 +369,6 @@ export function catalog({
         }[s.slug],
       undefined,
       s.slug,
-      s.art,
     )
   add(
     'new',
@@ -496,8 +491,6 @@ export function catalog({
       'create template my personal ' + n.path,
       undefined,
       n.id,
-      n.cover,
-      dirname(n.path),
     )
   return out
 }
@@ -510,6 +503,8 @@ function normal(value: string) {
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
 }
+/** Punctuation alone, such as a second >, still shows the resting index. */
+export const hasTerms = (input: string) => !!normal(input)
 export function matchCommands(commands: Command[], input: string) {
   const q = normal(input)
   if (!q) return commands
@@ -538,6 +533,48 @@ export function matchCommands(commands: Command[], input: string) {
   return rows.sort((a, b) => b.score - a.score).map((row) => row.item)
 }
 
+const shelves: [label: string, targets: CommandTarget[]][] = [
+  ['Start', ['new', 'search', 'today', 'library', 'calendar']],
+  [
+    'This note',
+    [
+      'cook',
+      'outline',
+      'pdf',
+      'source',
+      'focus',
+      'cover',
+      'favorite',
+      'move',
+      'saveTemplate',
+      'history',
+      'share',
+      'export',
+    ],
+  ],
+  ['Revisit', ['passages', 'study', 'graph', 'discover']],
+  ['Ask AI', ['recall', 'ask', 'grammar', 'create', 'flashcards', 'quiz', 'scan']],
+  ['Templates', ['templates']],
+  ['Vault', ['newFolder', 'vaults', 'newVault', 'backup', 'sync', 'shared', 'trash']],
+  ['Mininote', ['settings', 'shortcuts']],
+]
+export type Section = { label: string; rows: Command[] }
+/** The whole index, in reading order. Every command keeps a place, listed above or not. */
+export function arrange(commands: Command[]): Section[] {
+  const sections = shelves.map(([label]) => ({ label, rows: [] as Command[] }))
+  for (const item of commands) {
+    const at = shelves.findIndex(([label, targets]) =>
+      item.preset ? label === 'Templates' : targets.includes(item.target),
+    )
+    sections.at(at)!.rows.push(item)
+  }
+  sections.forEach(({ rows }, i) => {
+    const place = (item: Command) => shelves[i][1].indexOf(item.target)
+    rows.sort((a, b) => place(a) - place(b))
+  })
+  return sections.filter((section) => section.rows.length)
+}
+
 const related: Record<Group, CommandTarget[]> = {
   'Ask AI': ['recall', 'scan', 'create', 'quiz', 'flashcards', 'ask', 'grammar'],
   Connect: ['graph', 'discover', 'outline', 'scan', 'recall'],
@@ -550,9 +587,14 @@ const related: Record<Group, CommandTarget[]> = {
 }
 export function lookupCommands(commands: Command[], input: string) {
   const hits = matchCommands(commands, input)
-  const rows = hits.slice(0, 60)
   const count = hits.length
-  if (count && count < 4 && input.trim()) {
+  // Cut before arranging, so a large template folder never pushes out a built-in command.
+  if (!hasTerms(input)) {
+    const sections = arrange(hits.slice(0, 60))
+    return { rows: sections.flatMap((section) => section.rows), count, sections }
+  }
+  const rows = hits.slice(0, 60)
+  if (count && count < 4) {
     const primary = hits[0]
     const group =
       primary.target === 'quiz' || primary.target === 'flashcards' ? 'Study' : primary.group
@@ -562,5 +604,28 @@ export function lookupCommands(commands: Command[], input: string) {
       if (rows.length >= 6) break
     }
   }
-  return { rows, count }
+  const sections: Section[] = []
+  if (count) {
+    const label = count > 60 ? 'Top 60 commands' : count === 1 ? '1 command' : count + ' commands'
+    sections.push({ label, rows: rows.slice(0, count) })
+  }
+  if (rows.length > count) sections.push({ label: 'Related', rows: rows.slice(count) })
+  return { rows, count, sections }
+}
+
+/** What Enter does to the selected command, in a word. */
+export function verb({ target, label }: Command) {
+  const undo = /^(?:Close|Hide|Leave|Return|Edit|Remove|Add)\b/.exec(label)
+  if (undo) return undo[0]
+  if (target === 'new') return 'Continue'
+  if (target === 'export') return 'Download'
+  if (target === 'search') return 'Search'
+  return 'Open'
+}
+const onNote = shelves[1][1]
+/** Whether the command works on the open page rather than the vault. */
+export function aboutNote({ target, group }: Command) {
+  return (
+    onNote.includes(target) || target === 'discover' || (group === 'Ask AI' && target !== 'recall')
+  )
 }

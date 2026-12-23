@@ -133,7 +133,7 @@ export function Search({ book, open, show, create, firstCommands, state, run }: 
   const { notes, vault } = book.state()
   const terms = useMemo(() => parseQuery(commands ? '' : query), [query, commands])
   const inventory = useMemo(() => (commands ? catalog(state) : []), [commands, state])
-  const { rows: actions, count: matches } = useMemo(
+  const { rows: actions, sections } = useMemo(
     () => lookupCommands(inventory, query),
     [inventory, query],
   )
@@ -361,8 +361,8 @@ export function Search({ book, open, show, create, firstCommands, state, run }: 
       )}
       {commands ? (
         <CommandResults
-          matches={matches}
-          rows={actions}
+          sections={sections}
+          current={actions[row]}
           query={query}
           list={list}
           row={row}
@@ -459,19 +459,15 @@ export function Search({ book, open, show, create, firstCommands, state, run }: 
           )}
         </div>
       )}
-      <div className="search-foot">
-        <span>↑ ↓ Navigate</span>
-        <span>↵ Open</span>
-        {commands ? (
-          <span>{mod}K Find a note</span>
-        ) : (
-          <>
-            <span>{mod}↵ New note</span>
-            <span>&gt; Commands</span>
-          </>
-        )}
-        <span>Esc Close</span>
-      </div>
+      {!commands && (
+        <div className="search-foot">
+          <span>↑ ↓ Navigate</span>
+          <span>↵ Open</span>
+          <span>{mod}↵ New note</span>
+          <span>&gt; Commands</span>
+          <span>Esc Close</span>
+        </div>
+      )}
     </Dialog>
   )
 }
