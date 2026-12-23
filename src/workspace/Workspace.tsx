@@ -3,8 +3,6 @@ import { useSync } from '../sync/controller'
 import { SyncDialog } from '../sync/SyncDialog'
 import { Artwork } from './Covers'
 import {
-  lazy,
-  Suspense,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -13,7 +11,6 @@ import {
   useSyncExternalStore,
   type CSSProperties,
   type ChangeEvent,
-  type ComponentType,
 } from 'react'
 import { flushSync } from 'react-dom'
 import type { Editor } from '@tiptap/core'
@@ -68,6 +65,7 @@ import { exportNote, exportVault } from '../core/transfer'
 import { Action, IconButton, Popover, external, leaves, mod, usePreference } from '../ui'
 import { hold } from './hold'
 import { lateWords } from './late'
+import { Guard, optional, type Part } from './optional'
 import { seek, clearMatch, revealQuote, revealSection } from './seek'
 import { quotedText, type PassageNote } from '../core/quotes'
 import { Sidebar } from './Sidebar'
@@ -80,30 +78,36 @@ import './workspace.css'
 import './menu.css'
 import './writing.css'
 import './library.css'
-const Passages = lazy(() => import('./Passages'))
-const Clipping = lazy(() => import('./Clipping'))
-const Outline = lazy(() => import('./Outline'))
-const Discover = lazy(() => import('./Discover'))
-const Cooking = lazy(() => import('../cook/Cooking'))
-const Calendar = lazy(() => import('./Calendar'))
-const Typeset = lazy(() => import('../latex/Typeset'))
-const ShareDialog = lazy(() => import('../share/ShareDialog'))
-const Study = later(() => import('../study/Study').then((m) => ({ default: m.Study })))
-const Assistant = later(() => import('../ai/Assistant').then((m) => ({ default: m.Assistant })))
-const Graph = later(() => import('./Graph').then((m) => ({ default: m.Graph })))
+const Passages = optional('Saved passages', () => import('./Passages'), 'default')
+const Clipping = optional('Save a passage', () => import('./Clipping'), 'default')
+const Outline = optional('Outline', () => import('./Outline'), 'default')
+const Discover = optional('Related notes', () => import('./Discover'), 'default')
+const Cooking = optional('Cooking mode', () => import('../cook/Cooking'), 'default')
+const Calendar = optional('Calendar', () => import('./Calendar'), 'default')
+const Typeset = optional('Typeset PDF', () => import('../latex/Typeset'), 'default')
+const ShareDialog = optional('Share', () => import('../share/ShareDialog'), 'default')
+const Study = optional('Study', () => import('../study/Study'), 'Study')
+const Assistant = optional('Assistant', () => import('../ai/Assistant'), 'Assistant')
+const Graph = optional('Graph', () => import('./Graph'), 'Graph')
+const panels: Partial<Record<Panel, Part>> = {
+  passages: Passages,
+  discover: Discover,
+  cook: Cooking,
+  calendar: Calendar,
+  share: ShareDialog,
+}
 
-// A lazy part that can be fetched ahead of time. Once it is here it answers in
-// the same render, so opening it never shows the fallback first.
-function later<T extends ComponentType<any>>(load: () => Promise<{ default: T }>) {
-  let part: { default: T } | undefined
-  const preload = () => load().then((m) => (part = m))
-  const now = { then: (done: (m?: { default: T }) => void) => done(part) } as Promise<{
-    default: T
-  }>
-  return Object.assign(
-    lazy(() => (part ? now : preload())),
-    { preload },
-  )
+type Asked = {
+  selection: string
+  highlight?: Range
+  initial?: Task
+  trail?: string[]
+  pair?: string
+  vaultSearch?: number
+  clippings?: PassageSelection
+  passage?: Passage | null
+  selectedSource?: string
+  quiet?: boolean
 }
 // Waits for the text, then for a quiet moment. Returns a way to call it off.
 function whenQuiet(run: () => void, wait: number) {
@@ -201,18 +205,7 @@ export default function Workspace({ book }: { book: Notebook }) {
   }, [sync.finish])
   const note = notes.find((n) => n.id === active && !n.trashed)
   const [graph, setGraph] = useState(false)
-  const [ai, setAI] = useState<{
-    selection: string
-    highlight?: Range
-    initial?: Task
-    trail?: string[]
-    pair?: string
-    vaultSearch?: number
-    clippings?: PassageSelection
-    passage?: Passage | null
-    selectedSource?: string
-    quiet?: boolean
-  } | null>(null)
+  const [ai, setAI] = useState<Asked | null>(null)
   const [shelf, setShelf] = useState(false)
   const [study, setStudy] = useState<string | null>(null)
   const [writing, setWriting] = useState(false)
@@ -233,7 +226,12 @@ export default function Workspace({ book }: { book: Notebook }) {
   const [quote, setQuote] = useState<PassageNote>()
   const [resumeReading, resume] = useState<PassageSelection>()
   const [readingId, nextReading] = useState(0)
-  const [toast, setToast] = useState<{ text: string; noteId?: string; long?: boolean }>()
+  const [toast, setToast] = useState<{
+    text: string
+    noteId?: string
+    long?: boolean
+    opening?: boolean
+  }>()
   const [sourceOverride, setSourceOverride] = useState<{ id: string; enabled: boolean } | null>(
     null,
   )
@@ -252,6 +250,7 @@ export default function Workspace({ book }: { book: Notebook }) {
   const headline = useRef<HTMLTextAreaElement>(null)
   const editor = useRef<Editor | null>(null)
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const awaited = useRef<ReturnType<typeof setTimeout>>(undefined)
   const autoFocus = useRef<string | null>(null)
   const [initialSource, setInitialSource] = useState(() => ({
     id: note?.id,
@@ -309,22 +308,70 @@ export default function Workspace({ book }: { book: Notebook }) {
     still: focus || !!panel || outline || !!printing || menu,
     show(side, open) {
       if (side === 'notes') return open ? openShelf() : setShelf(false)
-      if (!open) return setAI(null)
-      setWriting(false)
-      tuck(1280)
+      if (!open) {
+        callOff()
+        return setAI(null)
+      }
       // Letting an open leaf fall back must not start it afresh.
-      if (!ai) setAI({ ...captureSelection(), quiet: true })
+      const next = ai ?? { ...captureSelection(), quiet: true }
+      bring(Assistant, () => {
+        setWriting(false)
+        tuck(1280)
+        setAI(next)
+      })
     },
   })
+  // Forgets the part that is on its way. Says whether there was one.
+  function callOff() {
+    if (awaited.current === undefined) return false
+    clearTimeout(awaited.current)
+    awaited.current = undefined
+    setToast((old) => (old?.opening ? undefined : old))
+    return true
+  }
+  // Opens a part once it is here. Until then the page stays as it is, and also
+  // when the part never comes. The last one asked for is the one that opens.
+  function bring(part: Part, show: () => void) {
+    callOff()
+    if (part.ready()) return show()
+    setMenu(false)
+    const turn = setTimeout(() => {
+      clearTimeout(toastTimer.current)
+      setToast({ text: `Opening ${part.label}…`, opening: true })
+    }, 400)
+    awaited.current = turn
+    part.load().then(
+      () => {
+        if (awaited.current !== turn) return
+        callOff()
+        show()
+      },
+      () => {
+        if (awaited.current !== turn) return
+        callOff()
+        notify(
+          `${part.label} could not open. Check your connection and try again.`,
+          undefined,
+          7200,
+        )
+      },
+    )
+  }
+  const broke = (part: Part, close: () => void) => () => {
+    close()
+    notify(`${part.label} stopped working and was closed.`, undefined, 7200)
+  }
   function typesetPage() {
     if (!tex || !note) return
-    setAI(null)
-    setMenu(false)
-    setFocus(false)
-    setShelf(false)
-    setOutline(false)
-    setWriting(false)
-    print(printing ? undefined : note.id)
+    bring(Typeset, () => {
+      setAI(null)
+      setMenu(false)
+      setFocus(false)
+      setShelf(false)
+      setOutline(false)
+      setWriting(false)
+      print(printing ? undefined : note.id)
+    })
   }
   function jump(line: number) {
     const sheet = paper.current
@@ -394,26 +441,33 @@ export default function Workspace({ book }: { book: Notebook }) {
           (_, name: string, alias?: string) => alias ?? name,
         )
     if (!text.trim()) return notify('Select a passage with text')
-    setWriting(false)
-    setMenu(false)
-    setQuote({ source: note, text: text.trim(), from: passage?.from })
+    bring(Clipping, () => {
+      setWriting(false)
+      setMenu(false)
+      setQuote({ source: note, text: text.trim(), from: passage?.from })
+    })
   }
-  function askAI(initial?: Task) {
-    setWriting(false)
-    setStudy(null)
-    setFocus(false)
-    tuck(1280)
-    setGraph(false)
-    setMenu(false)
-    setOutline(false)
-    setAI({ ...captureSelection(), initial: tex && initial === 'scan' ? undefined : initial })
+  function askAI(initial?: Task, asked?: Asked) {
+    const captured = captureSelection()
+    bring(Assistant, () => {
+      setWriting(false)
+      setStudy(null)
+      setFocus(false)
+      tuck(1280)
+      setGraph(false)
+      setMenu(false)
+      setOutline(false)
+      setAI(asked ?? { ...captured, initial: tex && initial === 'scan' ? undefined : initial })
+    })
   }
   function toggleOutline() {
-    setAI(null)
-    setMenu(false)
-    setWriting(false)
-    setFocus(false)
-    setOutline(!outline)
+    bring(Outline, () => {
+      setAI(null)
+      setMenu(false)
+      setWriting(false)
+      setFocus(false)
+      setOutline(!outline)
+    })
   }
   // Where the caret was at the last shortcut. A corner that is pressed forgets it.
   const caret = useRef<HTMLElement>(undefined)
@@ -454,6 +508,7 @@ export default function Workspace({ book }: { book: Notebook }) {
   }
   // The assistant comes back from behind focus mode without taking the caret.
   function toggleFocus() {
+    callOff()
     setAI((old) => old && { ...old, quiet: true })
     setGraph(false)
     setStudy(null)
@@ -486,20 +541,31 @@ export default function Workspace({ book }: { book: Notebook }) {
         ?.focus({ preventScroll: true })
   }
   function show(next: Panel | null) {
-    setWriting(false)
-    setMenu(false)
-    if (next !== 'passages') resume(undefined)
-    setPanel(next)
+    const place = () => {
+      setWriting(false)
+      setMenu(false)
+      if (next !== 'passages') resume(undefined)
+      setPanel(next)
+    }
+    const part = next && panels[next]
+    if (part) {
+      // No dialog stays in the way of a part that may take a while.
+      if (!part.ready()) setPanel(null)
+      bring(part, place)
+    } else {
+      callOff()
+      place()
+    }
   }
   function update(patch: Partial<Preferences>) {
     savePrefs({ ...prefs, ...patch })
   }
-  function notify(text: string, noteId?: string) {
+  function notify(text: string, noteId?: string, wait = noteId ? 7200 : 2800) {
     clearTimeout(toastTimer.current)
     // A warning of several lines stays for as long as it takes to read.
     const long = text.length > 80
     setToast({ text, noteId, long })
-    const time = long ? text.length * 70 : noteId ? 7200 : 2800
+    const time = long ? text.length * 70 : wait
     toastTimer.current = setTimeout(() => setToast(undefined), time)
   }
   function safe(action: () => unknown) {
@@ -512,6 +578,7 @@ export default function Workspace({ book }: { book: Notebook }) {
     }
   }
   function navigate(keepAI = false) {
+    callOff()
     byHand.current = false
     print(undefined)
     setGraph(false)
@@ -678,6 +745,7 @@ export default function Workspace({ book }: { book: Notebook }) {
   }
   // The passage in hand belongs to the note it came from.
   function forgetSelection() {
+    callOff()
     setAI((old) => old && { selection: '', quiet: true })
   }
   function resizeTitle() {
@@ -736,7 +804,7 @@ export default function Workspace({ book }: { book: Notebook }) {
   useEffect(
     () =>
       whenQuiet(() => {
-        for (const part of [Assistant, Graph, Study]) void part.preload().catch(() => {})
+        for (const part of [Assistant, Graph, Study]) void part.load().catch(() => {})
       }, 300),
     [],
   )
@@ -759,6 +827,7 @@ export default function Workspace({ book }: { book: Notebook }) {
     setSourceOverride((prev) => (prev?.id === active ? prev : null))
   }, [active])
   useEffect(() => {
+    callOff()
     setBack([])
     setForward([])
     setShelf(false)
@@ -862,6 +931,8 @@ export default function Workspace({ book }: { book: Notebook }) {
   useLayoutEffect(() => {
     function key(e: KeyboardEvent) {
       if (demo && !root.current?.contains(document.activeElement)) return
+      // The editor has already prevented an Escape that comes from the words.
+      if (e.key === 'Escape' && !e.isComposing && callOff()) return
       if (e.defaultPrevented || e.isComposing || document.querySelector('dialog[open]')) return
       if (e.key === 'Escape') {
         setWriting(false)
@@ -911,8 +982,7 @@ export default function Workspace({ book }: { book: Notebook }) {
       else if (bracket === ']') {
         if (note) toggleAI()
       } else if (k === 'j' && e.shiftKey && note) {
-        askAI()
-        setAI({ selection: '', vaultSearch: Date.now() })
+        askAI(undefined, { selection: '', vaultSearch: Date.now() })
       } else if (k === 'j' && note) toggleAI()
       else if (
         e.code === 'KeyH' &&
@@ -981,22 +1051,26 @@ export default function Workspace({ book }: { book: Notebook }) {
     }
   })
   function toggleGraph() {
-    setStudy(null)
-    setAI(null)
-    tuck(1000)
-    setMenu(false)
-    setFocus(false)
-    setWriting(false)
-    setGraph((g) => !g)
+    bring(Graph, () => {
+      setStudy(null)
+      setAI(null)
+      tuck(1000)
+      setMenu(false)
+      setFocus(false)
+      setWriting(false)
+      setGraph((g) => !g)
+    })
   }
   function showStudy(id = '') {
-    setStudy(id)
-    setAI(null)
-    tuck(1000)
-    setMenu(false)
-    setFocus(false)
-    setWriting(false)
-    setGraph(false)
+    bring(Study, () => {
+      setStudy(id)
+      setAI(null)
+      tuck(1000)
+      setMenu(false)
+      setFocus(false)
+      setWriting(false)
+      setGraph(false)
+    })
   }
   function execute({ target, preset }: Command) {
     show(null)
@@ -1022,8 +1096,10 @@ export default function Workspace({ book }: { book: Notebook }) {
         showStudy()
         return
       case 'outline':
-        writer()
-        setOutline(!outline || graph || hasStudy)
+        bring(Outline, () => {
+          writer()
+          setOutline(!outline || graph || hasStudy)
+        })
         return
       case 'focus':
         setGraph(false)
@@ -1037,8 +1113,10 @@ export default function Workspace({ book }: { book: Notebook }) {
         toggleSource()
         return
       case 'pdf':
-        writer()
-        typesetPage()
+        bring(Typeset, () => {
+          writer()
+          typesetPage()
+        })
         return
       case 'favorite':
         if (note) safe(() => book.favorite(note))
@@ -1060,8 +1138,7 @@ export default function Workspace({ book }: { book: Notebook }) {
         })
         return
       case 'recall':
-        askAI()
-        setAI({ selection: '', vaultSearch: Date.now() })
+        askAI(undefined, { selection: '', vaultSearch: Date.now() })
         return
       case 'ask':
       case 'flashcards':
@@ -1076,11 +1153,13 @@ export default function Workspace({ book }: { book: Notebook }) {
     }
   }
   function turnBack() {
+    callOff()
     setGraph(false)
     setStudy(null)
     tuck(1000)
   }
   function openShelf() {
+    callOff()
     if (width() < 1280) setAI(null)
     setFocus(false)
     setShelf(true)
@@ -1118,7 +1197,7 @@ export default function Workspace({ book }: { book: Notebook }) {
     if (params.get('panel') === 'share' && note) show('share')
     if (params.get('panel') === 'sync') show('sync')
     if (params.get('panel') === 'calendar') show('calendar')
-    if (params.get('panel') === 'graph') setGraph(true)
+    if (params.get('panel') === 'graph') bring(Graph, () => setGraph(true))
     if (params.get('panel') === 'discover' && note) show('discover')
     if (params.get('panel') === 'study') showStudy()
     if (params.get('panel') === 'notes') openShelf()
@@ -1214,7 +1293,7 @@ export default function Workspace({ book }: { book: Notebook }) {
         alert={!!vault.connection && sync.state.phase === 'error'}
       />
       {graph && (
-        <Suspense fallback={null}>
+        <Guard close={broke(Graph, () => setGraph(false))}>
           <Graph
             notes={notes}
             covered={covered}
@@ -1226,13 +1305,15 @@ export default function Workspace({ book }: { book: Notebook }) {
             link={(source, text) => book.applyDraft(source, text)}
             write={([first, ...rest]) => {
               open(first.id)
-              setAI({ initial: 'create', selection: '', trail: rest.map((n) => n.id) })
+              bring(Assistant, () =>
+                setAI({ initial: 'create', selection: '', trail: rest.map((n) => n.id) }),
+              )
             }}
           />
-        </Suspense>
+        </Guard>
       )}
       {hasStudy && (
-        <Suspense fallback={null}>
+        <Guard close={broke(Study, () => setStudy(null))}>
           <Study
             {...actions}
             covered={covered}
@@ -1241,7 +1322,7 @@ export default function Workspace({ book }: { book: Notebook }) {
             source={note}
             ask={askAI}
           />
-        </Suspense>
+        </Guard>
       )}
       <div role="main" className="work-area" inert={covered || graph || hasStudy}>
         {note && <h1 className="sr-only">{title(note.path)}</h1>}
@@ -1604,13 +1685,14 @@ export default function Workspace({ book }: { book: Notebook }) {
                     askPair={
                       ai
                         ? undefined
-                        : (target) => {
-                            setWriting(false)
-                            setAI({ initial: 'ask', selection: '', pair: target.id })
-                            setFocus(false)
-                            tuck(1280)
-                            setOutline(false)
-                          }
+                        : (target) =>
+                            bring(Assistant, () => {
+                              setWriting(false)
+                              setAI({ initial: 'ask', selection: '', pair: target.id })
+                              setFocus(false)
+                              tuck(1280)
+                              setOutline(false)
+                            })
                     }
                     onEdit={(text) => book.edit(note.id, text)}
                     onReady={ready}
@@ -1655,7 +1737,7 @@ export default function Workspace({ book }: { book: Notebook }) {
             )}
           </div>
           {printing && note && (
-            <Suspense fallback={<div className="assistant" />}>
+            <Guard close={broke(Typeset, () => print(undefined))}>
               <Typeset
                 key={note.id}
                 note={note}
@@ -1663,10 +1745,10 @@ export default function Workspace({ book }: { book: Notebook }) {
                 jump={jump}
                 notify={notify}
               />
-            </Suspense>
+            </Guard>
           )}
           {!ai && outline && note && !focus && !graph && !hasStudy && (
-            <Suspense fallback={null}>
+            <Guard close={broke(Outline, () => setOutline(false))}>
               <Outline
                 key={note.id}
                 note={note}
@@ -1675,21 +1757,25 @@ export default function Workspace({ book }: { book: Notebook }) {
                 close={() => setOutline(false)}
                 wrapper={paper}
                 source={source}
-                graph={() => {
-                  setOutline(false)
-                  toggleGraph()
-                }}
-                discover={() => {
-                  setOutline(false)
-                  show('discover')
-                }}
+                graph={() =>
+                  bring(Graph, () => {
+                    setOutline(false)
+                    toggleGraph()
+                  })
+                }
+                discover={() =>
+                  bring(Discover, () => {
+                    setOutline(false)
+                    show('discover')
+                  })
+                }
               />
-            </Suspense>
+            </Guard>
           )}
         </div>
       </div>
       {companion && (
-        <Suspense fallback={<aside className="assistant" aria-label="Assistant" />}>
+        <Guard close={broke(Assistant, () => setAI(null))}>
           <Assistant
             key={
               companion.note.id +
@@ -1734,10 +1820,10 @@ export default function Workspace({ book }: { book: Notebook }) {
             graph={toggleGraph}
             study={showStudy}
           />
-        </Suspense>
+        </Guard>
       )}
       {quote && (
-        <Suspense fallback={null}>
+        <Guard close={broke(Clipping, () => setQuote(undefined))}>
           <Clipping
             book={book}
             quote={quote}
@@ -1748,7 +1834,7 @@ export default function Workspace({ book }: { book: Notebook }) {
               notify('Passage saved', id)
             }}
           />
-        </Suspense>
+        </Guard>
       )}
       {toast && (
         <div ref={leaves} className="toast" role="status">
@@ -1797,20 +1883,19 @@ export default function Workspace({ book }: { book: Notebook }) {
           }}
         />
       ) : panel === 'discover' && note ? (
-        <Suspense fallback={null}>
+        <Guard close={broke(Discover, () => show(null))}>
           <Discover
             key={note.id}
             {...actions}
             note={note}
             ask={(pair) => {
               show(null)
-              askAI()
-              setAI({ initial: pair ? 'ask' : 'scan', selection: '', pair })
+              askAI(undefined, { initial: pair ? 'ask' : 'scan', selection: '', pair })
             }}
           />
-        </Suspense>
+        </Guard>
       ) : panel === 'passages' ? (
-        <Suspense fallback={null}>
+        <Guard close={broke(Passages, () => show(null))}>
           <Passages
             notes={notes}
             active={note?.id}
@@ -1821,14 +1906,13 @@ export default function Workspace({ book }: { book: Notebook }) {
             usePassages={(clippings) => {
               show(null)
               if (!note) open(clippings.reading.found[0].note.id)
-              askAI()
               nextReading((i) => i + 1)
-              setAI({ selection: '', clippings })
+              askAI(undefined, { selection: '', clippings })
             }}
           />
-        </Suspense>
+        </Guard>
       ) : panel === 'cook' && note ? (
-        <Suspense fallback={null}>
+        <Guard close={broke(Cooking, () => show(null))}>
           <Cooking
             key={note.id}
             name={title(note.path)}
@@ -1837,13 +1921,13 @@ export default function Workspace({ book }: { book: Notebook }) {
             coverY={note.coverY}
             close={() => show(null)}
           />
-        </Suspense>
+        </Guard>
       ) : panel === 'calendar' ? (
-        <Suspense fallback={null}>
+        <Guard close={broke(Calendar, () => show(null))}>
           <Calendar {...actions} compose={composeDay} />
-        </Suspense>
+        </Guard>
       ) : panel === 'share' && note ? (
-        <Suspense fallback={null}>
+        <Guard close={broke(ShareDialog, () => show(null))}>
           <ShareDialog
             key={note.id}
             note={note}
@@ -1851,7 +1935,7 @@ export default function Workspace({ book }: { book: Notebook }) {
             close={() => show(null)}
             flush={() => book.flush()}
           />
-        </Suspense>
+        </Guard>
       ) : panel === 'newNote' || panel === 'templates' || panel === 'saveTemplate' ? (
         <NewNote
           key={panel}
