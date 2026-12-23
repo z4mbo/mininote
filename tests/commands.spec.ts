@@ -97,6 +97,8 @@ test('New note leads, arrows cross the headings and a resting mouse stays out of
 }) => {
   await page.setViewportSize({ width: 1290, height: 800 })
   await start(page)
+  // The first move of all reports no distance, so the mouse is on the page beforehand.
+  await page.mouse.move(10, 400)
   const input = await palette(page)
   const chosen = page.getByRole('option', { selected: true })
   await expect(chosen).toContainText('New note')
