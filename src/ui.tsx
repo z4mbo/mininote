@@ -134,6 +134,7 @@ export function Dialog({
   // A passive cleanup runs after the dialog has left the page, too late to return focus.
   useLayoutEffect(() => {
     const dialog = ref.current!
+    const opener = document.activeElement as HTMLElement | null
     dialog.showModal()
     // One dialog taking over from another shares its backdrop.
     const last = document.querySelector<HTMLElement>('.dialog.leaving')
@@ -143,6 +144,10 @@ export function Dialog({
     return () => {
       leave(dialog)
       dialog.close()
+      // Safari can take the page for covered until its next layout. What it gives
+      // the focus to before then does not get it.
+      void document.body.offsetWidth
+      if (document.activeElement === document.body) opener?.focus({ preventScroll: true })
     }
   }, [])
   return createPortal(
