@@ -250,7 +250,7 @@ export default function Workspace({ book }: { book: Notebook }) {
   const headline = useRef<HTMLTextAreaElement>(null)
   const editor = useRef<Editor | null>(null)
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
-  const awaited = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const awaited = useRef<{ part: Part; slow: ReturnType<typeof setTimeout> }>(undefined)
   const autoFocus = useRef<string | null>(null)
   const [initialSource, setInitialSource] = useState(() => ({
     id: note?.id,
@@ -321,10 +321,10 @@ export default function Workspace({ book }: { book: Notebook }) {
       })
     },
   })
-  // Forgets the part that is on its way. Says whether there was one.
-  function callOff() {
-    if (awaited.current === undefined) return false
-    clearTimeout(awaited.current)
+  // Forgets the part that is on its way, or only the given one. Says whether it was.
+  function callOff(part = awaited.current?.part) {
+    if (!awaited.current || awaited.current.part !== part) return false
+    clearTimeout(awaited.current.slow)
     awaited.current = undefined
     setToast((old) => (old?.opening ? undefined : old))
     return true
@@ -335,10 +335,11 @@ export default function Workspace({ book }: { book: Notebook }) {
     callOff()
     if (part.ready()) return show()
     setMenu(false)
-    const turn = setTimeout(() => {
+    const slow = setTimeout(() => {
       clearTimeout(toastTimer.current)
       setToast({ text: `Opening ${part.label}…`, opening: true })
     }, 400)
+    const turn = { part, slow }
     awaited.current = turn
     part.load().then(
       () => {
@@ -362,7 +363,7 @@ export default function Workspace({ book }: { book: Notebook }) {
     notify(`${part.label} stopped working and was closed.`, undefined, 7200)
   }
   function typesetPage() {
-    if (!tex || !note) return
+    if (!tex || !note || callOff(Typeset)) return
     bring(Typeset, () => {
       setAI(null)
       setMenu(false)
@@ -461,6 +462,7 @@ export default function Workspace({ book }: { book: Notebook }) {
     })
   }
   function toggleOutline() {
+    if (callOff(Outline)) return
     bring(Outline, () => {
       setAI(null)
       setMenu(false)
@@ -504,7 +506,8 @@ export default function Workspace({ book }: { book: Notebook }) {
       setAI({ ...ai, quiet: false })
       setFocus(false)
     } else if (ai) closeAI()
-    else askAI()
+    // Pressed twice, it stays closed, also when it was still on its way.
+    else if (!callOff(Assistant)) askAI()
   }
   // The assistant comes back from behind focus mode without taking the caret.
   function toggleFocus() {
@@ -1051,6 +1054,7 @@ export default function Workspace({ book }: { book: Notebook }) {
     }
   })
   function toggleGraph() {
+    if (callOff(Graph)) return
     bring(Graph, () => {
       setStudy(null)
       setAI(null)

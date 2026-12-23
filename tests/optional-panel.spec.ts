@@ -140,14 +140,7 @@ for (const feature of features)
       await expect(title(page)).toHaveValue('Harbour at dusk again')
     })
 
-    test(`${name} opens when it is asked for again after its ${kind} failed`, async ({
-      page,
-      browserName,
-    }) => {
-      test.skip(
-        kind === 'js' && browserName !== 'chromium',
-        'Browsers differ in whether a failed module can be asked for again',
-      )
+    test(`${name} opens when it is asked for again after its ${kind} failed`, async ({ page }) => {
       const file = await gate(page, built(name, kind))
       file.fail()
       await open(page)
@@ -196,6 +189,26 @@ for (const feature of features.filter(({ name }) => name !== 'Assistant'))
     await expect(panel(page)).toHaveCount(0)
 
     // Only that one request was called off.
+    await page.keyboard.press(keys)
+    await expect(panel(page)).toBeVisible()
+  })
+
+for (const feature of features.filter(({ name }) => name !== 'Calendar'))
+  test(`${feature.name} stays closed when its keys are pressed twice before it is here`, async ({
+    page,
+  }) => {
+    const { name, keys, panel } = feature
+    const file = await gate(page, built(name, 'js'))
+    await open(page)
+    await ask(page, feature, file)
+    await expect(page.getByRole('status').filter({ hasText: `Opening ${name}` })).toBeVisible()
+    await page.keyboard.press(keys)
+    await expect(page.getByRole('status').filter({ hasText: `Opening ${name}` })).toHaveCount(0)
+    file.release()
+    await page.addScriptTag({ type: 'module', url: file.asked[0] })
+    await page.keyboard.type(' Still here.')
+    await expect(body(page)).toHaveText('First words. Still here.')
+    await expect(panel(page)).toHaveCount(0)
     await page.keyboard.press(keys)
     await expect(panel(page)).toBeVisible()
   })
