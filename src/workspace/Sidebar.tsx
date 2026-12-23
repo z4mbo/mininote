@@ -371,7 +371,7 @@ export function Sidebar({
     else
       safe(() =>
         book.flush().then(() => {
-          if (!book.state().error) location.assign('/app/shared')
+          if (!book.blocked) location.assign('/app/shared')
         }),
       )
   }

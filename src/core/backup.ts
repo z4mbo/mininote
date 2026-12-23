@@ -70,12 +70,17 @@ function validImage(path: string, bytes: Uint8Array) {
 
 // Only ordinary files and the explicitly portable attributes below belong
 // in a backup. A vault can contain capabilities and server references.
-export async function makeArchive(book: Notebook) {
+// `missed` hears that the record of earlier study progress can't be read.
+// Without it there is no backup, as nobody would learn what it lacks.
+export async function makeArchive(book: Notebook, missed?: () => void) {
   const { vault, notes } = book.state()
   const active = notes.filter((n) => !n.trashed)
   if (!active.length) throw Error('This vault has no notes to export.')
   const attached = book.attachments()
-  const progress = await storage.get<RecordBook>('study:' + vault.id)
+  const progress = await storage.get<RecordBook>('study:' + vault.id).catch((e) => {
+    if (!missed) throw e
+    missed()
+  })
   const files: Files = Object.create(null)
   const names = new Set<string>()
   const details: Details[] = []

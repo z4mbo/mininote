@@ -258,10 +258,14 @@ export class Notebook {
           }
         }
         const current = this.snapshot
-        if (current.notes === this.shelf.notes && current.vault === this.shelf.vault) return
-        const update = delta(this.shelf, current)
+        const update =
+          current.notes !== this.shelf.notes || current.vault !== this.shelf.vault
+            ? delta(this.shelf, current)
+            : null
         if (!update) {
           this.shelf.notes = current.notes
+          // The database has just answered, and nothing is left to write.
+          if (refresh) this.settled('save')
           return
         }
         const head = this.shelf.generation
@@ -320,8 +324,8 @@ export class Notebook {
     if (kinds.filter((kind) => this.problems.delete(kind)).length) this.showProblems()
   }
   // Old study progress stays in its own record until it has moved, so it is
-  // no reason to keep somebody in this vault.
-  private get blocked() {
+  // no reason to keep somebody in this vault or on this page.
+  get blocked() {
     return [...this.problems.keys()].some((kind) => kind !== 'study')
   }
   fail = (e: unknown) => {
@@ -334,24 +338,64 @@ export class Notebook {
       if (!this.pending.size && !this.writing && !this.timer) this.notify({ busy: false })
     })
   }
+  // The versions of each note that the history has not taken yet, oldest first.
+  // Only their own success ends them. Nobody leaves a vault while some remain,
+  // so they always belong to the open one.
+  private versions = new Map<
+    string,
+    { list: { note: Note; force: boolean }[]; running: boolean; failed: boolean }
+  >()
   private checkpoint(note: Note, force: boolean) {
-    this.track(
-      storage.checkpoint(note, force).then(
-        () => this.settled('history'),
-        (e) => {
-          // The next edit tries again.
-          this.checkpointAt.delete(note.id)
-          this.problem('history', message(e))
-        },
-      ),
-    )
+    const waiting = this.versions.get(note.id) ?? { list: [], running: false, failed: false }
+    this.versions.set(note.id, waiting)
+    const { list, failed } = waiting
+    // What was due while the history refused stays due, however late it goes.
+    force ||= failed
+    // shortcut: 20 versions wait for a note, as many as its history keeps, and
+    // later ones are not kept. Raise it if a history can fail for that long.
+    if (list.length < 20 && !list.some((v) => v.note.text === note.text && (v.force || !force)))
+      list.push({ note, force })
+    this.record(note.id)
+  }
+  private record(id: string) {
+    const waiting = this.versions.get(id)
+    if (!waiting || waiting.running) return
+    const { list } = waiting
+    waiting.running = true
+    const run = async () => {
+      try {
+        while (list.length) {
+          await storage.checkpoint(list[0].note, list[0].force)
+          list.shift()
+        }
+        this.versions.delete(id)
+        if (!this.versions.size) this.settled('history')
+      } catch (e) {
+        waiting.failed = true
+        for (const version of list) version.force = true
+        this.problem('history', message(e))
+      } finally {
+        waiting.running = false
+      }
+    }
+    this.track(run())
+  }
+  private retryHistory() {
+    const ids = new Set(this.snapshot.notes.map((n) => n.id))
+    for (const id of this.versions.keys()) {
+      // A note deleted for good takes its versions with it.
+      if (!ids.has(id)) this.versions.delete(id)
+      else this.record(id)
+    }
+    if (!this.versions.size) this.settled('history')
   }
   private async drain() {
     while (this.pending.size) await Promise.all([...this.pending])
   }
   private async init(blank: boolean) {
     const vaults = await storage.vaults()
-    const previous = await storage.get<string>('lastVault')
+    // Only a preference, as when it is written.
+    const previous = await storage.get<string>('lastVault').catch(() => undefined)
     let vault = vaults.find((v) => v.id === previous) ?? vaults[0]
     const first = !vault
     if (first) {
@@ -400,7 +444,12 @@ export class Notebook {
     } catch (e) {
       warning = message(e)
     }
-    const shelf = await storage.shelf(vault.id)
+    let shelf = await storage.shelf(vault.id)
+    // The vault being left may have been edited or read again since.
+    while (this.working) {
+      await this.leave()
+      shelf = await storage.shelf(vault.id)
+    }
     if (!shelf) throw new Error('Unable to open the vault.')
     // From here to notify nothing may wait. A shelf beside another vault's
     // snapshot reads as if every note there had been deleted.
@@ -461,15 +510,13 @@ export class Notebook {
   async restoreVault(file: File) {
     const { restoreArchive } = await import('./backup')
     const { vault, notes, extras } = await restoreArchive(file)
-    await this.flush()
-    if (this.blocked) throw Error('Resolve the save error before switching vaults.')
+    await this.leave()
     await storage.initialize(vault, notes, false, extras)
     await this.activate(vault, await storage.vaults(), false)
     return notes.length
   }
   private async switchTo(vault: Vault, disk?: Disk) {
-    await this.flush()
-    if (this.blocked) throw new Error('Resolve the save error before switching vaults.')
+    await this.leave()
     await storage.initialize(vault, [])
     await this.activate(vault, await storage.vaults(), true, disk)
   }
@@ -504,8 +551,7 @@ export class Notebook {
   async startDownloadFolder(folder: Vault) {
     const from = this.snapshot.vault.id
     const run = async () => {
-      await this.flush()
-      if (this.blocked) throw Error('Resolve the save error before opening a vault.')
+      await this.leave()
       const disk = await this.downloadDisk(folder)
       if (this.snapshot.vault.id !== from)
         throw Error('The active vault changed. Try connecting again.')
@@ -571,16 +617,26 @@ export class Notebook {
     return settled && !this.blocked
   }
   unsaved = () => (this.shelf && delta(this.shelf, this.snapshot)?.changed) ?? []
-  async prepareClose() {
-    this.settle?.()
-    // A folder refresh can be reading when the window receives Close.
-    // Wait for that pass and any edits made while it was running.
+  private get working() {
+    return !!(this.refreshing || this.timer || this.pending.size || this.writing)
+  }
+  // A folder may be read when somebody closes the window or changes vaults,
+  // and flush() stands back meanwhile. Wait for that pass and any edits made
+  // while it was running.
+  private async finish() {
     do {
       await this.refreshing
       await this.flush()
       if (this.blocked) return false
-    } while (this.refreshing || this.timer || this.pending.size || this.writing)
+    } while (this.working)
     return true
+  }
+  private async leave() {
+    if (!(await this.finish())) throw Error('Resolve the save error before switching vaults.')
+  }
+  async prepareClose() {
+    this.settle?.()
+    return this.finish()
   }
   private async readFolder() {
     if (!this.disk) return
@@ -590,6 +646,7 @@ export class Notebook {
       clearTimeout(this.timer)
       this.timer = undefined
       await this.writing
+      this.retryHistory()
       await this.drain()
       await this.exclusive(async () => {
         if (!this.disk) return
@@ -626,9 +683,8 @@ export class Notebook {
           rev: this.snapshot.rev + (changedActive ? 1 : 0),
           warning: warnings.join(' ') || this.snapshot.warning,
         })
-        this.settled('history', 'other')
+        this.settled('other')
         await this.persist()
-        this.settled('save')
       })
       if (this.problems.has('study')) await this.moveReviews()
     } catch (e) {
@@ -682,8 +738,9 @@ export class Notebook {
     try {
       await this.drain()
       await this.catchUp()
+      this.retryHistory()
       await this.drain()
-      this.settled('save', 'history', 'other')
+      this.settled('other')
       if (this.problems.has('study')) await this.moveReviews()
     } catch (error) {
       this.fail(error)
@@ -771,7 +828,7 @@ export class Notebook {
     if (!this.demo && (reset || now - (this.checkpointAt.get(id) ?? 0) > 300000)) {
       this.checkpointAt.set(id, now)
       this.checkpoint(note, reset)
-    }
+    } else this.record(id)
     this.change(id, { text, modified: now }, reset)
   }
   rename = (n: Note, name: string, folder = dirname(n.path)) => {
@@ -965,6 +1022,7 @@ export class Notebook {
     if (!current?.trashed || current.disk)
       throw new Error('Finish moving the file to the trash first.')
     this.notify({ notes: this.snapshot.notes.filter((item) => item.id !== n.id) })
+    this.retryHistory()
     if (!this.demo) await this.persist()
   }
 }

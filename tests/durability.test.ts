@@ -1,8 +1,20 @@
 import { describe, expect, it, vi } from 'vitest'
-import { makeArchive } from '../src/core/backup'
+import { makeArchive, restoreArchive } from '../src/core/backup'
 import { storage } from '../src/core/db'
+import type { Disk, Vault } from '../src/core/model'
 import { Notebook } from '../src/core/store'
+import { exportVault } from '../src/core/transfer'
 import { cardId, deckText, progressId, schedule } from '../src/study/decks'
+
+// Folders that open without a browser's permission.
+const disks = vi.hoisted(() => new Map<string, unknown>())
+vi.mock('../src/core/disk', async (original) => {
+  const real = await original<typeof import('../src/core/disk')>()
+  return {
+    ...real,
+    openDisk: async (vault: Vault) => disks.get(vault.id) ?? real.openDisk(vault),
+  }
+})
 
 const full = () => new DOMException('Full', 'QuotaExceededError')
 const start = async () => {
@@ -35,6 +47,13 @@ describe('the last opened vault', () => {
     expect(book.state().vault.name).toBe('Another')
     await book.switchVault(vault)
     expect(note(book, id).text).toBe('First')
+  })
+  it('opens a vault when the preference cannot be read', async () => {
+    await start()
+    intercept('get', 'lastVault', () => Promise.reject(new Error('Unreadable')))
+    const book = await Notebook.open()
+    expect(book.state().error).toBeUndefined()
+    expect(book.state().vault).toBeDefined()
   })
 })
 
@@ -88,6 +107,55 @@ describe('study progress from an earlier version', () => {
     expect(note(next, id).reviews?.[cardId(cards[0])].last).toBeGreaterThan(old.last)
     expect(note(next, id).reviews?.[cardId(cards[1])]).toEqual(old)
     expect(await storage.get(key)).toBeUndefined()
+  })
+  it('exports everything else when the record cannot be read, and says so', async () => {
+    const { id, key } = await deck()
+    const get = intercept('get', key, () => Promise.reject(new Error('Unreadable')))
+    const book = await Notebook.open()
+    book.review(id, cardId(cards[0]), 'easy')
+    await book.flush()
+    const graded = note(book, id).reviews
+    // Nobody can make a partial backup without hearing of it.
+    await expect(makeArchive(book)).rejects.toThrow('Unreadable')
+
+    vi.stubGlobal('document', { createElement: () => ({ click() {} }) })
+    const url = vi.spyOn(URL, 'createObjectURL')
+    try {
+      await expect(exportVault(book)).rejects.toThrow(/could not be read, so it is not included/)
+      const zip = new File([url.mock.calls[0][0] as Blob], 'Partial.zip')
+      const partial = await restoreArchive(zip)
+      expect(partial.notes.map((n) => n.path).sort()).toEqual(['Plan.md', 'Study/Counting.md'])
+      expect(partial.notes.find((n) => n.path === 'Plan.md')!.text).toBe('First')
+      const study = partial.notes.find((n) => n.path === 'Study/Counting.md')!
+      expect(study.text).toBe(note(book, id).text)
+      expect(study.reviews).toEqual(graded)
+
+      get.mockRestore()
+      expect(await exportVault(book)).toBe(true)
+      const whole = await restoreArchive(new File([url.mock.calls[1][0] as Blob], 'Whole.zip'))
+      expect(whole.notes.find((n) => n.path === study.path)!.reviews).toEqual({
+        ...graded,
+        [cardId(cards[1])]: old,
+      })
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+  it('is no unsaved work, but holds sync until it has moved', async () => {
+    const { id, key } = await deck()
+    const remove = intercept('remove', key, () => Promise.reject(new Error('Busy')))
+    const book = await Notebook.open()
+    expect(book.state().error).toMatch(/earlier study progress/)
+    expect(book.blocked).toBe(false)
+    expect(book.availableForSync()).toBe(false)
+    vi.spyOn(storage, 'commit').mockRejectedValueOnce(full())
+    book.edit(id, 'Unsaved')
+    await book.flush()
+    expect(book.blocked).toBe(true)
+    remove.mockRestore()
+    await book.retrySave()
+    expect(book.blocked).toBe(false)
+    expect(book.availableForSync()).toBe(true)
   })
   it('lets somebody go to another vault meanwhile', async () => {
     const { key } = await deck()
@@ -173,5 +241,187 @@ describe('a save that failed', () => {
     await book.flush()
     expect(book.state().error).toBe('The folder is read-only.')
     expect(await book.prepareClose()).toBe(false)
+  })
+})
+
+describe('a check that could not read the database', () => {
+  it('is over once the next one can, though nothing has changed', async () => {
+    const { book, vault } = await start()
+    const other = (await Notebook.open()).state().vaults.find((v) => v.id !== vault)!
+    const { generation } = (await storage.shelf(vault))!
+    vi.spyOn(storage, 'shelf').mockRejectedValueOnce(new Error('Unreadable'))
+    await expect(book.catchUp()).rejects.toThrow('Unreadable')
+    expect(book.state().error).toBe('Unreadable')
+    expect(book.availableForSync()).toBe(false)
+    await book.catchUp()
+    expect(book.state().error).toBeUndefined()
+    expect(book.availableForSync()).toBe(true)
+    expect((await storage.shelf(vault))!.generation).toBe(generation)
+    await book.switchVault(other.id)
+    expect(book.state().vault.id).toBe(other.id)
+  })
+  it('does not end while an edit is still refused', async () => {
+    const { book, id } = await start()
+    vi.spyOn(storage, 'commit').mockRejectedValue(full())
+    book.edit(id, 'Second')
+    await book.flush()
+    await expect(book.catchUp()).rejects.toThrow(/Storage is full/)
+    expect(book.state().error).toMatch(/Storage is full/)
+    expect(book.unsaved()).toHaveLength(1)
+  })
+})
+
+describe('a version that the history refused', () => {
+  const texts = async (id: string) => (await storage.history(id)).map((v) => v.text)
+  // The history refuses one note until it is told otherwise.
+  function refuse(id: string) {
+    const real = storage.checkpoint
+    return vi
+      .spyOn(storage, 'checkpoint')
+      .mockImplementation((n, force) => (n.id === id ? Promise.reject(full()) : real(n, force)))
+  }
+  it('waits through the edits of another note, and Retry puts it back', async () => {
+    const { book, id } = await start()
+    const other = book.create('', 'Other', 'Calm')
+    await book.flush()
+    const checkpoint = refuse(id)
+    book.edit(id, 'Second')
+    await book.flush()
+    book.edit(other, 'Calmer', true)
+    await book.flush()
+    expect(await texts(other)).toEqual(['Calm'])
+    expect(book.state().error).toMatch(/Storage is full/)
+    await book.retrySave()
+    expect(book.state().error).toMatch(/Storage is full/)
+    checkpoint.mockRestore()
+    await book.retrySave()
+    expect(book.state().error).toBeUndefined()
+    expect(await texts(id)).toEqual(['First'])
+  })
+  it('goes before the later ones at the next edit, each of them once', async () => {
+    const { book, id } = await start()
+    const checkpoint = refuse(id)
+    for (const text of ['Second', 'Third', 'Fourth']) book.edit(id, text, true)
+    // Only words that were a version of their own wait, not every keystroke.
+    for (const text of ['Fourth.', 'Fourth..']) book.edit(id, text)
+    await book.flush()
+    expect(await texts(id)).toEqual([])
+    checkpoint.mockRestore()
+    const written = vi.spyOn(storage, 'checkpoint')
+    book.edit(id, 'Fifth')
+    await book.flush()
+    expect(written.mock.calls.map(([n]) => n.text)).toEqual(['First', 'Second', 'Third'])
+    expect((await texts(id)).sort()).toEqual(['First', 'Second', 'Third'])
+    expect(book.state().error).toBeUndefined()
+  })
+  it('keeps the earliest when there are very many', async () => {
+    const { book, id } = await start()
+    const checkpoint = refuse(id)
+    for (let i = 0; i < 30; i++) book.edit(id, 'Edit ' + i, true)
+    await book.flush()
+    checkpoint.mockRestore()
+    await book.retrySave()
+    const kept = await texts(id)
+    expect(kept).toHaveLength(20)
+    expect(kept).toContain('First')
+  })
+  it('keeps its vault open, and is never told in another', async () => {
+    const { book, id, vault } = await start()
+    const other = (await Notebook.open()).state().vaults.find((v) => v.id !== vault)!
+    let refuseNow!: (e: unknown) => void
+    const real = storage.checkpoint
+    const checkpoint = vi
+      .spyOn(storage, 'checkpoint')
+      .mockImplementationOnce(() => new Promise((_, reject) => (refuseNow = reject)))
+    book.edit(id, 'Second')
+    const leaving = book.switchVault(other.id)
+    refuseNow(full())
+    await expect(leaving).rejects.toThrow(/before switching/)
+    expect(book.state().vault.id).toBe(vault)
+    expect(book.state().error).toMatch(/Storage is full/)
+    checkpoint.mockImplementation(real)
+    await book.retrySave()
+    await book.switchVault(other.id)
+    expect(book.state().error).toBeUndefined()
+    expect(await texts(id)).toEqual(['First'])
+  })
+  it('goes with a note that is deleted for good', async () => {
+    const { book, id } = await start()
+    const checkpoint = refuse(id)
+    book.edit(id, 'Second')
+    book.trash(note(book, id))
+    await book.purge(note(book, id))
+    expect(book.state().error).toBeUndefined()
+    checkpoint.mockRestore()
+    await book.flush()
+    expect(await texts(id)).toEqual([])
+  })
+})
+
+describe('leaving a folder while it is read', () => {
+  type Scan = Awaited<ReturnType<Disk['scan']>>
+  const found = (path: string): Scan => ({
+    files: [{ path, text: path, modified: 1 }],
+    skipped: 0,
+  })
+  async function folder(name: string) {
+    const vault: Vault = { id: crypto.randomUUID(), kind: 'folder', name, folders: [] }
+    const scan = vi.fn(async () => found(name + '.md'))
+    disks.set(vault.id, { scan } as unknown as Disk)
+    await storage.initialize(vault, [])
+    return { id: vault.id, scan }
+  }
+  async function reading() {
+    const [here, there] = [await folder('Here'), await folder('There')]
+    const book = await Notebook.open()
+    await book.switchVault(here.id)
+    let done!: (result: Scan) => void, fail!: (e: unknown) => void
+    here.scan.mockImplementationOnce(
+      () => new Promise<Scan>((resolve, reject) => ([done, fail] = [resolve, reject])),
+    )
+    void book.refresh()
+    await vi.waitFor(() => expect(here.scan).toHaveBeenCalledTimes(2))
+    return { book, here, there, done, fail }
+  }
+  const paths = (book: Notebook) => book.state().notes.map((n) => n.path)
+
+  it('waits for the pass, then reads the next folder', async () => {
+    const { book, there, done } = await reading()
+    const leaving = book.switchVault(there.id)
+    await new Promise((go) => setTimeout(go, 10))
+    expect(there.scan).not.toHaveBeenCalled()
+    done(found('Here.md'))
+    await leaving
+    expect(book.state().vault.id).toBe(there.id)
+    expect(there.scan).toHaveBeenCalledTimes(1)
+    expect(paths(book)).toEqual(['There.md'])
+    expect(book.state().error).toBeUndefined()
+  })
+  it('stays when the pass fails, and goes once the folder can be read', async () => {
+    const { book, here, there, fail } = await reading()
+    const leaving = book.switchVault(there.id)
+    fail(new Error('The drive is gone.'))
+    await expect(leaving).rejects.toThrow(/before switching/)
+    expect(book.state()).toMatchObject({ vault: { id: here.id }, error: 'The drive is gone.' })
+    await book.retrySave()
+    await book.switchVault(there.id)
+    expect(paths(book)).toEqual(['There.md'])
+    expect(book.state().error).toBeUndefined()
+  })
+  it('waits also for a pass that began while the next vault was opening', async () => {
+    const [here, there] = [await folder('Here'), await folder('There')]
+    const book = await Notebook.open()
+    await book.switchVault(here.id)
+    const real = storage.shelf
+    let pass: Promise<void> | undefined
+    vi.spyOn(storage, 'shelf').mockImplementation(async (id, known) => {
+      if (id === there.id) pass ??= book.refresh()
+      return real(id, known)
+    })
+    await book.switchVault(there.id)
+    expect(pass).toBeDefined()
+    expect(here.scan).toHaveBeenCalledTimes(2)
+    expect(there.scan).toHaveBeenCalledTimes(1)
+    expect(paths(book)).toEqual(['There.md'])
   })
 })

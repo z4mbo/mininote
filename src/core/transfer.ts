@@ -35,7 +35,15 @@ export function exportNote(n: Note) {
 export async function exportVault(book: Notebook) {
   const { makeArchive } = await import('./backup')
   const name = cleanTitle(book.state().vault.name)
-  return save(name + '.zip', await makeArchive(book), 'application/zip')
+  let missed = false
+  const zip = await makeArchive(book, () => (missed = true))
+  const saved = await save(name + '.zip', zip, 'application/zip')
+  // An error is what every caller shows, so nobody takes this for a full backup.
+  if (saved && missed)
+    throw Error(
+      'The ZIP has your notes and the study progress saved in them. Progress from an earlier version could not be read, so it is not included. That record is still on this device. Try again later for a full backup.',
+    )
+  return saved
 }
 export async function importMarkdown(files: File[]) {
   const notes: Note[] = []

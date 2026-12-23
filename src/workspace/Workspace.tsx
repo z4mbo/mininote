@@ -776,8 +776,7 @@ export default function Workspace({ book }: { book: Notebook }) {
   useEffect(() => {
     if (demo || desktop || (!error && !busy)) return
     const confirm = (event: BeforeUnloadEvent) => {
-      const state = book.state()
-      if (!state.busy && !state.error) return
+      if (!book.state().busy && !book.blocked) return
       event.preventDefault()
       event.returnValue = true
     }
@@ -1041,7 +1040,7 @@ export default function Workspace({ book }: { book: Notebook }) {
           if (desktop) await external('https://mininote.imbored.fun/app/shared')
           else {
             await book.flush()
-            if (book.state().error) throw Error('Save your changes before leaving this vault.')
+            if (book.blocked) throw Error('Save your changes before leaving this vault.')
             location.assign('/app/shared')
           }
         })
