@@ -5,17 +5,35 @@ import { message, type Notebook } from '../core/store'
 
 const KEY = 'mini:late'
 
-// [vault, note, base, copy]. The base is when the saved note these words were
-// written on was modified, or null for a new note. The copy is the id of the
-// note that keeps them apart if that one has changed, so that it is made once.
-// Older records end after the note.
+// [vault, note, bases, copy]. The bases are the versions that these words may
+// have been written on: the one the database had confirmed, null for a new
+// note, and any that was still on its way. The copy is the id of the note that
+// keeps the words apart if theirs has changed, so that it is made once. Older
+// records have only the time of one base, or end after the note.
 interface Late {
   raw: string
   vault: string
   note: Note
-  base?: number | null
+  base?: (Base | null)[] | number | null
   copy: string
 }
+type Base = ReturnType<typeof outline>
+
+// Two edits can share a millisecond, so a version is also known by its text.
+function mark(text: string) {
+  let hash = 2166136261
+  for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 16777619)
+  return text.length + ':' + (hash >>> 0).toString(36)
+}
+const outline = ({ text, path, modified, trashed, favorite, cover, coverY }: Note) => ({
+  text: mark(text),
+  path,
+  modified,
+  trashed,
+  favorite,
+  cover,
+  coverY,
+})
 
 // Every record keeps its own spelling, so that one is only ever dropped by
 // exactly what it says. Those of other tabs and vaults stay as they are.
@@ -41,10 +59,24 @@ function read(raw: string): Late[] {
     return []
   return [{ raw, vault, note, base, copy: copy ?? note.id + '-' + note.modified }]
 }
-// Whether these words were written on the note as it is saved now.
-function follows({ note, base }: Late, saved: Note) {
-  if (base === undefined) return saved.modified < note.modified
-  return saved.modified === base && (!saved.trashed || !!note.trashed)
+// What to make of late words beside the note as it is saved now.
+function compare({ note, base }: Late, saved: Note) {
+  const now = outline(saved)
+  let bases: (Base | null)[] = [null]
+  if (Array.isArray(base)) bases = base
+  else if (base === undefined ? saved.modified < note.modified : saved.modified === base)
+    bases = [{ ...now, trashed: note.trashed && saved.trashed }]
+  // The version most like the saved one is the one that was written on.
+  const alike = (b: Base) => Object.entries(now).filter(([k, v]) => b[k as keyof Base] === v).length
+  const [from] = bases.filter((b) => !!b).sort((a, b) => alike(b) - alike(a))
+  const text = mark(note.text)
+  const mine = bases.some((b) => b?.text !== text)
+  const theirs = !bases.some((b) => b?.text === now.text)
+  // Thrown away by somebody else, not in a version this page knew.
+  const binned =
+    !!saved.trashed && !note.trashed && !bases.some((b) => b?.trashed === saved.trashed)
+  const differs = saved.text !== note.text && mine
+  return { from, mine, theirs, binned, split: differs && (theirs || binned), write: differs }
 }
 
 /** Words that the database may not have taken before the page closed wait in
@@ -73,20 +105,22 @@ export function lateWords(book: Notebook) {
 
   function hold() {
     const { vault, active } = book.state()
-    // When there is no room for every note, the open one goes first and then
-    // as many of the others as possible.
+    const taken = new Map<string, number>()
+    for (const [raw, { into }] of held) taken.set(into, (taken.get(into) ?? 0) + raw.length)
+    // When there is no room for every note, those that give some back go first,
+    // then the open one, and then as many of the others as possible.
     const own = book
       .unsaved()
-      .map((n) => ({
-        id: n.id,
-        order: n.id === active ? -1 : n.text.length,
-        raw: JSON.stringify([
+      .map((n) => {
+        const raw = JSON.stringify([
           vault.id,
           { ...n, disk: undefined },
-          book.savedModified(n.id) ?? null,
+          book.savedVersions(n.id).map((base) => (base ? outline(base) : null)),
           crypto.randomUUID(),
-        ]),
-      }))
+        ])
+        const growth = raw.length - (taken.get(n.id) ?? 0)
+        return { id: n.id, raw, order: growth < 0 ? -2 : n.id === active ? -1 : growth }
+      })
       .sort((a, b) => a.order - b.order)
     if (!own.length) return
     const older = (part?: typeof own) => {
@@ -96,14 +130,14 @@ export function lateWords(book: Notebook) {
         .map(([raw]) => raw)
     }
     let list = records()
-    let room = Infinity
+    // The shortest list that was refused.
+    let refused = Infinity
     // An older record is replaced in the same write as its newer one, or stays.
     function put(part: typeof own, replaced: string[]) {
       const gone = new Set(replaced)
       const next = [...list.filter((raw) => !gone.has(raw)), ...part.map((n) => n.raw)]
       const text = pack(next)
-      const growth = text.length - pack(list).length
-      if (growth < room)
+      if (text.length < refused)
         try {
           localStorage.setItem(KEY, text)
           list = next
@@ -111,7 +145,7 @@ export function lateWords(book: Notebook) {
           for (const n of part) held.set(n.raw, { vault: vault.id, into: n.id })
           return
         } catch {
-          room = growth
+          refused = text.length
         }
       if (part.length < 2) return
       const middle = part.length >> 1
@@ -124,7 +158,7 @@ export function lateWords(book: Notebook) {
     const { id } = book.state().vault
     const found = records()
       .flatMap(read)
-      .filter((late) => late.vault === id)
+      .filter((late) => late.vault === id && !held.has(late.raw))
     if (!found.length) return
     // What is about to be written over goes to the history first. Nothing
     // below this loop waits, so nobody can write in between.
@@ -132,12 +166,13 @@ export function lateWords(book: Notebook) {
     const done = new Set<Late>()
     for (const late of found) {
       const saved = find(late.note.id)
-      if (!saved || saved.text === late.note.text) continue
+      if (!saved || find(late.copy)) continue
+      const { write, split } = compare(late, saved)
       try {
-        if (follows(late, saved)) {
+        if (write && !split) {
           await storage.checkpoint(saved, true)
           past.set(late, saved.text)
-        } else if (late.base === undefined || late.note.trashed) {
+        } else if (split && (late.base === undefined || late.note.trashed)) {
           // Another tab wrote after these words. They stay in the history.
           await storage.checkpoint({ ...saved, text: late.note.text }, true)
           forget([late.raw])
@@ -160,52 +195,72 @@ export function lateWords(book: Notebook) {
         }
     }
     const later: Late[] = []
+    const written: { late: Late; mine: boolean; path?: string }[] = []
     each(
-      found.filter((late) => !done.has(late)),
+      // Another call may have read some of them in the meantime.
+      found.filter((late) => !done.has(late) && !held.has(late.raw)),
       (late) => {
         const { note } = late
         const saved = find(note.id)
-        if (
-          !saved ||
-          !follows(late, saved) ||
-          (saved.text !== note.text && past.get(late) !== saved.text)
-        ) {
+        if (!saved || find(late.copy)) {
           later.push(late)
           return
         }
-        book.edit(note.id, note.text, true)
-        // An edit that was turned away has said why.
-        if (find(note.id)!.text !== note.text) return
-        if (!!saved.favorite !== !!note.favorite) book.favorite(find(note.id)!)
-        if (saved.cover !== note.cover || saved.coverY !== note.coverY)
-          book.cover(find(note.id)!, note.cover, note.coverY)
+        const { from, mine, theirs, binned, split, write } = compare(late, saved)
+        if (split || (write && past.get(late) !== saved.text)) {
+          later.push(late)
+          return
+        }
+        if (saved.trashed && !note.trashed && !binned) book.restore(saved, false)
+        if (write) {
+          book.edit(note.id, note.text, true)
+          // An edit that was turned away has said why.
+          if (find(note.id)!.text !== note.text) return
+        }
+        book.addReviews(note.id, note.reviews)
+        // Only what changed here is written, beside what changed elsewhere.
+        if (from && !binned) {
+          const { path } = find(note.id)!
+          if (!!note.favorite !== !!from.favorite && !!note.favorite !== !!saved.favorite)
+            book.favorite(find(note.id)!)
+          const art = note.cover !== from.cover || note.coverY !== from.coverY
+          if (art && (note.cover !== saved.cover || note.coverY !== saved.coverY))
+            book.cover(find(note.id)!, note.cover, note.coverY)
+          if (note.trashed && !from.trashed && !saved.trashed && !theirs) book.trash(find(note.id)!)
+          const named = note.path !== from.path && saved.path === from.path
+          written.push({ late, mine, path: named ? path : undefined })
+        }
         kept.set(late, note.id)
       },
     )
     // Names come after every text, and in two rounds, as one note may wait for
     // the name another gives up.
-    const written = [...kept.keys()]
-    for (const { note } of [...written, ...written]) {
+    for (const { late, path } of [...written, ...written]) {
+      const { note } = late
       const now = find(note.id)!
-      if (now.trashed || now.path === note.path) continue
+      // Another record may have named it first.
+      if (now.path !== path || path === note.path) continue
       try {
         book.rename(now, title(note.path), dirname(note.path))
       } catch {
         // The name was taken in the meantime. The note keeps its own.
       }
     }
-    each(written, ({ note }) => {
+    for (const { late, mine } of written) {
+      if (!mine) continue
       // A new name rewrites links. These words had theirs rewritten already.
-      book.edit(note.id, note.text, true)
-      const now = find(note.id)!
-      if (note.trashed && !now.trashed) book.trash(now)
-    })
+      book.edit(late.note.id, late.note.text, true)
+      if (find(late.note.id)!.text !== late.note.text) kept.delete(late)
+    }
     each(later, (late) => {
-      const { note, base, copy } = late
+      const { note, copy } = late
+      const isNew = late.base === null || (Array.isArray(late.base) && late.base.includes(null))
       const saved = find(note.id)
       if (find(copy)) kept.set(late, copy)
-      else if (saved?.text === note.text) kept.set(late, note.id)
-      else if (saved) {
+      else if (saved?.text === note.text) {
+        book.addReviews(note.id, note.reviews)
+        kept.set(late, note.id)
+      } else if (saved) {
         const name = title(note.path)
         const path = join(
           dirname(note.path),
@@ -216,8 +271,7 @@ export function lateWords(book: Notebook) {
         book.warn('Your last edits to “' + name + '” are in a separate local copy.')
       } else {
         // A note thrown away here and then deleted elsewhere is gone.
-        if (!note.trashed || base === null)
-          book.addNotes([{ ...note, disk: undefined }], { open: false })
+        if (!note.trashed || isNew) book.addNotes([{ ...note, disk: undefined }], { open: false })
         kept.set(late, note.id)
       }
     })

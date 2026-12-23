@@ -239,6 +239,13 @@ export class Notebook {
   savedModified(id: string) {
     return this.shelf?.notes.find((n) => n.id === id)?.modified
   }
+  // What the database may hold of a note: the version it last confirmed, and
+  // the one of a commit it has not answered yet.
+  savedVersions(id: string) {
+    const versions = [this.shelf?.notes, this.flight].map((l) => l?.find((n) => n.id === id))
+    return versions[1] ? versions : versions.slice(0, 1)
+  }
+  private flight?: Note[]
   catchUp = () => this.persist(true)
   private persist(refresh = false): Promise<void> {
     if (this.demo) return Promise.resolve()
@@ -269,7 +276,11 @@ export class Notebook {
           return
         }
         const head = this.shelf.generation
-        if (await storage.commit(head, current.vault, update.changed, update.deleted)) {
+        this.flight = current.notes
+        const landed = await storage
+          .commit(head, current.vault, update.changed, update.deleted)
+          .finally(() => (this.flight = undefined))
+        if (landed) {
           if (this.snapshot.vault.id !== id) return
           this.shelf = { vault: current.vault, notes: current.notes, generation: head + 1 }
           this.channel?.postMessage({ id, generation: head + 1 })
@@ -1003,6 +1014,11 @@ export class Notebook {
     if (!note) return
     this.change(id, { reviews: { ...note.reviews, [key]: schedule(note.reviews?.[key], grade) } })
   }
+  addReviews(id: string, reviews: Note['reviews']) {
+    const note = this.snapshot.notes.find((n) => n.id === id)
+    const merged = mergeReviews(note?.reviews, reviews)
+    if (note && !sameReviews(note.reviews, merged)) this.change(id, { reviews: merged })
+  }
   favorite = (n: Note) => this.change(n.id, { favorite: !n.favorite, modified: Date.now() })
   cover = (n: Note, cover: Note['cover'], coverY?: number) =>
     this.change(n.id, { cover, coverY, modified: Date.now() })
@@ -1010,11 +1026,11 @@ export class Notebook {
     this.settle?.()
     this.change(n.id, { trashed: Date.now() })
   }
-  restore = (n: Note) => {
+  restore = (n: Note, open = true) => {
     const path = availablePath(dirname(n.path), title(n.path), this.paths(n.id), extension(n.path))
     checkCapacity([...this.snapshot.notes, { ...n, trashed: undefined }])
     this.change(n.id, { path, trashed: undefined })
-    this.select(n.id)
+    if (open) this.select(n.id)
   }
   async purge(n: Note) {
     await this.flush()

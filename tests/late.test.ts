@@ -446,3 +446,167 @@ describe('what a record can say', () => {
     expect(copies(next)[0].text).toBe('Older')
   })
 })
+
+describe('what each side changed', () => {
+  // Somebody else saves while this page can't, and then it is read back.
+  async function beside(here: (page: Started) => void, there: (page: Page, id: string) => void) {
+    const page = await start()
+    const elsewhere = await visit()
+    await interrupted(page, () => here(page))
+    there(elsewhere, page.id)
+    await elsewhere.book.flush()
+    await reopen()
+    return { page, elsewhere, again: await visit() }
+  }
+  type Started = Awaited<ReturnType<typeof start>>
+
+  it('tells two edits in the same millisecond apart', async () => {
+    const page = await start()
+    vi.spyOn(Date, 'now').mockReturnValue(at(page, page.id)!.modified)
+    const elsewhere = await visit()
+    await interrupted(page, () => page.book.edit(page.id, 'Written here'))
+    elsewhere.book.edit(page.id, 'Written there')
+    await elsewhere.book.flush()
+    await reopen()
+    const again = await visit()
+    expect(at(again, page.id)!.text).toBe('Written there')
+    expect(copies(again).map((n) => n.text)).toEqual(['Written here'])
+  })
+  it('puts a new name and a mark on the words of another tab', async () => {
+    const { page, again } = await beside(
+      ({ book, id }) => {
+        book.rename(
+          book.state().notes.find((n) => n.id === id)!,
+          'Postcard',
+        )
+        book.favorite(book.state().notes.find((n) => n.id === id)!)
+      },
+      ({ book }, id) => book.edit(id, 'Written there'),
+    )
+    expect(at(again, page.id)).toMatchObject({
+      path: 'Postcard.md',
+      favorite: true,
+      text: 'Written there',
+    })
+    expect(copies(again)).toEqual([])
+    expect(records()).toEqual([])
+  })
+  it('keeps the mark of another tab beside the words written here', async () => {
+    const { page, again } = await beside(
+      ({ book, id }) => book.edit(id, 'Written here'),
+      (elsewhere, id) => {
+        tick()
+        elsewhere.book.favorite(at(elsewhere, id)!)
+      },
+    )
+    expect(at(again, page.id)).toMatchObject({ favorite: true, text: 'Written here' })
+    expect(copies(again)).toEqual([])
+  })
+  it('does not take a note out of the trash that another tab threw away again', async () => {
+    const page = await start()
+    page.book.trash(at(page, page.id)!)
+    await page.book.flush()
+    const elsewhere = await visit()
+    await interrupted(page, () => page.book.restore(at(page, page.id)!))
+    tick()
+    elsewhere.book.restore(at(elsewhere, page.id)!)
+    elsewhere.book.trash(at(elsewhere, page.id)!)
+    await elsewhere.book.flush()
+    await reopen()
+    expect(at(await visit(), page.id)!.trashed).toBe(at(elsewhere, page.id)!.trashed)
+    expect(records()).toEqual([])
+  })
+  it('keeps the words apart when another tab threw their note away', async () => {
+    const { page, again } = await beside(
+      ({ book, id }) => book.edit(id, 'Written here'),
+      (elsewhere, id) => elsewhere.book.trash(at(elsewhere, id)!),
+    )
+    expect(at(again, page.id)!.trashed).toBeTruthy()
+    expect(copies(again).map((n) => [n.text, n.trashed])).toEqual([['Written here', undefined]])
+  })
+  it('restores a note thrown away on a save that was never heard of', async () => {
+    const page = await start()
+    const { book, id } = page
+    const other = book.create('', 'Other', 'Open')
+    await book.flush()
+    await unheard(
+      page,
+      () => book.trash(at(page, id)!),
+      () => book.restore(at(page, id)!, false),
+    )
+    const next = await reopen()
+    expect(next.book.state().active).toBe(other)
+    expect(notes(await visit())).toEqual(notes(page))
+    expect(at(await visit(), id)!.trashed).toBeUndefined()
+  })
+  it('goes on from the older version when the save on its way never landed', async () => {
+    const page = await start()
+    let refuse = () => {}
+    const commit = vi
+      .spyOn(storage, 'commit')
+      .mockImplementation(() => new Promise((_, no) => (refuse = () => no(full()))))
+    page.book.edit(page.id, 'Saved words and')
+    await vi.waitFor(() => expect(commit).toHaveBeenCalled())
+    page.book.edit(page.id, 'Saved words and more')
+    page.late.hold()
+    expect(records()[0][2]).toHaveLength(2)
+    commit.mockRejectedValue(full())
+    refuse()
+    await page.book.flush()
+    expect(page.book.savedVersions(page.id).map((n) => n?.text)).toEqual(['Saved words'])
+    commit.mockRestore()
+    await reopen()
+    const again = await visit()
+    expect(at(again, page.id)!.text).toBe('Saved words and more')
+    expect(copies(again)).toEqual([])
+  })
+})
+
+describe('reading a record more than once', () => {
+  it('leaves what was written since alone', async () => {
+    const page = await start()
+    await interrupted(page, () => page.book.edit(page.id, 'Last words'))
+    const commit = vi.spyOn(storage, 'commit').mockRejectedValue(full())
+    const next = await reopen()
+    next.book.edit(page.id, 'Last words and more')
+    await next.late.recover()
+    expect(at(next, page.id)!.text).toBe('Last words and more')
+    expect(copies(next)).toEqual([])
+    await next.book.flush()
+    expect(records()).toHaveLength(1)
+    commit.mockRestore()
+    await next.book.retrySave()
+    expect(records()).toEqual([])
+  })
+  it('keeps the record of an edit that the notebook turns away', async () => {
+    const page = await start()
+    await interrupted(page, () => page.book.edit(page.id, 'Last words'))
+    const [record] = records()
+    leave([[record[0], { ...(record[1] as Note), text: 'x'.repeat(2097153) }, ...record.slice(2)]])
+    const before = shelf.get(KEY)
+    const next = await reopen()
+    expect(at(next, page.id)!.text).toBe('Saved words')
+    expect(next.book.state().warning).toContain('Edit rejected')
+    expect(shelf.get(KEY)).toBe(before)
+  })
+})
+
+it('gives the room of any shortened note to a longer one', async () => {
+  const page = await start()
+  const { book, id } = page
+  const other = book.create('', 'Other', '1')
+  const open = book.create('', 'Open', '2')
+  await book.flush()
+  await interrupted(page, () => {
+    book.edit(id, 'x'.repeat(9000))
+    for (const n of [other, open]) book.edit(n, 'Early')
+  })
+  quota = shelf.get(KEY)!.length + 300
+  await interrupted(page, () => {
+    book.edit(id, 'x'.repeat(4000))
+    book.edit(other, 'y'.repeat(2000))
+    book.edit(open, 'z'.repeat(2500))
+  })
+  const lengths = records().map((r) => (r[1] as Note).text.length)
+  expect(lengths.sort((a, b) => a - b)).toEqual([2000, 2500, 4000])
+})
