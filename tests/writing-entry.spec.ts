@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { body, button, newNote, saved, source, start, title, write } from './helpers'
+import { body, button, newNote, saved, settled, source, start, title, write } from './helpers'
 
 const name = (page: Page) => page.getByLabel('New note title')
 const dialog = (page: Page, label: string) => page.getByRole('dialog', { name: label, exact: true })
@@ -288,6 +288,7 @@ test('templates wait behind one button that stays where it was pressed', async (
   const strip = page.getByRole('group', { name: 'Starter templates' })
   await expect(strip).toBeHidden()
   await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await settled(page)
   const spot = await toggle.boundingBox()
   await toggle.click()
   await expect(toggle).toHaveAttribute('aria-expanded', 'true')

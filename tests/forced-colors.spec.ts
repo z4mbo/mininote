@@ -110,10 +110,10 @@ async function focusShows(page: Page, control: Locator, wanted: readonly Look[])
 }
 
 // Counts marks instead of comparing places, as a menu may move while its state changes.
-async function choiceShows(page: Page, choice: Locator, choose: () => Promise<void>) {
-  const before = await paint(page, choice, 2, forced)
+async function choiceShows(page: Page, choice: Locator, choose: () => Promise<void>, room = 2) {
+  const before = await paint(page, choice, room, forced)
   await choose()
-  const after = await paint(page, choice, 2, forced)
+  const after = await paint(page, choice, room, forced)
   forced.forEach(({ name }, i) =>
     expect
       .soft(contrasting(after[i]) - contrasting(before[i]), 'the choice shows in ' + name)
@@ -165,11 +165,17 @@ test('study help shows whether a passage is included and which help is chosen', 
   await page.locator('.study-explain').click()
   await tickShows(page, page.getByRole('checkbox', { name: 'Include passage' }))
   const memorize = button(page, 'Memorize')
-  await choiceShows(page, memorize, async () => {
-    await memorize.click()
-    await expect(memorize).toHaveAttribute('aria-pressed', 'true')
-    await page.mouse.move(0, 0)
-  })
+  // Its frame stands around the word, so there is more to look at.
+  await choiceShows(
+    page,
+    memorize,
+    async () => {
+      await memorize.click()
+      await expect(memorize).toHaveAttribute('aria-pressed', 'true')
+      await page.mouse.move(0, 0)
+    },
+    5,
+  )
 })
 
 test('Tab shows where it is among found connections', async ({ page }) => {

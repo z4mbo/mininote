@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { button, source, title, newNote, start, write, saved } from './helpers'
+import { button, source, title, newNote, settled, start, write, saved } from './helpers'
 
 async function study(page: Page) {
   await page.keyboard.press('Control+Shift+l')
@@ -187,6 +187,7 @@ test('the library opens on its heading and a tab stays under the pointer', async
   await study(page)
   await expect(page.getByRole('heading', { name: 'Study', level: 1 })).toBeFocused()
   const tab = button(page, 'Quizzes')
+  await settled(page)
   const before = await tab.boundingBox()
   await tab.click()
   await expect(page.locator('.deck-row')).toHaveCount(1)

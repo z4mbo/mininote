@@ -29,6 +29,11 @@ export async function find(page: Page, text: string) {
   await page.getByLabel('Search notes').fill(text)
   return page.locator('.search-results strong')
 }
+// Everything that was arriving has arrived, so a place measured now is where it stays.
+export const settled = (page: Page) =>
+  page.evaluate(async () => {
+    await Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {})))
+  })
 export async function start(page: Page, path = '/app') {
   await page.goto(path)
   await expect(body(page)).toBeVisible()
