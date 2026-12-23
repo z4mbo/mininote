@@ -112,6 +112,15 @@
 .help-passage input:checked + svg {
   opacity: 1;
 }
+/* The drawn tick and its disc are given the same color here. The browser's own box is not. */
+@media (forced-colors: active) {
+  .help-passage label input {
+    appearance: auto;
+  }
+  .help-passage input + svg {
+    display: none;
+  }
+}
 .reading-content mark {
   background: var(--tint);
   color: var(--accent-fg);

@@ -147,6 +147,31 @@ test('an ingredient shows whether it is ready', async ({ page }) => {
   await tickShows(page, page.getByRole('checkbox', { name: '180 g spaghetti' }))
 })
 
+test('a task in a note shows whether it is done', async ({ page }) => {
+  await start(page)
+  await newNote(page, 'Errands')
+  await write(page, '- [ ] Buy film\n- [ ] Post the letter')
+  await page.keyboard.press('Control+Shift+e')
+  await tickShows(page, body(page).getByRole('checkbox').first())
+})
+
+test('study help shows whether a passage is included and which help is chosen', async ({
+  page,
+}) => {
+  await start(page)
+  await page.keyboard.press('Control+Shift+l')
+  await page.locator('.deck-name strong').filter({ hasText: 'Kyoto in spring · Quiz' }).click()
+  await page.locator('.choice').first().click()
+  await page.locator('.study-explain').click()
+  await tickShows(page, page.getByRole('checkbox', { name: 'Include passage' }))
+  const memorize = button(page, 'Memorize')
+  await choiceShows(page, memorize, async () => {
+    await memorize.click()
+    await expect(memorize).toHaveAttribute('aria-pressed', 'true')
+    await page.mouse.move(0, 0)
+  })
+})
+
 test('Tab shows where it is among found connections', async ({ page }) => {
   await start(page)
   await page.keyboard.press('Control+j')
