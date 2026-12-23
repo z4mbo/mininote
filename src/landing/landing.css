@@ -296,27 +296,6 @@
   height: var(--stage);
   background: #fffefa;
 }
-/* The two corners of the app, which the tour then draws for itself. */
-.tour-poster::before,
-.tour-poster::after {
-  content: '';
-  position: absolute;
-  z-index: 1;
-  top: 14px;
-  left: 14px;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23242420'%3E%3Cg stroke-width='1.5' stroke-linecap='round'%3E%3Crect x='5' y='3.75' width='14.5' height='16.5' rx='2.75'/%3E%3Cpath d='M9.25 3.75v16.5M3.25 8.25h3.5M3.25 12h3.5M3.25 15.75h3.5'/%3E%3C/g%3E%3C/svg%3E")
-    center/21px no-repeat color-mix(in srgb, var(--leaf) 76%, transparent);
-  box-shadow: var(--glass);
-}
-.tour-poster::after {
-  left: auto;
-  right: 14px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='none' stroke='%23242420'%3E%3Cellipse cx='32' cy='32' rx='27' ry='10' transform='rotate(-60 32 32)' stroke-width='1.35'/%3E%3Cellipse cx='32' cy='32' rx='26.07' ry='10.18' transform='rotate(-46 32 32)' stroke-width='1.31'/%3E%3Cellipse cx='32' cy='32' rx='25.14' ry='10.36' transform='rotate(-32 32 32)' stroke-width='1.26'/%3E%3Cellipse cx='32' cy='32' rx='24.21' ry='10.54' transform='rotate(-18 32 32)' stroke-width='1.22'/%3E%3Cellipse cx='32' cy='32' rx='23.28' ry='10.72' transform='rotate(-4 32 32)' stroke-width='1.17'/%3E%3Cellipse cx='32' cy='32' rx='22.35' ry='10.9' transform='rotate(10 32 32)' stroke-width='1.12'/%3E%3Cellipse cx='32' cy='32' rx='21.42' ry='11.08' transform='rotate(24 32 32)' stroke-width='1.08'/%3E%3Cellipse cx='32' cy='32' rx='20.49' ry='11.26' transform='rotate(38 32 32)' stroke-width='1.04'/%3E%3Cellipse cx='32' cy='32' rx='19.56' ry='11.44' transform='rotate(52 32 32)' stroke-width='0.99'/%3E%3Cellipse cx='32' cy='32' rx='18.63' ry='11.62' transform='rotate(66 32 32)' stroke-width='0.945'/%3E%3Cellipse cx='32' cy='32' rx='17.7' ry='11.8' transform='rotate(80 32 32)' stroke-width='0.9'/%3E%3C/svg%3E");
-  background-size: 26px;
-}
 .demo.workspace {
   --rail: 224px;
   --top: 53px;

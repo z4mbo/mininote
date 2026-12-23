@@ -311,8 +311,7 @@
   }
 }
 
-/* A new note is its title first. The rest is quiet until it is wanted. The
-   landing page draws its copy of this dialog without the class. */
+/* A new note is its title first. The rest is quiet until it is wanted. */
 .dialog.compose-note {
   --drop: clamp(14px, 11dvh, 112px);
   /* Held by its top edge, so what opens inside never moves what was pressed. */
@@ -363,6 +362,7 @@
   gap: 5px;
   width: fit-content;
   min-height: 28px;
+  white-space: nowrap;
   font-size: 13px;
   color: var(--secondary);
 }

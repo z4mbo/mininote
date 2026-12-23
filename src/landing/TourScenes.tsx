@@ -13,7 +13,6 @@ import {
   ChevronDown,
   ChevronRight,
   Cloud,
-  FilePlus2,
   FileText,
   Folder,
   FolderPlus,
@@ -520,7 +519,7 @@ function Devices() {
 /** The New note dialog of the app, in its own styles. */
 function Compose() {
   return (
-    <div className="dialog compose">
+    <div className="dialog compose compose-note">
       <div className="dialog-inside">
         <Heading>New note</Heading>
         <div className="form">
@@ -552,6 +551,10 @@ function Compose() {
               <IconButton icon={More} label={more} />
             </div>
           ))}
+          <button className="starters-toggle" aria-expanded>
+            Browse templates
+            <ChevronDown size={13} />
+          </button>
           <div className="pattern-strip">
             {starters.map((item) => (
               <button key={item.slug}>
@@ -561,11 +564,10 @@ function Compose() {
             ))}
           </div>
           <div className="form-end">
-            <span className="button quiet">
-              <FilePlus2 />
-              Templates
+            <span className="button primary">
+              Create note
+              <CornerDownLeft />
             </span>
-            <span className="button primary">Create note</span>
           </div>
         </div>
       </div>

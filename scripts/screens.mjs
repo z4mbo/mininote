@@ -297,8 +297,8 @@ const scenes = {
   features: [1320, 940, '/#features'],
   featuresGraph: [1320, 940, '/#features'],
   featuresStudy: [1320, 940, '/#features'],
-  featuresBlocks: [1320, 940, '/#features'],
-  featuresBlocksPhone: [390, 844, '/#features'],
+  featuresAI: [1320, 940, '/#features'],
+  featuresAIPhone: [390, 844, '/#features'],
   featuresFiles: [1320, 940, '/#features'],
   featuresPhone: [390, 844, '/#features'],
   featuresGraphPhone: [390, 844, '/#features'],
@@ -326,11 +326,14 @@ try {
       .locator(
         path.startsWith('/uses/')
           ? '.guide-intro'
-          : name.startsWith('graph')
-            ? '.graph-canvas'
-            : name.startsWith('study')
-              ? '.study-view'
-              : '.prose',
+          : // The tour only loads for a visitor who comes near it.
+            path === '/#features'
+            ? '.story-view'
+            : name.startsWith('graph')
+              ? '.graph-canvas'
+              : name.startsWith('study')
+                ? '.study-view'
+                : '.prose',
       )
       .waitFor({ timeout: 8000 })
     await page.evaluate(async () => {
@@ -570,12 +573,14 @@ try {
     if (name.startsWith('features')) {
       const area = page.locator('#features')
       await area.evaluate((n) => n.scrollIntoView({ block: 'center', behavior: 'instant' }))
-      const idx = ['Graph', 'Study', 'Blocks', 'Files'].findIndex((part) => name.includes(part))
-      if (idx >= 0)
-        await area
-          .locator('.story-index button')
-          .nth(idx + 1)
-          .click()
+      const [, label] =
+        Object.entries({
+          Graph: 'Connect your notes',
+          Files: 'Keep your files',
+          Study: 'Remember what you wrote',
+          AI: 'Ask AI when you want to',
+        }).find(([part]) => name.includes(part)) ?? []
+      if (label) await area.locator('.story-index button').filter({ hasText: label }).click()
       await area
         .locator('.story-plate img')
         .evaluateAll((imgs) => Promise.all(imgs.map((img) => img.decode())))

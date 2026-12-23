@@ -790,6 +790,8 @@
   overflow: hidden;
   container-type: inline-size;
   background: var(--leaf);
+  /* The ink of the page in the tour. */
+  --ink: #282823;
 }
 .tour-poster img {
   width: 100%;
@@ -809,6 +811,8 @@
   font: 400 17px/1.6 var(--display);
   letter-spacing: -0.14px;
   color: var(--body);
+  /* On a layer of its own, as in the tour, or its letters would soften in the exchange. */
+  will-change: opacity;
 }
 .tour-poster strong,
 .tour-poster b {
@@ -820,10 +824,10 @@
   padding: 0.12em 0 0.025em;
   font: 450 clamp(36px, 5cqw, 53px)/1.07 var(--display);
   word-spacing: 0.012em;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.022em;
 }
 .tour-poster p {
-  padding-block: 0.8em 0.7em;
+  padding-block: 0.78em;
   max-width: calc(67cqw - 124px);
   text-wrap: pretty;
 }
@@ -868,6 +872,15 @@
   border-left: 1px solid var(--accent);
   font: italic 20px/1.5 var(--display);
   letter-spacing: inherit;
+}
+/* The caret of the tour, unseen at rest, still holds the line open. */
+.tour-poster em::after {
+  content: '';
+  display: inline-block;
+  width: 2px;
+  height: 1.14em;
+  margin-left: 2px;
+  vertical-align: -0.16em;
 }
 @container (max-width:850px) {
   .tour-poster img {

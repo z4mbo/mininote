@@ -67,7 +67,7 @@ try {
       for (const [i, point] of first.entries())
         for (const axis of [0, 1])
           assert.ok(
-            Math.abs(point[axis] - poster[i][axis]) <= 3,
+            Math.abs(point[axis] - poster[i][axis]) <= 1,
             'poster at ' + width + ': ' + poster + ' / ' + first,
           )
       // Motion is allowed here, and still nothing moves or loads until it is asked for.

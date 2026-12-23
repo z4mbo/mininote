@@ -719,6 +719,17 @@
   max-height: none;
   animation: arrive 0.36s var(--ease);
 }
+/* The app holds it by its top edge, the frame in its middle. */
+.tour-veil .dialog.compose-note {
+  margin-block: auto;
+  max-height: none;
+}
+/* Nobody taps this one, so it keeps to the height of the frame. */
+@media (pointer: coarse) {
+  .tour-veil .compose-note :is(.compose-line select, .starters-toggle) {
+    min-height: 28px;
+  }
+}
 .tour-sheet {
   width: 410px;
   display: flex;
@@ -738,9 +749,10 @@
 /* The field for the title, as compose.css draws it. */
 .tour-name {
   flex: 1;
-  padding: 9px 66px 6px 0;
-  border-bottom: 1px solid var(--secondary);
-  font: 500 25px/1.26 var(--display);
+  padding: 10px 66px 10px 0;
+  border-bottom: 1px solid var(--accent);
+  box-shadow: 0 1px var(--accent);
+  font: 500 30px/1.26 var(--display);
   letter-spacing: -0.02em;
 }
 .tour-device span {
@@ -1001,6 +1013,12 @@
   }
   .tour-veil .compose-line select {
     font-size: 13px;
+  }
+  .tour-veil .compose-note .form {
+    gap: 11px;
+  }
+  .tour-name {
+    font-size: 26px;
   }
   .demo .tour-shared-page {
     padding-top: 37px;

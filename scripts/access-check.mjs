@@ -106,6 +106,10 @@ try {
       try {
         await p.goto(new URL(path, base).href)
         const study = path.endsWith('panel=study')
+        if (name === 'home') {
+          await p.locator('#tour').scrollIntoViewIfNeeded()
+          await p.getByRole('slider', { name: 'Tour scene' }).waitFor()
+        }
         if (!study && !['home', 'guide', 'graph'].includes(name))
           await p.locator('.prose').first().waitFor()
         if (name.startsWith('download')) {
