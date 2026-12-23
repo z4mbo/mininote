@@ -115,7 +115,8 @@ export function renamedReferences(notes: Note[], moved: Note, nextPath: string) 
     let text = source.text
     for (const ref of references(text).sort((a, b) => b.from - a.from)) {
       const target = before(ref.value, source.path, ref.kind)
-      if (!target || (target.id !== moved.id && source.id !== moved.id)) continue
+      // A rename can also redirect links between other notes by shadowing their target's name.
+      if (!target) continue
       if (after(ref.value, sourcePath, ref.kind)?.id === target.id) continue
       const path = target.id === moved.id ? nextPath : target.path
       let value: string
