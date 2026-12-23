@@ -107,3 +107,84 @@ test('preview relative markdown links without turning inline code into links', a
   await wiki(page, 'Tomorrow').hover()
   await expect(preview(page)).toContainText('Kyoto in spring')
 })
+
+// Creates a note in a folder of its own, which may be new.
+async function noteIn(page: Page, folder: string, name: string, text: string) {
+  await page.keyboard.press('Control+Shift+m')
+  await page.getByLabel('New note title').fill(name)
+  await button(page, 'New folder').click()
+  await page.getByLabel('Save to').fill(folder)
+  await button(page, 'Create note').click()
+  await expect(title(page)).toHaveValue(name)
+  await write(page, text)
+}
+// However the link is spelled by now.
+const leadsTo = async (page: Page, words: string) => {
+  await page.mouse.move(0, 0)
+  await expect(preview(page)).toHaveCount(0)
+  await body(page).getByRole('link').hover()
+  await expect(preview(page)).toContainText(words)
+  await page.keyboard.press('Escape')
+}
+
+test('links keep their note while a neighbor takes its name and gives it back', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await start(page)
+  await newNote(page, 'Lemon')
+  await write(page, 'The first lemon.')
+  await noteIn(page, 'Food', 'Zest', 'Only the zest.')
+  await noteIn(page, 'Food', 'Pasta', 'Grate a [[Lemon]] here.')
+  await newNote(page, 'Plum')
+  await write(page, 'The first plum.')
+  // An empty folder leaves the list, and nothing could be put back in it.
+  await noteIn(page, 'Attic', 'Box', 'Old letters.')
+  await noteIn(page, 'Attic', 'Plum', 'Another plum.')
+  await noteIn(page, 'Food', 'Cake', 'Halve a [[Plum]] here.')
+  await page.keyboard.press('Control+BracketLeft')
+  const file = (path: string) => page.locator(`.sidebar .note-line [title="${path}"]`)
+  const folder = (path: string) => page.locator(`.sidebar .folder-row[title="${path}"]`)
+
+  // By its title, while the note with the link is closed.
+  for (const [from, to] of [
+    ['Zest', 'Lemon'],
+    ['Lemon', 'Zest'],
+  ]) {
+    await file(`Food/${from}.md`).click()
+    await title(page).fill(to)
+    await title(page).press('Enter')
+    await expect(file(`Food/${to}.md`)).toBeVisible()
+    await file('Food/Pasta.md').click()
+    await leadsTo(page, 'The first lemon.')
+  }
+
+  // By a move, while the note with the link is open and in use.
+  await file('Food/Cake.md').click()
+  await expect(body(page).getByRole('link')).toHaveAttribute('data-note', 'Plum')
+  await leadsTo(page, 'The first plum.')
+  for (const [from, to, words] of [
+    ['Attic', 'Food', ' Then stir'],
+    ['Food', 'Attic', ' and wait.'],
+  ]) {
+    await body(page).click()
+    await page.keyboard.press('Control+End')
+    await page.keyboard.type(words)
+    await file(from + '/Plum.md').dragTo(folder(to))
+    await expect(file(to + '/Plum.md')).toBeVisible()
+    await expect(title(page)).toHaveValue('Cake')
+    await leadsTo(page, 'The first plum.')
+  }
+  await expect(body(page)).toHaveText(/ here\. Then stir and wait\.$/)
+
+  await saved(page)
+  await page.reload()
+  await expect(title(page)).toHaveValue('Cake')
+  await expect(body(page)).toHaveText(/ here\. Then stir and wait\.$/)
+  await leadsTo(page, 'The first plum.')
+  await body(page)
+    .getByRole('link')
+    .click({ modifiers: ['ControlOrMeta'] })
+  await expect(title(page)).toHaveValue('Plum')
+  await expect(body(page)).toHaveText('The first plum.')
+})
