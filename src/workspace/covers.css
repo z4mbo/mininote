@@ -96,6 +96,11 @@
   width: 106px;
   cursor: ew-resize;
 }
+/* The thumb stands out above and below its line. */
+.cover-credit input:focus-visible {
+  outline-offset: 7px;
+  border-radius: 2px;
+}
 .cover-sections {
   flex: none;
   padding: 0 calc(var(--gutter) - 9px) 9px;

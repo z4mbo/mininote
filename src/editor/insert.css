@@ -59,7 +59,7 @@
 }
 .suggestions button.chosen {
   color: var(--ink);
-  background: var(--hover);
+  background: var(--selected);
 }
 .suggestions button.chosen .insert-mark:not(.with-art) {
   color: var(--accent-fg);

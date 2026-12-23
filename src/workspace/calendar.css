@@ -446,7 +446,6 @@
   }
   .calendar .dialog-heading button,
   .calendar-details .daily-configure {
-    background: var(--canvas);
     top: 12px;
     right: 12px;
     width: 35px;
@@ -456,6 +455,10 @@
   .calendar-details .daily-configure {
     position: absolute;
     right: 54px;
+  }
+  /* Twice by name, or the wash of every other Close and hover lets the painting through. */
+  .calendar.calendar :is(.dialog-heading button, .daily-configure) {
+    background: var(--canvas);
   }
   .calendar-details {
     display: block;

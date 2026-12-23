@@ -110,3 +110,32 @@ test('custom template variables, journal links and dated mentions survive a rest
   await page.locator('.calendar-pages button').filter({ hasText: '2025-03-02' }).click()
   await expect(body(page)).toContainText('Diary · Misty')
 })
+
+for (const { colorScheme, width, height } of [
+  { colorScheme: 'light', width: 390, height: 844 },
+  { colorScheme: 'dark', width: 320, height: 568 },
+] as const)
+  test(`the painting does not show through Close in a ${colorScheme} calendar`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme })
+    await page.setViewportSize({ width, height })
+    await start(page)
+    await calendar(page)
+    const sheet = page.locator('.dialog.calendar')
+    const close = sheet.getByRole('button', { name: 'Close', exact: true })
+    const settings = sheet.getByRole('button', { name: 'Daily note settings', exact: true })
+    const look = (el: Element) => {
+      const { color, backgroundColor } = getComputedStyle(el)
+      return { color, backgroundColor }
+    }
+    await page.mouse.move(0, 0)
+    const quiet = await settings.evaluate(look)
+    // Without an alpha, or the picture would come through.
+    expect(quiet.backgroundColor).toMatch(/^rgb\(/)
+    expect(await close.evaluate(look)).toEqual(quiet)
+    for (const control of [close, settings]) {
+      await control.hover()
+      expect((await control.evaluate(look)).backgroundColor).toBe(quiet.backgroundColor)
+    }
+  })

@@ -126,7 +126,8 @@ a {
 }
 button:focus-visible,
 a:focus-visible,
-summary:focus-visible {
+summary:focus-visible,
+input:is([type='checkbox'], [type='range']):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
   animation: focus-in 0.32s var(--ease);
@@ -481,7 +482,7 @@ img[src$='/ink-small.webp'] {
 .form select:focus,
 .field:focus {
   box-shadow: 0 0 0 3px var(--hover);
-  border-color: var(--faint);
+  border-color: var(--muted);
 }
 .form-end {
   display: flex;
@@ -642,7 +643,8 @@ img[src$='/ink-small.webp'] {
   .desk:is(.with-notes, .with-ai) > .work-area {
     outline: 1px solid CanvasText;
   }
-  :is(.workspace, .dialog)
+  /* The last three are menus over the words, outside the workspace. */
+  :is(.workspace, .dialog, .format-menu, .table-settings, .suggestions)
     :is(
       [aria-current]:not([aria-current='false']),
       [aria-selected='true'],
@@ -655,6 +657,10 @@ img[src$='/ink-small.webp'] {
   /* These are bare words with no room for a line inside. */
   :is(.workspace, .dialog)
     :is(.side-view[aria-current], .segments [aria-pressed='true']):not(:focus-visible) {
+    outline-offset: 2px;
+  }
+  :is(.form :is(input, select), .field):focus-visible {
+    outline: 2px solid Highlight;
     outline-offset: 2px;
   }
   .assistant .sparks mark {

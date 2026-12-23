@@ -457,6 +457,10 @@
   .term input[type='checkbox'] {
     appearance: auto;
   }
+  .placement input:checked::after,
+  .term input[type='checkbox']:checked::after {
+    content: none;
+  }
 }
 
 /* A companion in the margin: what it can do, what it noticed, and a place to

@@ -331,6 +331,13 @@
   caret-color: var(--ink);
   text-shadow: none;
 }
+/* Forced colors would print this clear bracket over the words. */
+@media (forced-colors: active) {
+  .wiki-delimiter.wiki-end {
+    forced-color-adjust: none;
+    caret-color: CanvasText;
+  }
+}
 .wiki-punctuation {
   color: var(--muted);
 }

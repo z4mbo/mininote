@@ -266,6 +266,7 @@
 .form-paper label input {
   position: absolute;
   inset: auto;
+  margin: 0;
   opacity: 0;
   cursor: pointer;
   width: 18px;
@@ -290,6 +291,17 @@
 .form-paper input:focus-visible + span {
   outline: 2px solid var(--accent-fg);
   outline-offset: 3px;
+}
+/* The drawn box says it is ticked with color alone. The browser's own does not. */
+@media (forced-colors: active) {
+  .form-paper label input {
+    position: static;
+    flex: none;
+    opacity: 1;
+  }
+  .form-paper label span:nth-child(2) {
+    display: none;
+  }
 }
 .form-paper label span:nth-child(3) {
   flex: 1;

@@ -127,6 +127,7 @@
   position: absolute;
   left: 2px;
   top: 10px;
+  margin: 0;
   opacity: 0;
   width: 21px;
   height: 21px;
@@ -165,6 +166,18 @@
 }
 .prep-checks input:checked + .prep-box svg {
   stroke-dashoffset: 0;
+}
+/* The drawn tick keeps the color of the paper here, and cannot be seen on it. */
+@media (forced-colors: active) {
+  .prep-checks input {
+    position: static;
+    flex: none;
+    margin-top: 1px;
+    opacity: 1;
+  }
+  .prep-checks .prep-box {
+    display: none;
+  }
 }
 .prep-checks label span:last-child {
   transition: color 0.2s;

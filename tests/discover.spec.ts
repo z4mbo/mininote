@@ -119,3 +119,41 @@ test('a concurrent edit prevents an outdated proposal from being applied', async
   await expect(button(page, 'Find keywords')).toBeVisible()
   await expect(body(page)).toContainText('This page was rewritten.')
 })
+
+test('on a phone Tab stops at both notes, and each answers across its whole row', async ({
+  page,
+}) => {
+  await start(page)
+  await compare(page)
+  const rows = page.locator('.related-leaf')
+  const targets = rows.getByRole('button')
+  await expect(targets).toHaveCount(2)
+  for (const width of [720, 390, 320]) {
+    await page.setViewportSize({ width, height: 844 })
+    await page.locator('.discovery').getByRole('button', { name: 'Close', exact: true }).focus()
+    // The arrows between connections may come first.
+    await expect(async () => {
+      await page.keyboard.press('Tab')
+      await expect(targets.first()).toBeFocused({ timeout: 200 })
+    }).toPass({ timeout: 6000 })
+    await page.keyboard.press('Tab')
+    await expect(targets.last()).toBeFocused()
+    for (const row of await rows.all()) {
+      await row.scrollIntoViewIfNeeded()
+      const reached = await row.evaluate((el) => {
+        const { x, y, width, height } = el.getBoundingClientRect()
+        const within = (across: number, down: number) =>
+          el
+            .querySelector('button')!
+            .contains(document.elementFromPoint(x + width * across, y + height * down))
+        return { picture: within(0.08, 0.3), title: within(0.6, 0.15), words: within(0.6, 0.9) }
+      })
+      expect(reached, 'at ' + width).toEqual({ picture: true, title: true, words: true })
+      const picture = (await row.locator('.related-art').boundingBox())!
+      const name = (await row.locator('.related-title').boundingBox())!
+      expect(picture.x + picture.width, 'the picture stands beside its title').toBeLessThan(name.x)
+    }
+  }
+  await page.keyboard.press('Enter')
+  await expect(title(page)).toHaveValue('Evening walk')
+})
