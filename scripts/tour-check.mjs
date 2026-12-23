@@ -12,43 +12,175 @@ try {
   const errors = []
   await Promise.all(
     [320, 390, 1024, 1380].map(async (width) => {
-      const page = await browser.newPage({
-        viewport: { width, height: 900 },
-        reducedMotion: 'reduce',
-      })
+      const page = await browser.newPage({ viewport: { width, height: 900 } })
       page.on('pageerror', (e) => errors.push(e.message))
-      await page.goto(host.resolvedUrls.local[0])
+      const scripts = []
+      page.on('request', (req) => {
+        if (req.resourceType() === 'script') scripts.push(new URL(req.url()).pathname)
+      })
       const target = page.locator('.demo-wrap')
-      await target.locator('[data-scene]').first().waitFor()
-      await target.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
-      // Start in reduced motion. A click explicitly opts into playback.
-      const play = page.getByRole('button', { name: 'Play product tour' })
-      const pause = page.getByRole('button', { name: 'Pause product tour' })
-      const bar = page.locator('.tour-time > div')
-      const progress = () => bar.evaluate((el) => el.style.transform)
+      const stage = page.locator('[data-scene]')
+      const center = () =>
+        target.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+      // Where the words of the first page stand, in the poster and then in the tour.
+      const words = (list) =>
+        target.evaluate(async (el, list) => {
+          await document.fonts.ready
+          const box = el.querySelector('.demo-border > *').getBoundingClientRect()
+          return list
+            .flatMap((query) => [...el.querySelectorAll(query)])
+            .map((node) => {
+              const range = document.createRange()
+              range.selectNodeContents(node)
+              const text = range.getBoundingClientRect()
+              return [text.left - box.left, text.top - box.top].map(Math.round)
+            })
+        }, list)
+      await page.route('**/assets/Example-*.js', (route) => route.abort())
+      await page.goto(host.resolvedUrls.local[0])
+      await center()
+      const room = (await target.boundingBox()).height
+      const poster = await words(['strong', 'p', 'b', 'li:nth-child(n + 2)', 'em'])
+      await page.unroute('**/assets/Example-*.js')
+      await page.reload()
+      await center()
+      await stage.waitFor()
+      const play = page.getByRole('button', { name: 'Play the tour' })
+      const pause = page.getByRole('button', { name: 'Pause the tour' })
+      const slider = page.getByRole('slider', { name: 'Tour scene' })
+      const at = async () => [
+        await stage.getAttribute('data-scene'),
+        await stage.getAttribute('data-cue'),
+        await slider.inputValue(),
+      ]
       await play.waitFor()
       assert.equal(await target.locator('[inert][aria-hidden="true"]').count(), 1)
-      const still = await progress()
-      await page.waitForTimeout(280)
-      assert.equal(await progress(), still)
-      // Without motion the opening scene stands complete, with the picture of the poster.
+      assert.ok(Math.abs((await target.boundingBox()).height - room) < 1.5, 'room at ' + width)
+      const first = await words([
+        '.note-title',
+        '.tour-opening p',
+        'h2',
+        '.tour-list > :nth-child(n + 2) > div',
+        '.tour-writing > span',
+      ])
+      assert.equal(first.length, poster.length)
+      for (const [i, point] of first.entries())
+        for (const axis of [0, 1])
+          assert.ok(
+            Math.abs(point[axis] - poster[i][axis]) <= 3,
+            'poster at ' + width + ': ' + poster + ' / ' + first,
+          )
+      // Motion is allowed here, and still nothing moves or loads until it is asked for.
       await target.locator('.note-cover img').evaluate((el) => el.decode())
-      for (const part of ['.tour-companion', '.tour-remarks .near', '.demo-thread circle'])
+      const rest = ['write', '0', '0']
+      const quiet = async () => {
+        assert.deepEqual(await at(), rest)
+        assert.equal(
+          await target
+            .locator(':is(.tour-companion, .demo-thread, .tour-view):not(.leaving)')
+            .count(),
+          0,
+        )
+        for (const copy of await target.locator('.leaving').all())
+          assert.equal(await copy.isVisible(), false)
+        assert.equal(
+          await target.locator('.tour-writing').textContent(),
+          'Leave a little room in the day for getting lost.',
+        )
+        for (const corner of await target.locator('.corner').all())
+          assert.equal(await corner.evaluate((el) => getComputedStyle(el).opacity), '0')
+      }
+      const moving = () =>
+        target.evaluate(
+          (el) =>
+            el.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').length,
+        )
+      await page.waitForTimeout(1200)
+      await quiet()
+      assert.equal(await moving(), 0, 'motion at rest at ' + width)
+      const deferred = /\/(TourScenes|Graph|Pond)-/
+      assert.ok(!scripts.some((path) => deferred.test(path)), 'scenes loaded before play')
+      await target.screenshot({ path: 'artifacts/screens/tour-' + width + '-rest.png' })
+
+      // The slider reaches every scene from the keyboard, and shows it complete.
+      await slider.focus()
+      await page.keyboard.press('ArrowRight')
+      await page.locator('[data-scene="margin"]').waitFor()
+      assert.ok(scripts.some((path) => deferred.test(path)))
+      assert.match(await slider.getAttribute('aria-valuetext'), /^2 of 21: Notes in the margin/)
+      assert.equal(
+        await target.locator('.tour-caption p').textContent(),
+        'Notes in the margin, tied to your words',
+      )
+      await page.waitForTimeout(100)
+      for (const part of [
+        '.tour-companion',
+        '.tour-remarks .near',
+        ...(width < 700 ? [] : ['.demo-thread circle']),
+      ])
         assert.equal(
           await target.locator(part).evaluate((el) => getComputedStyle(el).opacity),
           '1',
           part + ' at ' + width,
         )
+      const typed = {
+        links: ['.tour-link [data-typewriter]', '[[Pack'],
+        passage: ['.tour-excerpt [data-typewriter]', 'Walk the canal at first light.'],
+        template: ['.tour-name [data-typewriter]', 'A day in Nara'],
+        together: ['.tour-shared [data-typewriter]', 'Meet at the tea house at ten.'],
+      }
+      const reached = new Set(['margin'])
+      for (let stop = 2; stop <= 20; stop++) {
+        await page.keyboard.press('ArrowRight')
+        const [scene, cue, value] = await at()
+        assert.equal(value, String(stop))
+        reached.add(scene)
+        if (cue === '0' && typed[scene])
+          assert.equal(await target.locator(typed[scene][0]).textContent(), typed[scene][1])
+      }
+      assert.equal(reached.size, 14)
+      await page.keyboard.press('Home')
+      await quiet()
+      // A finger or a mouse sets the same slider.
+      const track = await slider.boundingBox()
+      await page.mouse.click(track.x + track.width / 2, track.y + track.height / 2)
+      assert.equal(await slider.inputValue(), '10')
+      await play.waitFor()
+
+      // With reduced motion it plays only on request, and lines appear at once.
+      await page.keyboard.press('Home')
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await page.waitForTimeout(280)
+      assert.deepEqual(await at(), rest)
       await play.click()
-      await page.waitForTimeout(370)
+      await page.locator('[data-scene="links"]').waitFor({ timeout: 25000 })
+      assert.equal(await target.locator('.tour-link [data-typewriter]').textContent(), '[[Pack')
       await pause.click()
       await play.waitFor()
-      const stopped = await progress()
-      assert.notEqual(stopped, still)
-      await page.waitForTimeout(390)
-      assert.equal(await progress(), stopped)
+      const stopped = await at()
+      // Longer than any part of this scene.
+      await page.waitForTimeout(2400)
+      assert.deepEqual(await at(), stopped)
+      // A change of the setting ends motion. It never begins it.
       await page.emulateMedia({ reducedMotion: 'no-preference' })
+      await page.waitForTimeout(280)
+      await play.click()
       await pause.waitFor()
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await play.waitFor()
+      await page.emulateMedia({ reducedMotion: 'no-preference' })
+      await page.waitForTimeout(280)
+      assert.equal(await pause.count(), 0)
+      // Out of view it waits.
+      await slider.focus()
+      await page.keyboard.press('Home')
+      await play.click()
+      await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }))
+      await page.waitForTimeout(400)
+      const hidden = await at()
+      await page.waitForTimeout(3800)
+      assert.deepEqual(await at(), hidden)
+      await center()
       const nextState = {
         margin: '.tour-remarks article:nth-child(2).near',
         blocks: '.tour-list .tour-done',
@@ -58,6 +190,22 @@ try {
       }
       // The thread is tied to words on the page, wherever that has come to rest.
       const tied = async () => {
+        if (width < 700) {
+          // On a phone no line crosses the text. The words themselves are marked, and in view.
+          assert.equal(await target.locator('.demo-thread').isVisible(), false)
+          const cue = await stage.getAttribute('data-cue')
+          const cited = target.locator(
+            cue === '0' ? '.tour-opening .tour-cited' : '.tour-list .tour-cited',
+          )
+          assert.notEqual(
+            await cited.evaluate((el) => getComputedStyle(el).backgroundColor),
+            'rgba(0, 0, 0, 0)',
+          )
+          const mark = await cited.boundingBox()
+          const remark = await target.locator('.tour-companion').boundingBox()
+          assert.ok(mark.y + mark.height <= remark.y, 'cited words at ' + width)
+          return
+        }
         const start = await target.evaluate((el) => {
           const d = el.querySelector('.demo-thread path').getAttribute('d') ?? ''
           const [x, y] = d.match(/[\d.]+/g).map(Number)
@@ -87,7 +235,6 @@ try {
         'together',
         'sync',
         'write',
-        'margin',
       ]) {
         await page.locator('[data-scene="' + frame + '"]').waitFor({ timeout: 38000 })
         await page.waitForTimeout(
@@ -110,7 +257,6 @@ try {
         }
         if (frame === 'margin') {
           await tied()
-          // On the second round too, after the line was typed in the last scene.
           assert.equal(
             await target.locator('.tour-writing').textContent(),
             'Leave a little room in the day for getting lost.',
@@ -123,8 +269,7 @@ try {
             /Meet at the tea house at ten/,
           )
         await target.screenshot({ path: 'artifacts/screens/tour-' + width + '-' + frame + '.png' })
-        if ((await page.locator('[data-scene]').getAttribute('data-scene')) !== frame)
-          throw Error('Tour skipped ' + frame)
+        if ((await stage.getAttribute('data-scene')) !== frame) throw Error('Tour skipped ' + frame)
         if (nextState[frame]) {
           await target
             .locator('[data-scene="' + frame + '"] ' + nextState[frame])
@@ -137,6 +282,11 @@ try {
         }
         console.log(width, frame, 'ok')
       }
+      // Told once, it comes to rest on the page it began with.
+      await play.waitFor({ timeout: 8000 })
+      await page.waitForTimeout(700)
+      await quiet()
+      assert.equal(await moving(), 0, 'motion after the end at ' + width)
       await page.close()
     }),
   )

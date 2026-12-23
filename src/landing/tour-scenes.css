@@ -1,0 +1,1075 @@
+/* The scenes of TourScenes.tsx. They load after tour.css, and over the styles of the app. */
+.demo.frame-edit .paper {
+  animation: arrive 0.31s var(--ease);
+}
+/* The graph and study are a sheet of their own, laid over the page. */
+.tour-view {
+  position: absolute;
+  inset: 8px;
+  display: flex;
+  overflow: clip;
+  border-radius: 14px;
+  background: var(--leaf);
+  box-shadow: var(--sheet-shadow);
+  animation: lay 0.5s var(--ease);
+}
+/* A sheet that comes off is a copy made by leave() in ui.tsx. When another one
+   arrives it stays until that has covered it, as in leaves.css. */
+.demo .tour-view.leaving {
+  animation: slip 0.34s cubic-bezier(0.5, 0, 0.8, 0.4) forwards !important;
+}
+/* An answered card leaves with its answer up. */
+.demo .tour-view.leaving .study-card {
+  transform: rotateX(180deg);
+}
+.demo.frame-blocks .demo-thread.leaving {
+  display: none;
+}
+/* The dialog over this one goes first. */
+.demo .tour-shared.leaving {
+  animation:
+    clear 0.16s,
+    slip 0.34s 0.14s cubic-bezier(0.5, 0, 0.8, 0.4) forwards !important;
+}
+@keyframes clear {
+  from {
+    filter: blur(7px) saturate(0.9);
+  }
+}
+.demo :is(.tour-veil, .demo-thread).leaving {
+  animation: fade 0.14s reverse forwards !important;
+}
+.demo .tour-covered > .tour-view.leaving,
+.demo .tour-book:has(~ .tour-shared:not(.leaving)) > .tour-view.leaving,
+.demo .tour-veil.leaving:has(~ .tour-shared) {
+  animation-play-state: paused !important;
+}
+.tour-covered > .work-area {
+  visibility: hidden;
+  transition: visibility 0s 0.5s;
+}
+.demo .tour-covered > .corner {
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+  backdrop-filter: none;
+  box-shadow: none;
+}
+.demo:is(.frame-blocks, .frame-links) .tour-opening {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+.tour-slash,
+.tour-link {
+  position: relative;
+}
+@container (min-width:661px) and (max-width:958px) {
+  .tour-book .tour-slash .printed-blocks {
+    font-size: 12px;
+  }
+}
+.tour-slash .printed-blocks {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  top: calc(100% + 0.26em);
+  animation: open 0.24s var(--ease);
+}
+.demo.frame-blocks .tour-list > div {
+  animation: ink-in 0.48s both var(--ease);
+}
+.demo.frame-blocks .tour-list > div:nth-child(2) {
+  animation-delay: 0.1s;
+}
+.demo.frame-blocks .tour-list > div:nth-child(3) {
+  animation-delay: 0.2s;
+}
+.demo.frame-blocks .tour-done svg {
+  animation: tour-tick 0.34s 0.37s both var(--ease);
+}
+@keyframes ink-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.55em);
+  }
+}
+@keyframes tour-tick {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+.tour-link {
+  margin-top: 17px;
+}
+.tour-link > span {
+  color: var(--accent-fg);
+}
+.tour-resolved {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 1px;
+  animation: fade 0.26s;
+}
+.tour-suggest {
+  position: absolute;
+  z-index: 2;
+  left: min(16%, calc(100% - 233px));
+  top: calc(100% + 6px);
+  width: min(233px, 100%);
+  border: 1px solid var(--line);
+  padding: 6px;
+  background: var(--canvas);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+  font: 550 13px/1.36 var(--sans);
+  animation: ink-in 0.33s both 0.34s var(--ease);
+}
+.tour-suggest small {
+  display: block;
+  color: var(--secondary);
+  font: 450 11px/1.45 var(--sans);
+}
+.tour-suggest > small {
+  padding: 4px 9px 7px;
+}
+.tour-suggest > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--hover);
+  padding: 7px 10px;
+  border-radius: 9px;
+}
+.tour-suggest > div span {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 31px;
+  border-radius: 6px;
+  background: var(--canvas);
+  color: var(--accent-fg);
+}
+.tour-suggest > div svg:last-child:not(:only-child) {
+  margin-left: auto;
+  color: var(--secondary);
+}
+.demo .tour-companion {
+  --muted: #64675f;
+  --secondary: #575953;
+  position: absolute;
+  inset: 0 0 0 auto;
+  z-index: -1;
+  width: var(--companion);
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  animation: side-in 0.62s var(--ease);
+  transition:
+    opacity 0.32s ease,
+    translate 0.62s var(--spring),
+    visibility 0s;
+}
+.demo .tour-book:not(.tour-ai) .tour-companion {
+  opacity: 0;
+  translate: 36px;
+  visibility: hidden;
+  transition-delay: 0s, 0s, 0.5s;
+}
+.tour-choice,
+.tour-device,
+.tour-field {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.tour-choice > svg:last-child {
+  margin-left: auto;
+  color: var(--secondary);
+}
+.tour-companion > strong {
+  font: 500 19px/24px var(--display);
+  letter-spacing: -0.02em;
+}
+.tour-companion h3 {
+  margin-top: 42px;
+}
+.tour-save {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin-bottom: 13px;
+  font-size: 12px;
+  color: var(--secondary);
+}
+.tour-save span {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 9px;
+  border-radius: 7px;
+  background: var(--hover);
+  color: var(--ink);
+}
+.tour-companion h3,
+.tour-sheet h3 {
+  font: 500 clamp(25px, 3cqw, 30px)/1.13 var(--display);
+  letter-spacing: -0.02em;
+}
+.tour-companion p,
+.tour-sheet p {
+  font-size: 13px;
+  line-height: 1.63;
+  color: var(--secondary);
+  margin: 7px 0 13px;
+}
+.tour-choice,
+.tour-device {
+  padding: 13px 0;
+  border-bottom: 1px solid var(--line);
+  animation: arrive 0.53s calc(0.48s + var(--i) * 0.37s) both var(--ease);
+}
+.tour-choice small {
+  display: block;
+  color: var(--muted);
+  margin-top: 1px;
+  font-size: 11px;
+  font-weight: 450;
+}
+.tour-companion > .button,
+.tour-sheet > .button {
+  margin-top: 20px;
+  align-self: flex-end;
+  animation: arrive 0.5s 1.7s both var(--ease);
+  font-size: 13px;
+}
+.tour-count,
+.tour-rewrite {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--secondary);
+  font-size: 11px;
+  margin-block: 19px;
+  white-space: nowrap;
+}
+.tour-count span,
+.tour-rewrite span {
+  margin-inline: auto 6px;
+  color: var(--ink);
+}
+.tour-correction {
+  width: 100%;
+  display: flex;
+  gap: 11px;
+  border-block: 1px solid var(--line);
+  padding-block: 19px;
+  font: 400 17px/1.48 var(--display);
+}
+.tour-correction > span {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  margin-top: 0.3em;
+  border-radius: 4px;
+  border: 1px solid var(--muted);
+  color: white;
+  display: grid;
+  place-items: center;
+}
+.tour-correction.accepted > span {
+  background: var(--accent-fg);
+  border-color: var(--accent-fg);
+}
+.tour-original {
+  background: var(--tint);
+}
+.tour-book del {
+  color: var(--secondary);
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 1px;
+}
+.tour-book ins {
+  position: relative;
+  text-decoration: none;
+  font-weight: 550;
+  color: var(--ink);
+}
+.tour-correction ins::after {
+  content: '';
+  position: absolute;
+  inset: auto -2px -0.39em;
+  height: 0.34em;
+  border-radius: 50%;
+  border-top: 1.6px solid var(--accent);
+  transform-origin: 0 50%;
+  animation: tour-underline 0.63s 0.47s var(--ease) both;
+}
+@keyframes tour-underline {
+  from {
+    transform: scaleX(0);
+  }
+}
+.demo.frame-edit[data-cue='2'] .prose ins {
+  background: var(--tint);
+  border-radius: 0.17em;
+  padding: 0.1em 0;
+  font-weight: inherit;
+  animation: ink-in 0.5s var(--ease) both;
+}
+.demo.frame-edit .tour-companion > .button {
+  animation-delay: 0.95s;
+}
+.demo .tour-passage {
+  width: 480px;
+  gap: 0;
+}
+.tour-excerpt > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tour-excerpt {
+  position: relative;
+  margin: 0 0 9px;
+  padding: 23px 20px;
+  background: #faf6ef;
+  border-radius: 7px;
+  border: 1px solid #34250f0d;
+  font: 400 15px/1.58 var(--sans);
+}
+.tour-excerpt > span,
+.tour-passage .tour-field small {
+  color: var(--secondary);
+  font: 450 12px/1.5 var(--sans);
+}
+.tour-excerpt blockquote {
+  font: 450 clamp(20px, 2.4cqw, 26px)/1.36 var(--display);
+  text-wrap: balance;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  padding: 0;
+  margin: 14px 43px 22px 0;
+  border: none;
+}
+.tour-excerpt > div:last-child {
+  padding-top: 14px;
+  border-top: 1px solid #d87b5b;
+  min-height: 4.15em;
+  color: var(--body);
+}
+.tour-passage .tour-field:nth-last-child(2) {
+  color: var(--ink);
+  border-bottom: 1px solid var(--line);
+  padding-block: 16px;
+  font: 500 15px/1.4 var(--sans);
+}
+.tour-passage .tour-field:last-child {
+  color: var(--secondary);
+  padding-top: 14px;
+  padding-bottom: 0;
+}
+.tour-passage .tour-field .button {
+  font-size: 13px;
+  color: var(--canvas);
+  animation: ink-in 0.54s 1.32s var(--ease) both;
+}
+.demo .tour-book .paper.tour-saved {
+  padding-top: clamp(72px, 12cqw, 136px);
+  animation: ink-in 0.46s var(--ease);
+}
+.demo .tour-saved .prose blockquote {
+  font: 450 clamp(20px, 3cqw, 27px)/1.44 var(--display);
+  text-wrap: balance;
+  margin-top: 1.55em;
+}
+.tour-saved .prose p span {
+  position: relative;
+  color: var(--accent-fg);
+}
+.tour-saved .prose p span::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -0.16em;
+  height: 1px;
+  background: currentColor;
+  transform-origin: left;
+  animation: tour-underline 0.72s 0.54s var(--ease) both;
+}
+.demo .tour-saved .prose p:last-child:not(:only-child) {
+  margin-top: 1.8em;
+}
+.demo:is(.frame-scan, .frame-graph) .tour-list mark {
+  background: var(--tint);
+  color: var(--accent-fg);
+  animation: tour-highlight 0.55s 0.45s both;
+}
+.demo:is(.frame-scan, .frame-graph) .tour-list > div:last-child mark {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.demo-thread {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  pointer-events: none;
+  color: var(--accent);
+}
+/* The remarks have landed by then. */
+.demo-thread path {
+  animation: sketch 0.77s 1.75s both var(--ease);
+}
+.demo-thread circle {
+  animation: fade 0.2s 1.75s both;
+}
+/* Remarks in the margin, each beside a passage of the page. */
+.demo.frame-margin .tour-cited {
+  text-decoration: underline dotted var(--muted) 1.5px;
+  text-underline-offset: 0.2em;
+  transition:
+    background 0.35s,
+    text-decoration-color 0.35s;
+}
+/* The line that was typed is a new element here, and its mark still comes slowly. */
+@starting-style {
+  .demo.frame-margin .tour-writing .tour-cited {
+    text-decoration-color: transparent;
+  }
+}
+.demo.frame-margin[data-cue='0'] .prose > :first-child .tour-cited,
+.demo.frame-margin[data-cue='1'] .tour-list .tour-cited {
+  text-decoration: none;
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+}
+.demo.frame-margin .demo-thread path {
+  stroke-width: 1.25;
+}
+.demo.frame-margin .demo-thread :is(path, circle) {
+  animation-delay: 1.2s;
+}
+.demo.frame-margin[data-cue='1'] .demo-thread :is(path, circle) {
+  animation-delay: 0.1s;
+}
+.tour-remarks {
+  width: 100%;
+  margin: auto 0 26px;
+}
+.tour-remarks article {
+  position: relative;
+  padding-left: 19px;
+  animation: arrive 0.6s calc(0.25s + var(--i) * 0.12s) backwards var(--ease);
+}
+.tour-remarks article + article {
+  margin-top: clamp(22px, 3cqw, 36px);
+}
+.tour-remarks article::before {
+  content: '';
+  position: absolute;
+  inset: 3px auto 5px 0;
+  width: 1.5px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--ink) 18%, transparent);
+  transition: background 0.35s;
+}
+.tour-remarks .near::before {
+  background: var(--accent);
+}
+.tour-remarks h4 {
+  font: 500 12px/1.4 var(--sans);
+  color: var(--secondary);
+  transition: color 0.35s;
+}
+.tour-remarks .near h4 {
+  color: var(--accent-fg);
+}
+.demo .tour-remarks p {
+  margin: 5px 0 7px;
+  font: italic 400 clamp(17px, 2.1cqw, 22px)/1.32 var(--display);
+  letter-spacing: -0.02em;
+  text-wrap: pretty;
+  transition: color 0.35s;
+}
+.demo .tour-remarks .near p {
+  color: var(--ink);
+}
+.demo .tour-remarks mark {
+  background: linear-gradient(color-mix(in srgb, var(--accent) 24%, transparent) 0 0) 0 88% / 100%
+    0.42em no-repeat;
+}
+.tour-remarks small {
+  margin-right: 16px;
+  font: 500 12px/1.6 var(--sans);
+  color: var(--accent-fg);
+}
+.tour-ask {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 8px 8px 8px 16px;
+  border-radius: 20px;
+  background: var(--leaf);
+  box-shadow: var(--stone);
+  font-size: 13px;
+  color: var(--secondary);
+  white-space: nowrap;
+}
+.tour-ask span {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--hover);
+}
+@keyframes sketch {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes tour-highlight {
+  from {
+    background: transparent;
+  }
+}
+@keyframes side-in {
+  from {
+    opacity: 0;
+    transform: translateX(42px);
+  }
+}
+.tour-pond {
+  width: min(79%, 680px);
+  margin: auto;
+}
+.tour-pond .study-intro {
+  min-height: clamp(195px, 29cqw, 310px);
+  padding-bottom: 0;
+}
+.tour-pond .study-today h2 {
+  font: 450 clamp(50px, 7cqw, 76px)/1 var(--display);
+  letter-spacing: -0.05em;
+  margin: 19px 0 25px -3px;
+}
+.tour-pond .study-today .study-go {
+  background: var(--ink);
+  border-radius: 100px;
+  padding: 11px 20px;
+  box-shadow: none;
+}
+.tour-pond .deck-row {
+  border-top: 1px solid var(--line);
+  border-bottom: 0;
+  animation: arrive 0.55s 0.16s both var(--ease);
+}
+.tour-pond .deck-row:last-child {
+  animation-delay: 0.26s;
+}
+.tour-pond .deck-row .deck-start {
+  display: flex;
+  align-items: center;
+  padding: clamp(15px, 2.1cqw, 23px) 0;
+}
+.tour-pond .deck-row .deck-name small {
+  font-size: 13px;
+}
+.tour-pond .deck-row .deck-name strong {
+  font-size: clamp(20px, 3cqw, 25px);
+}
+@container (max-width:660px) {
+  .demo .tour-pond {
+    width: calc(100% - 44px);
+  }
+  .demo .tour-pond .study-today .study-go {
+    font-size: 12px;
+    padding: 8px 12px;
+    gap: 6px;
+  }
+  .demo .tour-pond .study-today h2 {
+    margin-block: 15px 19px;
+  }
+  .demo .tour-pond .study-intro .study-pond {
+    right: -9%;
+    width: 64%;
+    top: 40%;
+  }
+  .demo .tour-pond .deck-row .deck-start {
+    gap: 16px;
+  }
+  .demo .tour-study .card-face {
+    padding: 60px 16px;
+  }
+  .demo .tour-study .card-face small {
+    top: 22px;
+  }
+  .demo .tour-study .card-face > span:not(.sr-only) {
+    font-size: clamp(19px, 6.6cqw, 26px);
+  }
+  .demo .tour-study .pronunciation span {
+    font-size: clamp(17px, 6cqw, 26px);
+  }
+}
+.tour-study {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  padding: 16px 25px 25px;
+}
+.tour-study > strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.tour-study .practice {
+  width: min(96%, 560px);
+  margin: 32px auto 0;
+}
+.tour-study .progress-track {
+  margin-bottom: 24px;
+}
+.tour-study .study-card {
+  min-height: clamp(248px, 30cqw, 345px);
+  animation: turn-card 0.7s 1.65s both var(--ease);
+}
+.tour-grades {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-top: 18px;
+  animation: arrive 0.35s 2s both var(--ease);
+}
+.tour-grades span {
+  display: grid;
+  gap: 4px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 11px 0;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: center;
+}
+.tour-grades span:first-child {
+  color: var(--accent-fg);
+}
+.tour-grades small {
+  color: var(--secondary);
+  font-size: 12px;
+  font-weight: 450;
+}
+.tour-right {
+  animation: quiz-choice 0.4s 1.5s both;
+}
+.demo .quiz-step p {
+  font-size: 14px;
+  text-wrap: pretty;
+  color: var(--secondary);
+  line-height: 1.55;
+  margin-top: 16px;
+}
+.tour-right > svg,
+.demo .quiz-step p {
+  animation: arrive 0.4s 1.53s both var(--ease);
+}
+.tour-study .card-face > span:not(.sr-only),
+.tour-study .quiz-step h2 {
+  font-size: clamp(25px, 3.8cqw, 37px);
+}
+@keyframes turn-card {
+  to {
+    transform: rotateX(180deg);
+  }
+}
+@keyframes quiz-choice {
+  to {
+    background: #edf4e9;
+    border-color: #96aa85;
+  }
+}
+.tour-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 13;
+  display: flex;
+  background: color-mix(in srgb, var(--desk) 74%, transparent);
+  animation: fade 0.18s ease;
+}
+/* Safari and Firefox do not see a backdrop inside the frame, which has one of its own. */
+.tour-book:has(~ :is(.tour-veil, .tour-shared):not(.leaving)),
+.tour-shared:has(~ .tour-veil:not(.leaving)) {
+  filter: blur(7px) saturate(0.9);
+}
+.tour-veil .dialog {
+  max-width: calc(100% - 28px);
+  max-height: none;
+  animation: arrive 0.36s var(--ease);
+}
+.tour-sheet {
+  width: 410px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 21px 24px 24px;
+}
+.tour-field {
+  padding: 8px 0;
+  color: var(--secondary);
+}
+.tour-field span,
+.tour-device span {
+  margin-left: auto;
+  color: var(--ink);
+}
+/* The field for the title, as compose.css draws it. */
+.tour-name {
+  flex: 1;
+  padding: 9px 66px 6px 0;
+  border-bottom: 1px solid var(--secondary);
+  font: 500 25px/1.26 var(--display);
+  letter-spacing: -0.02em;
+}
+.tour-device span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 450;
+  color: #436b41;
+  animation: fade 0.42s calc(1.3s + var(--i) * 0.48s) both;
+}
+.tour-devices {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent-fg);
+  gap: 10px;
+  margin: 6px 0 20px;
+}
+.tour-devices span {
+  height: 1px;
+  width: 40px;
+  background: var(--border);
+}
+.tour-shared {
+  position: absolute;
+  inset: 0;
+  z-index: 13;
+  border-radius: inherit;
+  background: var(--canvas);
+  box-shadow: var(--sheet-shadow);
+  animation: lay 0.5s var(--ease);
+  transition: filter 0.18s;
+}
+.tour-room,
+.tour-room > span,
+.tour-room > div,
+.tour-room i {
+  display: flex;
+  align-items: center;
+}
+.tour-room {
+  gap: 9px;
+  padding: 19px 24px;
+  font-size: 14px;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.tour-room > span {
+  gap: 7px;
+  margin-left: 12px;
+  color: var(--secondary);
+}
+.tour-room > div {
+  margin-left: auto;
+  margin-right: 5px;
+}
+.tour-room i {
+  font: 550 12px/1 var(--sans);
+  width: 30px;
+  height: 30px;
+  border-radius: 100%;
+  background: #ae4f32;
+  color: #fff;
+  justify-content: center;
+  box-shadow: 0 0 0 2px var(--canvas);
+}
+.tour-room i + i {
+  margin-left: -3px;
+  background: #277b71;
+  animation: open 0.45s 0.2s both var(--ease);
+}
+.tour-shared-page {
+  width: min(590px, 86%);
+  margin: 0 auto;
+  padding-top: 51px;
+  font-size: 17px;
+  color: var(--body);
+}
+.tour-shared-page > strong {
+  font: 500 clamp(40px, 5.5cqw, 58px)/1.07 var(--display);
+  letter-spacing: -0.05em;
+  color: var(--ink);
+}
+.tour-shared-page p {
+  margin: 18px 0 0;
+  line-height: 1.55;
+}
+.tour-shared-page h3 {
+  margin: 39px 0 20px;
+  font-size: 1.22em;
+  letter-spacing: -0.035em;
+  font-weight: 600;
+  color: var(--ink);
+}
+.tour-selection,
+.tour-cursor {
+  position: relative;
+  padding-right: 2px;
+}
+.tour-selection {
+  --peer: #ae4f32;
+  background: #ae4f3220;
+  border-right: 2px solid var(--peer);
+  animation: tour-highlight 0.36s 0.4s both;
+}
+.tour-cursor {
+  --peer: #277b71;
+  border-left: 2px solid var(--peer);
+  animation: fade 0.2s 0.55s both;
+}
+.tour-cursor b,
+.tour-selection b {
+  position: absolute;
+  font: 500 11px/1.3 var(--sans);
+  letter-spacing: 0;
+  border-radius: 5px 5px 5px 0;
+  bottom: 100%;
+  left: -2px;
+  padding: 3px 7px;
+  background: var(--peer);
+  color: white;
+  animation: fade 0.24s 0.55s both;
+}
+.tour-selection b {
+  left: auto;
+  right: -2px;
+  border-radius: 5px 5px 0 5px;
+}
+.tour-cursor b {
+  bottom: auto;
+  top: 100%;
+  padding-inline: 6px;
+  border-radius: 0 5px 5px 5px;
+}
+.demo.frame-graph .graph-canvas > g > g {
+  animation: fade 0.7s both var(--ease);
+}
+@container (max-width:850px) {
+  .demo .tour-companion {
+    padding: 17px;
+  }
+  .demo .tour-choice {
+    padding-block: 9px;
+  }
+  .tour-ask {
+    font-size: 12px;
+  }
+}
+@container (max-width:660px) {
+  .tour-view {
+    inset: 0;
+    border-radius: 0;
+  }
+  /* The words and the remark are both marked. A line beside the text would only cross it. */
+  .demo-thread {
+    display: none;
+  }
+  /* The words it speaks of must show, so here the remark at hand comes over the page. */
+  .demo .tour-margin.tour-companion {
+    inset: auto 0 0;
+    z-index: 1;
+    width: auto;
+    padding: 18px 22px 20px;
+    border-radius: 18px 18px 0 0;
+    box-shadow: var(--sheet-shadow);
+    background: var(--desk);
+    animation-name: arrive;
+  }
+  /* The second remark is about the list, which moves up clear of it. */
+  .demo.frame-margin[data-cue='1'] .tour-opening {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+  /* The page fades out above it, and never shows half a line. */
+  .tour-margin.tour-companion::before {
+    content: '';
+    position: absolute;
+    inset: auto 0 100%;
+    height: 44px;
+    background: linear-gradient(transparent, var(--leaf) 70%);
+  }
+  .demo .tour-book:not(.tour-ai) .tour-margin {
+    translate: 0 24px;
+  }
+  .tour-margin :is(strong, .tour-ask, article:nth-child(3)) {
+    display: none;
+  }
+  /* The two lie on one spot, so the panel always has room for either. */
+  .demo .tour-remarks {
+    display: grid;
+    align-items: start;
+    margin: 0;
+  }
+  .demo .tour-remarks article {
+    grid-area: 1 / 1;
+    margin: 0;
+    animation: none;
+    transition:
+      opacity 0.2s 0.14s,
+      visibility 0.2s 0.14s;
+  }
+  /* The one goes before the other comes. */
+  .demo .tour-remarks article:not(.near) {
+    opacity: 0;
+    visibility: hidden;
+    transition-duration: 0.12s;
+    transition-delay: 0s;
+  }
+  .demo .tour-companion h3 {
+    margin-top: 25px;
+  }
+  .demo .tour-save {
+    margin-bottom: 0;
+  }
+  .demo .tour-companion p {
+    margin-bottom: 7px;
+  }
+  .demo .tour-book .tour-link {
+    margin-top: 16px;
+  }
+  .demo .tour-book .tour-suggest {
+    left: max(0px, min(22%, calc(100% - 233px)));
+  }
+  .tour-book .tour-slash .printed-blocks {
+    width: min(24em, 100%);
+    animation-delay: 0.12s;
+    animation-fill-mode: backwards;
+  }
+  .tour-book .printed-blocks small {
+    font-size: 11px;
+  }
+  .demo .tour-excerpt {
+    padding: 16px;
+    margin-block: 0 4px;
+    font-size: 14px;
+  }
+  .demo .tour-excerpt .quote-ribbon {
+    width: 31px;
+    height: 76px;
+    right: 13px;
+  }
+  .demo .tour-excerpt .quote-ribbon svg {
+    top: -20px;
+  }
+  .demo .tour-excerpt blockquote {
+    margin: 14px 14px 17px 0;
+  }
+  .demo .tour-passage .tour-field {
+    font-size: 13px;
+    gap: 6px;
+  }
+  .demo .tour-passage .tour-field .button {
+    font-size: 12px;
+    padding-inline: 10px;
+  }
+  .demo .tour-sheet {
+    padding: 16px 18px 20px;
+  }
+  .tour-veil .compose-line select {
+    font-size: 13px;
+  }
+  .demo .tour-shared-page {
+    padding-top: 37px;
+    font-size: 15px;
+  }
+  .demo .tour-room > span {
+    display: none;
+  }
+  .demo .tour-room {
+    font-size: 12px;
+    padding: 12px 15px;
+  }
+  .demo .tour-room i {
+    width: 25px;
+    height: 25px;
+  }
+  .demo .tour-shared-page > strong {
+    font-size: 36px;
+  }
+  .demo .tour-shared-page h3 {
+    margin: 22px 0 12px;
+  }
+  .demo .tour-study {
+    padding: 24px 18px 15px;
+  }
+  .demo .tour-study .practice {
+    width: 100%;
+    margin-top: 21px;
+  }
+  .demo .tour-grades {
+    gap: 6px;
+  }
+  .demo .tour-grades span {
+    padding: 7px 0;
+    font-size: 13px;
+  }
+  .demo .tour-study .choice {
+    padding: 7px 10px;
+    font-size: 13px;
+  }
+  .demo .tour-study .quiz-step h2 {
+    margin-bottom: 13px;
+  }
+}
+/* The remark comes to lie here, and would leave half a line. */
+@container (max-width:480px) {
+  .demo.frame-margin .tour-writing {
+    animation: fade 0.25s reverse forwards;
+  }
+}
+@container (max-width:330px) {
+  /* One row of covers, and the dialog fits. */
+  .tour-veil .pattern-strip button:nth-child(n + 4),
+  .tour-veil .compose-line .icon-button {
+    display: none;
+  }
+  .tour-veil .compose-line {
+    grid-template-columns: 76px minmax(0, 1fr);
+  }
+}
+@container (max-width:300px) {
+  .demo .graph-find input {
+    text-overflow: ellipsis;
+  }
+  .tour-study > strong svg,
+  .tour-veil .form-end svg {
+    display: none;
+  }
+  .tour-book .print-grid {
+    letter-spacing: -0.035em;
+  }
+}
