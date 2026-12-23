@@ -19,6 +19,10 @@
     {
       "source": "/uses/:slug([a-z-]+)",
       "destination": "/uses/:slug.html"
+    },
+    {
+      "source": "/assets/:path*",
+      "destination": "/api/missing-asset"
     }
   ],
   "headers": [
