@@ -223,8 +223,12 @@ export default function Workspace({ book }: { book: Notebook }) {
   const [destination, setDestination] = useState<string>()
   const [proposed, suggestName] = useState('')
   const [dailyDate, setDailyDate] = useState<Date>()
-  const [starter, setStarter] = useState<string>()
-  const [panel, setPanel] = useState<Panel | null>(null)
+  // A visit that starts a note has its title field in the first frame, not another note.
+  const [entry] = useState(() => new URLSearchParams(demo ? '' : location.search))
+  const [starter, setStarter] = useState<string | undefined>(
+    () => starterFor(entry.get('template'))?.slug,
+  )
+  const [panel, setPanel] = useState<Panel | null>(entry.get('new') === '1' ? 'newNote' : null)
   const [quote, setQuote] = useState<PassageNote>()
   const [resumeReading, resume] = useState<PassageSelection>()
   const [readingId, nextReading] = useState(0)
@@ -1136,7 +1140,6 @@ export default function Workspace({ book }: { book: Notebook }) {
   useEffect(() => {
     if (demo) return
     const params = new URLSearchParams(location.search)
-    if (params.get('new') === '1') create(undefined, '', starterFor(params.get('template'))?.slug)
     if (params.get('panel') === 'share' && note) show('share')
     if (params.get('panel') === 'sync') show('sync')
     if (params.get('panel') === 'calendar') show('calendar')
@@ -1343,24 +1346,6 @@ export default function Workspace({ book }: { book: Notebook }) {
                         : 46)
                   }
                 />
-                {note.cover === 'kyoto' && (
-                  <div className="petal-stream" aria-hidden="true">
-                    {Array.from({ length: 16 }, (_, i) => (
-                      <i
-                        key={i}
-                        style={
-                          {
-                            '--n': i,
-                            '--start': ((i * 0.618034) % 1) * 55 + '%',
-                            '--wind': 30 + ((i * 29) % 125) + 'px',
-                            '--period': 7 + ((i * 17) % 9) + 's',
-                            '--delay': -((i * 4.77) % 13) + 's',
-                          } as CSSProperties
-                        }
-                      />
-                    ))}
-                  </div>
-                )}
                 <span>
                   <ImagePlus size={14} />
                   Change cover

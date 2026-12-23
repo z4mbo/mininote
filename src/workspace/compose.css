@@ -310,3 +310,101 @@
     margin-left: -12px;
   }
 }
+
+/* A new note is its title first. The rest is quiet until it is wanted. The
+   landing page draws its copy of this dialog without the class. */
+.dialog.compose-note {
+  --drop: clamp(14px, 11dvh, 112px);
+  /* Held by its top edge, so what opens inside never moves what was pressed. */
+  margin-top: var(--drop);
+  max-height: calc(100dvh - var(--drop) - 14px);
+}
+.dialog.compose-note[open] {
+  animation-duration: 0.2s;
+}
+.dialog.compose-note::backdrop {
+  background: color-mix(in srgb, var(--desk) 92%, transparent);
+}
+.compose-note .dialog-heading {
+  margin-bottom: 4px;
+}
+.compose-note .dialog-heading h2 {
+  font: 500 14px/1.4 var(--sans);
+  letter-spacing: -0.005em;
+  color: var(--secondary);
+}
+.compose-note .compose-name {
+  margin-bottom: 4px;
+}
+.compose-note .compose-name input[aria-label] {
+  font-size: 30px;
+  padding-block: 10px;
+}
+.compose-note .compose-name input[aria-label]:focus {
+  border-bottom-color: var(--accent);
+  box-shadow: 0 1px var(--accent);
+}
+.compose-note .compose-line select {
+  background: transparent;
+}
+.compose-note .compose-line :is(select, input):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+@media (hover: hover) {
+  .compose-note .compose-line select:hover {
+    background: var(--hover);
+  }
+}
+.starters-toggle,
+.starters-manage {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: fit-content;
+  min-height: 28px;
+  font-size: 13px;
+  color: var(--secondary);
+}
+/* Its words stand under the choices above them. */
+.starters-toggle {
+  margin: -8px 0 0 112px;
+}
+.starters-manage {
+  margin-top: 12px;
+}
+:is(.starters-toggle, .starters-manage):hover {
+  color: var(--ink);
+}
+.starters-toggle[aria-expanded='true'] svg {
+  rotate: 180deg;
+}
+.compose-note .form-end {
+  justify-content: flex-end;
+}
+@media (max-width: 500px) {
+  .compose-note .compose-name input[aria-label] {
+    font-size: 26px;
+  }
+  .starters-toggle {
+    margin-left: 91px;
+  }
+}
+@media (pointer: coarse) {
+  .compose-note
+    :is(
+      .compose-line :is(select, input),
+      .remember-path,
+      .starters-toggle,
+      .starters-manage,
+      .pattern-cover,
+      summary
+    ) {
+    min-height: 44px;
+  }
+  .compose-note .format-select select {
+    inset: -8px;
+    width: calc(100% + 16px);
+    height: calc(100% + 16px);
+  }
+}

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import {
   ChevronDown,
-  FilePlus2,
+  CornerDownLeft,
   FileText,
   Folder,
   FolderPlus,
@@ -69,6 +69,7 @@ export function NewNote({
   const [vars, update] = useState<Record<string, string>>({})
   const [error, warn] = useState('')
   const [confirm, remove] = useState<string>()
+  const [browsing, browse] = useState(false)
   const templates = templatesOf(notes).filter((n) => !dailyDate || !isTex(n.path))
   const starter = starterFor(template)
   const customTemplate = templates.find((n) => n.id === template)
@@ -172,7 +173,7 @@ export function NewNote({
   )
   if (mode === 'manage')
     return (
-      <Dialog title="Templates" close={close} className="compose">
+      <Dialog key="manage" title="Templates" close={close} className="compose">
         <div className="form">
           <p>
             Each template is a file in Templates. Edit it like a note. Copies you’ve already made
@@ -236,6 +237,7 @@ export function NewNote({
   if (mode === 'template')
     return (
       <Dialog
+        key="template"
         title={saveTemplate ? 'Save as template' : 'New template'}
         close={close}
         className="compose"
@@ -289,7 +291,12 @@ export function NewNote({
       </Dialog>
     )
   return (
-    <Dialog title={dailyDate ? 'New daily note' : 'New note'} close={close} className="compose">
+    <Dialog
+      key="create"
+      title={dailyDate ? 'New daily note' : 'New note'}
+      close={close}
+      className="compose compose-note"
+    >
       <form
         className="form"
         onSubmit={(e) => {
@@ -405,22 +412,37 @@ export function NewNote({
           <ChevronDown size={13} />
           <IconButton icon={Plus} label="Create template" onClick={newTemplate} />
         </div>
-        {format !== '.tex' && (
-          <div className="pattern-strip" role="group" aria-label="Starter templates">
-            {starters.map((item) => (
-              <button
-                type="button"
-                key={item.slug}
-                aria-pressed={starter === item}
-                title={item.hint}
-                onClick={() => chooseTemplate(starter === item ? '' : item.slug)}
-              >
-                <img src={coverUrl(item.art, true)} alt="" />
-                <span>{item.short}</span>
-              </button>
-            ))}
-          </div>
-        )}
+        <button
+          className="starters-toggle"
+          type="button"
+          aria-expanded={browsing}
+          aria-controls="starters"
+          onClick={() => browse(!browsing)}
+        >
+          Browse templates
+          <ChevronDown size={13} />
+        </button>
+        <div id="starters" hidden={!browsing}>
+          {format !== '.tex' && (
+            <div className="pattern-strip" role="group" aria-label="Starter templates">
+              {starters.map((item) => (
+                <button
+                  type="button"
+                  key={item.slug}
+                  aria-pressed={starter === item}
+                  title={item.hint}
+                  onClick={() => chooseTemplate(starter === item ? '' : item.slug)}
+                >
+                  <img src={coverUrl(item.art, true)} alt="" loading="lazy" />
+                  <span>{item.short}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          <button className="starters-manage" type="button" onClick={() => setMode('manage')}>
+            Manage templates
+          </button>
+        </div>
         {values.length > 0 && (
           <div
             className={'pattern-vars ' + (starter?.slug === 'recipe-book' ? 'paired' : '')}
@@ -477,10 +499,6 @@ export function NewNote({
         )}
         {errorLine}
         <div className="form-end">
-          <button className="button quiet" type="button" onClick={() => setMode('manage')}>
-            <FilePlus2 />
-            Templates
-          </button>
           <button className="button primary" disabled={custom && !folder.trim()}>
             {format === '.tex' ? (
               <>
@@ -488,7 +506,10 @@ export function NewNote({
                 Create document
               </>
             ) : (
-              <>Create note</>
+              <>
+                Create note
+                <CornerDownLeft />
+              </>
             )}
           </button>
         </div>

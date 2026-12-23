@@ -463,7 +463,7 @@
 .prose .is-empty:before {
   content: attr(data-placeholder);
   float: left;
-  color: var(--faint);
+  color: var(--muted);
   pointer-events: none;
   height: 0;
 }

@@ -33,8 +33,7 @@
   isolation: isolate;
   border-radius: 0;
 }
-.wash-cover img,
-.wash-cover .petal-stream {
+.wash-cover img {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -47,9 +46,7 @@
   object-position: 50% 12%;
   mask-image: linear-gradient(to bottom, #000 5%, #000b 40%, transparent 99%);
   filter: saturate(0.91) brightness(1.05);
-  transition:
-    opacity 1s var(--ease),
-    filter 1s var(--ease);
+  transition: opacity 0.25s;
 }
 .wash-cover.kyoto img {
   mask-image:
@@ -63,9 +60,6 @@
 }
 .wash-cover.dusk img {
   object-position: center 49%;
-}
-.wash-cover:hover img {
-  transform: none;
 }
 .wash-cover.great-wave {
   overflow: clip;
@@ -92,19 +86,16 @@
   top: 22px;
   right: 24px;
   bottom: auto;
-  box-shadow: 0 2px 3px #31241c12;
+  color: var(--secondary);
   opacity: 0;
 }
+/* A pointer on its way elsewhere does not call it up. */
 .wash-cover:hover > span {
-  transition-delay: 0.55s;
-}
-.workspace.writing .wash-cover img {
-  opacity: 0.42;
-  filter: saturate(0.65) brightness(1.07);
+  transition-delay: 0.3s;
 }
 .workspace .note-title {
   font: 450 clamp(39px, 5.15cqw, 66px)/1.07 var(--display);
-  letter-spacing: -0.035em;
+  letter-spacing: -0.022em;
   /* Large letters carry more air on their left. Drawn back, their stems stand
      over the stems of the text. */
   margin: 0 0 17px -0.018em;
@@ -114,54 +105,14 @@
   hanging-punctuation: first allow-end;
   text-wrap: pretty;
 }
+.workspace .prose :is(h1, h2, h3, h4) {
+  text-wrap: balance;
+}
 .workspace .prose p {
   margin-block: 0.78em;
 }
 .workspace .prose li p {
   margin: 0;
-}
-.petal-stream {
-  mask-image: linear-gradient(180deg, #000 44%, transparent 96%);
-}
-.petal-stream i {
-  position: absolute;
-  display: block;
-  width: 9px;
-  height: 5.5px;
-  left: var(--start);
-  top: -8px;
-  background: linear-gradient(122deg, #fee6d7, #d77a72 84%);
-  border-radius: 90% 10% 70% 20%;
-  transform: rotate(40deg);
-  animation: petal var(--period) var(--delay) linear infinite;
-  opacity: 0.76;
-}
-.petal-stream i:nth-child(3n) {
-  width: 7px;
-  height: 4px;
-  filter: blur(0.6px);
-}
-.petal-stream i:nth-child(4n) {
-  width: 14px;
-  height: 7px;
-  opacity: 0.45;
-}
-@keyframes petal {
-  0% {
-    transform: translate(0, 0) rotate(21deg) rotateY(0);
-  }
-  30% {
-    transform: translate(var(--wind), 72px) rotate(150deg) rotateY(119deg);
-  }
-  59% {
-    transform: translate(24px, 166px) rotate(233deg) rotateY(242deg);
-  }
-  81% {
-    transform: translate(calc(var(--wind) * 1.4), 237px) rotate(345deg) rotateY(330deg);
-  }
-  100% {
-    transform: translate(var(--wind), 442px) rotate(501deg) rotateY(414deg);
-  }
 }
 .menu-file {
   display: flex;
@@ -226,12 +177,6 @@
     object-position: 66% top;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .petal-stream {
-    display: none;
-  }
-}
-
 .source-layer {
   position: relative;
   isolation: isolate;
@@ -342,23 +287,74 @@
   margin-top: 0.5em;
 }
 :root[data-theme='dark'] .workspace:not(.demo) .wash-cover img {
-  filter: saturate(0.78) brightness(0.53) hue-rotate(-6deg);
+  filter: saturate(0.85) brightness(0.74);
+}
+/* Pale down to its foot, where the title stands. */
+:root[data-theme='dark'] .workspace:not(.demo) .wash-cover.ink img {
+  filter: saturate(0.85) brightness(0.6);
 }
 :root[data-theme='dark'] .workspace:not(.demo) .wash-cover.dusk img {
   filter: saturate(0.82) brightness(0.93);
-}
-:root[data-theme='dark'] .workspace:not(.demo) .petal-stream {
-  opacity: 0.55;
 }
 .workspace .wash-cover:focus-visible {
   outline-color: var(--accent-fg);
   outline-offset: -3px;
 }
-.has-cover .byline {
-  color: var(--secondary);
-}
 @container (max-width:600px) {
   .workspace .paper.has-cover .note-title {
     margin-bottom: 13px;
+  }
+}
+
+/* The page in the app. These stand one step above the measures in leaves.css. */
+.workspace.desk .work-area .note-title {
+  line-height: 1.1;
+}
+/* The first paragraph has its size from the first letter, and keeps it when a
+   second one follows. */
+.workspace.desk .work-area .paper .prose > p:first-child {
+  font-size: 1.12em;
+  line-height: 1.52;
+  letter-spacing: -0.012em;
+  color: var(--ink);
+  margin-bottom: 1em;
+}
+.workspace.desk .wash-cover .wash-pigment {
+  transition-duration: 0.25s;
+}
+.workspace.desk .wash-cover .wash-pigment :is(i, b) {
+  animation: none;
+}
+.workspace.desk.writing .wash-cover :is(img, .wash-pigment) {
+  opacity: 0.6;
+}
+.workspace.desk .byline {
+  height: 36px;
+  font-size: 14px;
+  color: var(--secondary);
+  transition-duration: 0.2s;
+}
+/* It steps aside for the words, never from under the keyboard. */
+.workspace.desk.writing .byline:focus-within {
+  opacity: 1;
+}
+.workspace.desk .byline .menu-anchor > .icon-button {
+  width: 36px;
+  height: 36px;
+}
+.byline :where(.menu-anchor > .icon-button) {
+  color: inherit;
+}
+@container writing (max-width: 699px) {
+  .workspace.desk .work-area .note-title {
+    font-size: clamp(32px, 10.4cqw, 42px);
+  }
+  .workspace.desk .byline > :is(span, time) + :is(span, time) {
+    margin-left: 14px;
+  }
+}
+@container writing (max-width: 359px) {
+  .workspace.desk .byline > time + span {
+    display: none;
   }
 }
