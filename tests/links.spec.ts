@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Locator, type Page } from '@playwright/test'
 import { start, body, button, title, source, saved, newNote, write } from './helpers'
 
 async function selectText(page: Page, phrase: string, caret = false) {
@@ -118,6 +118,14 @@ async function noteIn(page: Page, folder: string, name: string, text: string) {
   await expect(title(page)).toHaveValue(name)
   await write(page, text)
 }
+// The WebKit of Playwright loses the type of whatever a mouse drags, also on a bare page.
+async function move(note: Locator, folder: Locator) {
+  if (note.page().context().browser()!.browserType().name() !== 'webkit') return note.dragTo(folder)
+  const dataTransfer = await note.page().evaluateHandle(() => new DataTransfer())
+  await note.dispatchEvent('dragstart', { dataTransfer })
+  await folder.dispatchEvent('dragover', { dataTransfer })
+  await folder.dispatchEvent('drop', { dataTransfer })
+}
 // However the link is spelled by now.
 const leadsTo = async (page: Page, words: string) => {
   await page.mouse.move(0, 0)
@@ -170,7 +178,7 @@ test('links keep their note while a neighbor takes its name and gives it back', 
     await body(page).click()
     await page.keyboard.press('Control+End')
     await page.keyboard.type(words)
-    await file(from + '/Plum.md').dragTo(folder(to))
+    await move(file(from + '/Plum.md'), folder(to))
     await expect(file(to + '/Plum.md')).toBeVisible()
     await expect(title(page)).toHaveValue('Cake')
     await leadsTo(page, 'The first plum.')
