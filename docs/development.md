@@ -38,7 +38,7 @@ Run browser tests after a fresh build. They start temporary local servers. The o
 - `npm run test:learning` and `npm run test:scale` use generated notes. The latter exercises 4,000 files in nested folders and again in a flat vault.
 - `npm run test:latex` downloads the pinned typesetting runtime, checks the output, tests error navigation and recompiles offline.
 - `node scripts/tour-check.mjs` checks the page at rest, the slider, reduced motion, pause and resume, menu placement, and every scene of one full playback at four widths. `node scripts/screens.mjs app graphTrail studyMotion calendarEntry` captures synthetic examples in `artifacts/screens`. Never commit captures of personal notes.
-- `npx playwright test offline.spec.ts` checks the offline cache, reloads the editor twice without a network connection, and verifies the Markdown bytes in a ZIP. Set `MININOTE_TEST_OFFLINE_LIVE=1` for that command to check the public deployment in fresh browser profiles. Notes stay in those profiles. Development builds skip the service worker.
+- `npx playwright test offline.spec.ts` checks the offline cache, reloads the editor twice without a network connection, and verifies the Markdown bytes in a ZIP. Set `MININOTE_TEST_OFFLINE_LIVE=1` for that command to check the public deployment in fresh browser profiles. Notes stay in those profiles. Development builds skip the service worker. `offline-repair.spec.ts` drops cached files and repairs them from Settings.
 
 ## Optional web collaboration
 

@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 import { desktop } from '../core/disk'
 import { Check, CloudOff, LoaderCircle, RefreshCw } from 'lucide-react'
 const offlineCapable =
@@ -23,53 +23,86 @@ function subscribe(f: () => void) {
     listeners.delete(f)
   }
 }
-let installing = false
-export async function prepareOffline() {
-  if (!offlineCapable || installing) return
-  installing = true
+let registration: ServiceWorkerRegistration | undefined
+let busy = false
+let turn = 0
+
+// The worker answers for its own release. Workers from before this question stay silent.
+function ask(worker: ServiceWorker, question: 'check' | 'repair', patience: number) {
+  return new Promise<boolean | undefined>((resolve) => {
+    const { port1, port2 } = new MessageChannel()
+    const finish = (answer?: boolean) => {
+      clearTimeout(timer)
+      port1.close()
+      resolve(answer)
+    }
+    const timer = setTimeout(finish, patience)
+    port1.onmessage = ({ data }) => finish(data === true)
+    worker.postMessage('mininote:' + question, [port2])
+  })
+}
+const check = (worker: ServiceWorker) => ask(worker, 'check', 5000)
+// The one that opens the editor once every tab is closed. During the very first
+// installation there is no active worker, and nothing to ask yet.
+const next = () => registration?.active && (registration.waiting ?? registration.active)
+
+export async function checkOffline() {
+  if (busy) return
+  const mine = ++turn
+  let found: Status = 'unavailable'
+  try {
+    const worker = next()
+    if (worker && (await check(worker)))
+      found = worker === registration?.waiting ? 'waiting' : 'ready'
+    else if (registration?.installing || (registration?.waiting && !registration.active))
+      found = 'preparing'
+  } catch {
+    /* A worker that cannot be asked is not ready. */
+  }
+  if (mine === turn) emit(found)
+}
+const recheck = () => void checkOffline()
+// Adding the same listener twice has no effect.
+function watch() {
+  const worker = registration?.installing ?? registration?.waiting
+  worker?.addEventListener('statechange', recheck)
+}
+export async function prepareOffline(retry = false) {
+  if (!offlineCapable || busy) return
+  busy = true
+  turn++
   emit('preparing')
   try {
-    const registration = await navigator.serviceWorker.register('/vault-worker.js', {
+    registration = await navigator.serviceWorker.register('/vault-worker.js', {
       scope: '/app',
       updateViaCache: 'none',
     })
-    const check = async () => {
-      if (registration.waiting) {
-        emit('waiting')
-        return
-      }
-      if (registration.active) {
-        const names = (await caches.keys()).filter((s) => s.startsWith('mininote-editor-'))
-        const ready = await Promise.all(
-          names.map((cacheName) => caches.match('/editor.html', { cacheName })),
-        )
-        if (ready.some(Boolean)) {
-          emit('ready')
-          return
-        }
-      }
-      if (!registration.installing) emit('unavailable')
+    registration.addEventListener('updatefound', watch)
+    watch()
+    const worker = next()
+    if (retry && worker) {
+      const ready = await check(worker)
+      // Browsers stop a worker's task after five minutes.
+      const repaired = ready || (ready === false && (await ask(worker, 'repair', 300000)))
+      // A silent worker, or one whose files have left the server, needs the next release.
+      if (!repaired) await registration.update()
     }
-    const listen = () =>
-      registration.installing?.addEventListener(
-        'statechange',
-        () => void check().catch(() => emit('unavailable')),
-      )
-    registration.addEventListener('updatefound', listen)
-    listen()
-    await check()
-    void navigator.serviceWorker.ready.then(check).catch(() => emit('unavailable'))
   } catch {
-    emit('unavailable')
+    /* The check below tells what is left. */
   } finally {
-    installing = false
+    busy = false
   }
+  await checkOffline()
 }
 export function Offline() {
-  const phase = useSyncExternalStore(subscribe, state)
+  const phase = useSyncExternalStore(subscribe, state, state)
+  // The browser can drop files at any time. Look again whenever Settings opens.
+  useEffect(() => {
+    if (registration) recheck()
+  }, [])
   if (!offlineCapable) return null
   return (
-    <div className="offline-info" role="status">
+    <div className="offline-info" role="status" tabIndex={-1}>
       {phase === 'ready' ? (
         <>
           <Check size={14} />
@@ -88,7 +121,16 @@ export function Offline() {
       ) : (
         <>
           <CloudOff size={14} />
-          Offline start is unavailable. <button onClick={() => void prepareOffline()}>Retry</button>
+          Offline start is unavailable.{' '}
+          <button
+            onClick={(e) => {
+              // The button leaves while it works. Keep the focus inside Settings.
+              e.currentTarget.closest<HTMLElement>('.offline-info')?.focus()
+              void prepareOffline(true)
+            }}
+          >
+            Retry
+          </button>
         </>
       )}
     </div>

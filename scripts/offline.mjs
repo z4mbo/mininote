@@ -38,14 +38,17 @@ export async function buildWorker(dist) {
   }
   const hash = createHash('sha256')
   hash.update(script)
+  const required = {}
   for (const file of files.sort()) {
+    const bytes = await readFile(path.join(dist, file))
     hash.update(file)
-    hash.update(await readFile(path.join(dist, file)))
+    hash.update(bytes)
+    required['/' + file] = 'sha256-' + createHash('sha256').update(bytes).digest('base64')
   }
   hash.update(JSON.stringify(art.sort()))
   hash.update(JSON.stringify(extras.sort()))
   const id = hash.digest('hex').slice(0, 20)
-  const release = { id, files: files.map((name) => '/' + name), art, extras }
+  const release = { id, files: required, art, extras }
   const generated = script.replace(/\/\* MININOTE_BUILD \*\/\s*null/, () => JSON.stringify(release))
   if (generated === script) throw Error('Missing service worker manifest')
   await writeFile(path.join(dist, 'vault-worker.js'), generated)
