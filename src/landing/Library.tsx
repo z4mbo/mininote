@@ -12,6 +12,7 @@ import { MarkGithubIcon } from '@primer/octicons-react'
 import { starters, type Starter } from '../core/starters'
 import { coverUrl, prints } from '../core/catalog'
 import { Brand } from '../ui'
+import { arrows } from './arrows'
 import { Crane } from './Crane'
 import { guides } from './guides'
 
@@ -30,7 +31,7 @@ const chapters = [
 const serial = (i: number) => String(i + 1).padStart(2, '0')
 const url = (item: Starter) => '/uses/' + item.slug
 const launch = (item: Starter) => '/app?new=1&template=' + item.slug
-export function Star() {
+function Star() {
   return (
     <a
       className="github-star"
@@ -95,14 +96,7 @@ export function Library() {
           className="shelf"
           role="group"
           aria-label="Explore templates"
-          onKeyDown={(e) => {
-            const delta = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
-            if (!delta) return
-            e.preventDefault()
-            const i = (active + delta + starters.length) % starters.length
-            pick(i)
-            e.currentTarget.querySelectorAll('button')[i].focus()
-          }}
+          onKeyDown={(e) => arrows(e, { ArrowLeft: -1, ArrowRight: 1 }, pick)}
         >
           {starters.map((item, i) => (
             <button
@@ -126,13 +120,13 @@ export function Library() {
               <ChevronRight size={17} />
             </button>
           </div>
-          <div className="leaf-copy" key={current.slug} aria-live="polite">
+          <div aria-live="polite" aria-atomic="true">
             <h3>{chapters[active]}</h3>
             <p>{current.hint}</p>
-            <div className="leaf-actions">
-              <StepLink href={launch(current)}>Use template</StepLink>
-              <a href={url(current)}>Read guide</a>
-            </div>
+          </div>
+          <div className="leaf-actions">
+            <StepLink href={launch(current)}>Use template</StepLink>
+            <a href={url(current)}>Read guide</a>
           </div>
         </div>
       </div>
@@ -208,12 +202,9 @@ export function Guide({ item }: { item: Starter }) {
         <a href="/" aria-label="Mininote home">
           <Brand />
         </a>
-        <div>
-          <Star />
-          <a className="open-app" href="/app">
-            Open app
-          </a>
-        </div>
+        <a className="open-app" href="/app">
+          Open app
+        </a>
       </header>
       <main className="reading">
         <div className="guide-intro">

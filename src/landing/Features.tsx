@@ -2,6 +2,7 @@ import { PrintedBlocks } from './PrintedBlocks'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowUpRight, ChevronRight, FileText, Folder, FolderOpen } from 'lucide-react'
 import { Ink } from '../ai/Ink'
+import { arrows } from './arrows'
 
 // Everything in the illustration belongs to the same example notebook.
 // Selection changes the illustration only.
@@ -47,7 +48,8 @@ function Prints({ spring = false }: { spring?: boolean }) {
     <div className="story-cut">
       <img
         loading="lazy"
-        decoding="async"
+        // Drawn together with its page, or a blank disc would flash between two features.
+        decoding="sync"
         fetchPriority="low"
         src={spring ? '/site/spring.webp' : '/site/lake.webp'}
         alt=""
@@ -326,18 +328,9 @@ export function Features() {
         className="story-index"
         role="group"
         aria-label="Explore features"
-        onKeyDown={(e) => {
-          const delta = ['ArrowLeft', 'ArrowUp'].includes(e.key)
-            ? -1
-            : ['ArrowRight', 'ArrowDown'].includes(e.key)
-              ? 1
-              : 0
-          if (!delta) return
-          e.preventDefault()
-          const next = (active + delta + examples.length) % examples.length
-          pick(next)
-          e.currentTarget.querySelectorAll('button')[next].focus()
-        }}
+        onKeyDown={(e) =>
+          arrows(e, { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }, pick)
+        }
       >
         {examples.map(({ key, name, detail, short }, i) => (
           <div key={key} className="story-item" data-selected={active === i}>
@@ -361,7 +354,7 @@ export function Features() {
         ))}
       </div>
       <div className="story-plate" aria-hidden="true">
-        <div key={active} className={'story-view story-for-' + examples[active].key}>
+        <div className={'story-view story-for-' + examples[active].key}>
           <Illustration />
         </div>
       </div>

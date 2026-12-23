@@ -471,18 +471,6 @@
 .land-foot nav a {
   gap: 6px;
 }
-@keyframes up {
-  from {
-    opacity: 0;
-    transform: translateY(14px);
-  }
-}
-@keyframes lift {
-  from {
-    opacity: 0;
-    transform: translateY(25px) scale(0.99);
-  }
-}
 @media (min-width: 1800px) {
   .hero-copy {
     padding-top: 140px;
@@ -559,12 +547,6 @@
   .land-head > div {
     gap: 7px;
   }
-  .github-star span {
-    display: none;
-  }
-  .github-star {
-    padding: 7px 13px;
-  }
   .github-star svg {
     width: 16px;
     height: 16px;
@@ -618,6 +600,8 @@
 
   .demo-wrap {
     --stage: 470px;
+    /* The caption has a line of its own here. */
+    min-height: calc(var(--stage) + 86px);
     width: calc(100% - 32px);
     margin-top: min(16vw + 43px, 149px);
   }
@@ -715,26 +699,15 @@
 }
 /* A finger reaches further than small words and buttons look. */
 @media (pointer: coarse) {
-  :is(.land-head, .land-foot, .guide-nav, .plans, .leaf-actions, .tour-caption) :is(a, button),
-  .turner button {
+  :is(.land-head, .land-foot, .guide-nav, .plans) :is(a, button) {
     position: relative;
   }
-  :is(.land-head, .land-foot, .guide-nav, .plans, .leaf-actions, .tour-caption)
-    :is(a, button)::before {
+  :is(.land-head, .land-foot, .guide-nav, .plans) :is(a, button)::before {
     content: '';
     position: absolute;
     inset: 50% auto auto 50%;
     width: max(100%, 44px);
     height: 44px;
     translate: -50% -50%;
-  }
-  /* These two stand close, so each reaches outward. */
-  .turner button::after {
-    content: '';
-    position: absolute;
-    inset: -8px -2px -8px -14px;
-  }
-  .turner button:last-child::after {
-    inset-inline: -2px -14px;
   }
 }

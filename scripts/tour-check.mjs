@@ -143,8 +143,13 @@ try {
       await quiet()
       // A finger or a mouse sets the same slider.
       const track = await slider.boundingBox()
-      await page.mouse.click(track.x + track.width / 2, track.y + track.height / 2)
-      assert.equal(await slider.inputValue(), '10')
+      assert.ok(track.height >= 44, 'slider height at ' + width)
+      assert.ok((await play.boundingBox()).height >= 44, 'button height at ' + width)
+      for (const y of [2, track.height / 2, track.height - 2]) {
+        await page.keyboard.press('Home')
+        await page.mouse.click(track.x + track.width / 2, track.y + y)
+        assert.equal(await slider.inputValue(), '10', 'seeking at ' + width)
+      }
       await play.waitFor()
 
       // With reduced motion it plays only on request, and lines appear at once.

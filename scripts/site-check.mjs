@@ -19,6 +19,62 @@ if (server) {
 const base = external ? prod : 'http://127.0.0.1:' + server.address().port
 const browser = await (process.env.WEBKIT ? webkit : chromium).launch()
 const errors = []
+// Every target takes a finger, and none lies under another.
+async function reachable(targets, where, width = 44) {
+  const boxes = await targets.evaluateAll((nodes) =>
+    nodes
+      .filter((el) => el.checkVisibility())
+      .map((el) => {
+        el.scrollIntoView({ block: 'center', behavior: 'instant' })
+        const { left, top, right, bottom } = el.getBoundingClientRect()
+        const x = (left + right) / 2
+        const name = el.getAttribute('aria-label') ?? el.textContent.trim()
+        // Just inside each edge, and in the middle.
+        const own = [top + 2, (top + bottom) / 2, bottom - 2].every((y) =>
+          el.contains(document.elementFromPoint(x, y)),
+        )
+        return { name, own, width: right - left, height: bottom - top, right }
+      }),
+  )
+  assert.ok(boxes.length, 'No targets' + where)
+  const room = await targets.page().evaluate(() => innerWidth)
+  for (const box of boxes) {
+    // Layout works in 1/64 px.
+    assert.ok(box.height >= 43.98, box.name + ' is ' + box.height + 'px tall' + where)
+    assert.ok(box.width >= width - 0.02, box.name + ' is ' + box.width + 'px wide' + where)
+    assert.ok(box.own, box.name + ' is covered' + where)
+    assert.ok(box.right <= room, box.name + ' leaves the page' + where)
+  }
+}
+// Tab leaves the focus beside the chosen button. The arrows go on from the focus, around both ends.
+async function steps(group, keys, where) {
+  const buttons = group.locator('button')
+  const last = (await buttons.count()) - 1
+  await buttons.first().click()
+  for (const [from, key, to] of [
+    [2, keys[1], 3],
+    [last, keys[1], 0],
+    [0, keys[0], last],
+    [1, keys[0], 0],
+  ]) {
+    await buttons.nth(from).focus()
+    await group.page().keyboard.press(key)
+    const next = await buttons.nth(to).evaluate((el) => {
+      const { top, bottom } = el.getBoundingClientRect()
+      return {
+        focused: el === document.activeElement && el.matches(':focus-visible'),
+        pressed: el.getAttribute('aria-pressed'),
+        seen: top >= 0 && bottom <= innerHeight,
+      }
+    })
+    assert.deepEqual(
+      next,
+      { focused: true, pressed: 'true', seen: true },
+      key + ' from ' + from + where,
+    )
+    assert.equal(await group.locator('[aria-pressed=true]').count(), 1)
+  }
+}
 async function response(path) {
   const r = await fetch(base + path, { signal: AbortSignal.timeout(18000), redirect: 'manual' })
   assert.equal(r.status, 200, path + ' status ' + r.status)
@@ -338,6 +394,98 @@ try {
   }
   console.log(
     'Keyboard navigation, the AI underline and five feature illustrations verified at 320–1440px.',
+  )
+  const shelf = p.locator('#templates .shelf')
+  const leaf = p.locator('#templates .leaf')
+  assert.equal(await shelf.locator('button').count(), 6)
+  // The second number is a scrollbar that takes its room from the page.
+  for (const [width, bar] of [
+    [320, 0],
+    [320, 17],
+    [360, 0],
+    [390, 17],
+    [760, 0],
+    [761, 17],
+    [860, 0],
+    [981, 0],
+    [1440, 0],
+  ]) {
+    const where = ' at ' + width + (bar ? ' with a scrollbar' : '')
+    await p.setViewportSize({ width, height: 820 })
+    await p.evaluate((bar) => (document.body.style.marginRight = bar + 'px'), bar)
+    await reachable(shelf.locator('button'), where, 24)
+    await reachable(leaf.locator('.turner button'), where)
+    await reachable(leaf.locator('.leaf-actions a'), where)
+    await reachable(modes, where)
+    await reachable(p.locator('.tour-caption :is(button, input, a)'), where)
+    await steps(shelf, ['ArrowLeft', 'ArrowRight'], where)
+    await steps(features.locator('.story-index'), ['ArrowUp', 'ArrowDown'], where)
+    // The arrows and links wait where they are, whichever book is open.
+    const places = new Set()
+    for (let i = 0; i < 6; i++) {
+      await leaf.getByRole('button', { name: 'Next template' }).click()
+      places.add(
+        await leaf.evaluate((el) => {
+          const { top } = el.closest('section').getBoundingClientRect()
+          return [...el.querySelectorAll('a, button')]
+            .map((it) => Math.round(it.getBoundingClientRect().top - top))
+            .join()
+        }),
+      )
+    }
+    assert.equal(places.size, 1, 'The controls beside the shelf move' + where)
+  }
+  await p.evaluate(() => (document.body.style.marginRight = ''))
+  // The same live region stays and only its words change, or a screen reader would say nothing.
+  const said = await leaf.locator('[aria-live=polite]').elementHandle()
+  const before = await said.textContent()
+  await leaf.getByRole('button', { name: 'Next template' }).click()
+  assert.ok(await said.evaluate((el) => el.isConnected))
+  assert.notEqual(await said.textContent(), before)
+  // Also where motion is welcome, a choice is in its place by the next frame.
+  await p.emulateMedia({ reducedMotion: 'no-preference' })
+  for (const group of [shelf, features.locator('.story-index')]) {
+    const [soon, later] = await group.evaluate(async (el) => {
+      const buttons = [...el.querySelectorAll('button')]
+      const places = () =>
+        buttons.map((it) => {
+          const { x, y, width, height } = it.getBoundingClientRect()
+          return [x, y, width, height].map(Math.round).join()
+        })
+      buttons[0].click()
+      await new Promise((done) => setTimeout(done, 900))
+      buttons[3].click()
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+      const soon = places()
+      await new Promise((done) => setTimeout(done, 900))
+      return [soon, places()]
+    })
+    assert.deepEqual(soon, later, 'A choice still travels')
+  }
+  const guidePage = await browser.newPage({ viewport: { width: 360, height: 740 } })
+  await guidePage.goto(base + '/uses/book-notes')
+  await guidePage.locator('.sample-page').waitFor()
+  assert.deepEqual(
+    await guidePage
+      .locator('.guide-words, .sample-page')
+      .evaluateAll((nodes) =>
+        nodes.map((el) => [getComputedStyle(el).opacity, el.getAnimations().length]),
+      ),
+    [
+      ['1', 0],
+      ['1', 0],
+    ],
+    'A guide is there without an entrance',
+  )
+  assert.equal(await guidePage.locator('.github-star').count(), 0)
+  assert.equal(
+    await guidePage.locator('.land-foot a[href="https://github.com/z4mbo/mininote"]').count(),
+    1,
+  )
+  await guidePage.close()
+  await p.emulateMedia({ reducedMotion: 'reduce' })
+  console.log(
+    'Shelf, features and tour controls take a finger and the arrow keys, and stay in place.',
   )
   for (const [i, item] of starters.entries()) {
     const width = [320, 390, 540, 768, 1024, 1440][i]

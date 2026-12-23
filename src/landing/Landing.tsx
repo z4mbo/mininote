@@ -32,7 +32,7 @@ const questions = [
   ],
   [
     'Can I write offline?',
-    'Yes. Desktop works offline, and the web editor can work offline after it has loaded. Changes stay on your device until you connect a sync service.',
+    'Yes. The desktop app works offline. In a browser, open Settings while you’re online and wait for “Ready to use offline”. Mininote can then reopen without a connection. Your notes stay on your device until you connect a sync service.',
   ],
   [
     'Can I host my own vault?',

@@ -178,7 +178,7 @@
   gap: 9px;
   /* Wide enough for either name, so nothing beside it moves. */
   min-width: 136px;
-  height: 40px;
+  height: 44px;
   padding: 0 17px 0 15px;
   border-radius: 100px;
   background: var(--leaf);
@@ -195,11 +195,12 @@
   flex: none;
   fill: currentColor;
 }
-/* A bead on a thread, as in the settings. */
+/* A bead on a thread, as in the settings. It can be taken anywhere above or below. */
 .tour-caption > input {
+  --bead: radial-gradient(circle 7px, var(--ink) 94%, transparent);
   appearance: none;
   width: 100%;
-  height: 40px;
+  height: 44px;
   margin: 0;
   border-radius: 6px;
   background:
@@ -214,16 +215,15 @@
 .tour-caption > input::-webkit-slider-thumb {
   appearance: none;
   width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--ink);
+  height: 44px;
+  background: var(--bead);
 }
 .tour-caption > input::-moz-range-thumb {
   width: 14px;
-  height: 14px;
+  height: 44px;
   border: 0;
-  border-radius: 50%;
-  background: var(--ink);
+  border-radius: 0;
+  background: var(--bead);
 }
 .tour-caption > input:focus-visible {
   outline: 2px solid var(--ink);
@@ -247,11 +247,18 @@
   animation: fade 0.2s 0.4s both;
 }
 .tour-caption > a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
   color: var(--ink);
 }
 @media (forced-colors: active) {
+  .tour-caption > button {
+    border: 1px solid;
+  }
   .tour-caption > input {
-    appearance: auto;
+    --ink: CanvasText;
+    --accent: Highlight;
   }
 }
 @container (max-width:850px) {
@@ -322,9 +329,6 @@
     grid-template-columns: auto 1fr;
     gap: 2px 16px;
     padding: 10px 4px 0;
-  }
-  .tour-caption > :is(button, input) {
-    height: 36px;
   }
   .tour-caption > p {
     grid-column: 1 / -1;

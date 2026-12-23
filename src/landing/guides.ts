@@ -30,7 +30,7 @@ export const guides: Record<Starter['slug'], Guide> = {
     steps: [
       [
         'Give one thought a home',
-        'Name the note after the idea. “Photographing the quiet parts” is easier to spot in a search than “Train, Tuesday”. Describe what you saw in your own words and add just enough context to remember where you were.',
+        'Choose the Connected ideas template and name the note after the idea. “Photographing the quiet parts” is easier to spot in a search than “Train, Tuesday”. Describe what you saw in your own words and add just enough context to remember where you were.',
       ],
       [
         'Connect it to something you have',
@@ -69,7 +69,7 @@ export const guides: Record<Starter['slug'], Guide> = {
     steps: [
       [
         'Turn a heading into a question',
-        'Give one page to a topic you can explain in a few minutes. In the study template, put the question first. Close the book and write your answer. Include a worked example, an equation or a detail that would change the answer.',
+        'Give one page to a topic you can explain in a few minutes. Choose the Study sheet template and put the question first. Close the book and write your answer. Include a worked example, an equation or a detail that would change the answer.',
       ],
       [
         'Check the difference',
@@ -92,7 +92,7 @@ export const guides: Record<Starter['slug'], Guide> = {
   'recipe-book': {
     title: 'Build a personal recipe book in Markdown',
     description:
-      'Build a searchable recipe book with a free Markdown template. Check ingredients and cook one step at a time on your phone, even offline.',
+      'Build a searchable recipe book with a free Markdown template. Check ingredients and cook one step at a time on your phone.',
     headline: 'Keep a recipe book.',
     intro:
       'Remember which version you cooked. Keep the ingredients, the steps and the one small change that made everyone ask for seconds.',
@@ -151,7 +151,7 @@ export const guides: Record<Starter['slug'], Guide> = {
     steps: [
       [
         'Make a reading list',
-        'Start a note called Reading list and add a checklist for the books on your shelf. Create a book note when you start reading. In New note, choose Browse templates, then Book, and enter the author. A date goes into the page automatically.',
+        'Start a note called Reading list and add a checklist for the books on your shelf. Create a book note when you start reading. In New note, set Template to Reading journal and enter the author. A date goes into the page automatically.',
       ],
       [
         'Give passages an address',

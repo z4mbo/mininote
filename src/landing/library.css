@@ -19,33 +19,37 @@
   container-type: inline-size;
   isolation: isolate;
   position: relative;
+  /* A closed book is never too thin for a finger. */
+  --spine: max(24px, 8.95cqw);
 }
 .book {
   position: relative;
   display: block;
-  flex: 0 0 8.95cqw;
+  flex: 0 0 var(--spine);
   min-width: 0;
   height: 62cqw;
-  transition:
-    flex 0.72s cubic-bezier(0.22, 0.72, 0.1, 1),
-    transform 0.42s var(--ease);
+  transition: none;
   border-radius: 4px;
   box-shadow:
     0 2px 3px #20160a14,
     0 13px 15px -11px #37230b4a;
 }
 .book[aria-pressed='true'] {
-  flex: 1 0 8.95cqw;
+  flex: 1 0 var(--spine);
   transform: translateY(-8px);
   box-shadow:
     0 2px 4px #1e170c0c,
     1px 9px 16px -8px #3e301e52,
     3px 25px 31px -20px #3e301e46;
 }
-.book:hover:not([aria-pressed='true']) {
-  transform: translateY(-6px);
+@media (hover: hover) {
+  .book:hover:not([aria-pressed='true']) {
+    filter: brightness(1.14);
+  }
 }
 .book:focus-visible {
+  /* Over the books on either side. */
+  z-index: 1;
   outline: 2px solid var(--ink);
   outline-offset: 5px;
 }
@@ -76,15 +80,12 @@
 .binding {
   position: absolute;
   inset: 0 auto 0 0;
-  width: 8.95cqw;
+  width: var(--spine, 8.95cqw);
   display: flex;
   flex-direction: column;
   align-items: center;
   padding: 4cqw 0 3.2cqw;
   gap: 4.7cqw;
-  transition:
-    opacity 0.32s ease 0.21s,
-    transform 0.52s var(--ease) 0.1s;
 }
 .binding > strong {
   writing-mode: vertical-rl;
@@ -124,11 +125,6 @@
   bottom: 0;
   width: 51cqw;
   opacity: 0;
-  transform-origin: left center;
-  transform: translateX(6cqw) scaleX(0.85);
-  transition:
-    opacity 0.21s ease,
-    transform 0.55s var(--ease);
 }
 .jacket:after {
   content: '';
@@ -175,17 +171,11 @@
 }
 .book[aria-pressed='true'] .binding,
 .chapter .binding {
-  transform: translateX(-4cqw);
   opacity: 0;
-  transition-delay: 0s;
 }
 .book[aria-pressed='true'] .jacket,
 .chapter .jacket {
   opacity: 1;
-  transform: none;
-  transition:
-    transform 0.65s var(--ease) 0.04s,
-    opacity 0.28s ease 0.11s;
 }
 .turner,
 .leaf-actions,
@@ -202,33 +192,39 @@
   display: flex;
   align-items: center;
 }
+/* Each arrow is 44px to a finger and 34px to the eye. The margin takes back what lies between. */
 .turner {
-  gap: 4px;
+  margin: -5px;
   color: #746e63;
 }
 .turner button {
-  height: 30px;
-  width: 30px;
+  position: relative;
+  isolation: isolate;
+  height: 44px;
+  width: 44px;
   display: grid;
   place-items: center;
+}
+.turner button::before {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  z-index: -1;
   border-radius: 50%;
   border: 1px solid #332a182b;
-  transition:
-    background 0.2s,
-    color 0.2s;
 }
 .turner button:hover {
   color: var(--ink);
+}
+.turner button:hover::before {
   background: #efeae1;
 }
-.leaf-copy {
-  animation: leaf-in 0.45s var(--ease);
+.turner button:focus-visible {
+  outline: none;
 }
-@keyframes leaf-in {
-  from {
-    transform: translateY(7px);
-    opacity: 0;
-  }
+.turner button:focus-visible::before {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 .leaf h3 {
   margin: 27px 0 14px;
@@ -246,7 +242,8 @@
   text-wrap: pretty;
 }
 .leaf p {
-  min-height: 3.24em;
+  /* As tall as the longest hint, so the links below stay where they are. */
+  min-height: 2lh;
   max-width: 350px;
 }
 .leaf-actions,
@@ -257,6 +254,9 @@
   font-size: 14px;
   font-weight: 500;
   flex-wrap: wrap;
+}
+.leaf-actions {
+  margin-block: 12px -12px;
 }
 .leaf-actions a,
 .page-link,
@@ -290,6 +290,7 @@
   transform: translateX(-4px);
 }
 /* A link that stands alone is as tall as a button. What it gains, its margins give back. */
+.leaf-actions a,
 .go-back,
 .guide-actions a,
 .sample-page figcaption a,
@@ -372,9 +373,6 @@
   align-items: center;
   padding: clamp(48px, 6.6vw, 124px) 0 clamp(80px, 9vw, 154px);
 }
-.guide-words {
-  animation: up 0.7s var(--ease);
-}
 .go-back {
   font-size: 13px;
   color: #625a4f;
@@ -407,7 +405,6 @@
     0 2px 4px #352a1910,
     0 0 0 1px #2c231214;
   border-radius: 13px;
-  animation: lift 0.9s var(--ease);
   color: #30312c;
 }
 .sample-cover {
@@ -608,7 +605,7 @@
     margin: 17px 0 10px;
   }
   .leaf-actions {
-    margin-top: 17px;
+    margin-top: 5px;
     gap: 14px;
   }
   .landing .open-source {
@@ -654,19 +651,14 @@
     right: 0;
     top: -2px;
   }
-  .turner button {
-    width: 35px;
-    height: 35px;
-  }
   .bookplate small {
     font-size: 2.3cqw;
   }
   .leaf h3 {
     font-size: clamp(26px, 8vw, 35px);
-    margin: 0 80px 10px 0;
+    margin: 0 90px 10px 0;
   }
   .leaf p {
-    min-height: 3.2em;
     line-height: 1.5;
     max-width: 380px;
   }
@@ -705,10 +697,6 @@
   }
   .open-source .source-words p {
     margin-top: 14px;
-  }
-
-  .open-source .github-star span {
-    display: inline;
   }
   .open-links {
     gap: 16px;
@@ -766,6 +754,17 @@
     margin-bottom: 31px;
   }
 }
+/* Where the longest hint takes three lines. */
+@media (max-width: 350px), (min-width: 761px) and (max-width: 860px) {
+  .leaf p {
+    min-height: 3lh;
+  }
+}
+@media (forced-colors: active) {
+  .volume {
+    border: 1px solid;
+  }
+}
 @media (max-width: 380px) {
   .open-links {
     gap: 13px;
@@ -781,17 +780,6 @@
   }
   .landing .guide-nav {
     font-size: 12px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .binding,
-  .jacket,
-  .book,
-  .leaf-copy,
-  .guide-words,
-  .sample-page {
-    animation: none;
-    transition: none !important;
   }
 }
 .demo-load.tour-poster {
