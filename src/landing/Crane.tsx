@@ -64,7 +64,6 @@ export function Crane() {
     const button = section.querySelector<HTMLAnchorElement>('.github-star')!
     const reduced = matchMedia('(prefers-reduced-motion: reduce)')
     let visible = false,
-      entered = false,
       frame = 0,
       last = 0,
       flight = 0,
@@ -132,10 +131,6 @@ export function Crane() {
     const observer = new IntersectionObserver(
       ([entry]) => {
         visible = entry.isIntersecting && entry.intersectionRatio > 0.25
-        if (visible && !entered) {
-          flight = 2
-          entered = true
-        }
         if (visible) wake()
         else stop()
       },

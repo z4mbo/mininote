@@ -141,6 +141,52 @@ try {
     if (/^https?:/.test(req.url()) && new URL(req.url()).origin !== base)
       remote.push(new URL(req.url()).origin)
   })
+  // On a short window the tour starts below the edge, and waits there.
+  for (const width of [320, 390, 768, 1440]) {
+    await p.setViewportSize({ width, height: 300 })
+    await p.goto(base + '/', { waitUntil: 'networkidle' })
+    assert.equal(await p.locator('.tour-poster').count(), 1)
+    assert.equal(await p.locator('#tour [data-scene]').count(), 0, 'Tour loaded early at ' + width)
+    const below = () => p.locator('#templates').evaluate((el) => el.offsetTop)
+    const before = await below()
+    // One way in is the keyboard, the other is to scroll there.
+    if (width === 390) await p.getByRole('link', { name: 'Start writing' }).first().focus()
+    else await p.locator('#tour').evaluate((el) => el.scrollIntoView({ behavior: 'instant' }))
+    await p.locator('#tour [data-scene]').waitFor()
+    assert.equal(await below(), before, 'The tour moves the page at ' + width)
+    assert.equal(await p.locator('.landing .scene canvas').count(), 0)
+    assert.ok(await p.evaluate(() => document.body.scrollWidth <= innerWidth))
+    for (const link of await p.getByRole('link', { name: 'Start writing' }).all())
+      assert.equal(await link.getAttribute('href'), '/app?new=1')
+    for (const link of await p.getByRole('link', { name: 'Open app' }).all())
+      assert.equal(await link.getAttribute('href'), '/app')
+    const targets = p.locator(
+      ':is(.land-head, .land-foot, .hero-buttons, .plans, .closing) :is(a, button)',
+    )
+    for (const target of await targets.all()) {
+      const box = await target.boundingBox()
+      if (box) assert.ok(box.height >= 44, (await target.textContent()) + ' height at ' + width)
+    }
+    const menu = p.getByRole('button', { name: 'Open navigation' })
+    assert.equal(await menu.isVisible(), width <= 700)
+    if (width <= 700) {
+      await menu.click()
+      const sheet = p.getByRole('dialog', { name: 'Menu' })
+      await sheet.waitFor()
+      await p.keyboard.press('Escape')
+      await sheet.waitFor({ state: 'hidden' })
+      assert.ok(await menu.evaluate((el) => el === document.activeElement))
+      await menu.click()
+      await sheet.getByRole('link', { name: 'FAQ' }).click()
+      await sheet.waitFor({ state: 'hidden' })
+      await p.waitForFunction(() => {
+        const { top } = document.querySelector('#faq').getBoundingClientRect()
+        return location.hash === '#faq' && top >= 0 && top < innerHeight
+      })
+    }
+  }
+  console.log('The tour loads on approach without moving the page. Links and menu verified.')
+  await p.setViewportSize({ width: 1280, height: 800 })
   await p.goto(base + '/#tour')
   await p.locator('#tour .prose').waitFor()
   await p.getByRole('button', { name: 'Download', exact: true }).first().click()
@@ -190,7 +236,7 @@ try {
     await modes.first().click()
     await modes.first().focus()
     await p.evaluate(() => document.fonts.ready)
-    for (const key of ['ai', 'graph', 'study', 'write', 'files']) {
+    for (const key of ['write', 'graph', 'files', 'study', 'ai']) {
       const current = features.locator('.story-for-' + key)
       await current.waitFor()
       await current
@@ -218,7 +264,7 @@ try {
       }
       await p.keyboard.press('ArrowRight')
     }
-    await features.locator('.story-for-ai').waitFor()
+    await features.locator('.story-for-write').waitFor()
   }
   console.log(
     'Keyboard navigation, the AI underline and five feature illustrations verified at 320–1440px.',

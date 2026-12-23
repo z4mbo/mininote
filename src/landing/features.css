@@ -101,6 +101,7 @@
 .story-view {
   position: absolute;
   inset: 0;
+  animation: fade 0.25s ease;
 }
 .story-cut {
   position: absolute;
@@ -495,77 +496,5 @@
   }
   .story-write p {
     margin-bottom: 2cqw;
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .features.visible .story-cut {
-    animation: open-print 0.88s var(--ease) both;
-  }
-  .features.waiting .story-view {
-    opacity: 0;
-  }
-  .features.visible .story-page,
-  .features .story-detail {
-    animation: open-leaf 0.74s var(--ease) both;
-  }
-  .features.visible .story-for-ai .story-page {
-    animation-name: ink-page;
-  }
-  @keyframes ink-page {
-    from {
-      opacity: 0;
-    }
-  }
-  .features.visible .story-end {
-    animation-delay: 0.41s;
-  }
-  .features.visible .story-thread path,
-  .features.visible .story-graph path {
-    stroke-dasharray: 1;
-    animation: thread-ideas 1.06s 0.18s var(--ease) both;
-  }
-  .features.visible .story-graph path.story-trace {
-    animation-delay: 0.42s;
-  }
-  .features.visible .story-thread circle {
-    animation: open-leaf 0.36s 0.74s var(--ease) both;
-  }
-  .features.visible .story-dot {
-    animation: press-stamp 0.44s 0.25s var(--ease) both;
-    transform-origin: 0 0;
-  }
-  .features.visible .story-front {
-    animation-delay: 0.14s;
-  }
-  .features.visible .story-answer {
-    animation: open-leaf 0.6s 0.54s var(--ease) both;
-  }
-  .features.visible .story-for-write .print-chosen,
-  .features.visible .story-selected {
-    animation: open-leaf 0.5s 0.33s var(--ease) both;
-  }
-  @keyframes open-print {
-    from {
-      opacity: 0.15;
-      scale: 0.91;
-    }
-  }
-  @keyframes thread-ideas {
-    from {
-      stroke-dashoffset: 1;
-    }
-  }
-  @keyframes press-stamp {
-    from {
-      opacity: 0;
-      scale: 0.62;
-    }
-  }
-  @keyframes open-leaf {
-    from {
-      opacity: 0;
-      translate: 0 2cqw;
-      rotate: 1deg;
-    }
   }
 }

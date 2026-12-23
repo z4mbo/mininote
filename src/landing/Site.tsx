@@ -6,9 +6,9 @@ import { guides } from './guides'
 export const pages = [
   {
     path: '/',
-    title: 'Mininote — Local-first Markdown notes for your second brain',
+    title: 'Mininote — A local-first Markdown editor',
     description:
-      'An open-source note-taking app for connected Markdown notes, AI-assisted writing, flashcards and private journals. Available on the web, Windows, macOS and Linux.',
+      'Write and connect notes in plain Markdown that stays on your device. Open source, with no account needed. For the web, Windows, macOS and Linux.',
   },
   ...starters.map((item) => ({
     path: '/uses/' + item.slug,

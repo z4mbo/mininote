@@ -4,29 +4,8 @@ import { ArrowUpRight, ChevronRight, FileText, Folder, FolderOpen } from 'lucide
 import { Ink } from '../ai/Ink'
 
 // Everything in the illustration belongs to the same example notebook.
-// Selection changes the illustration only. The tour above runs on its own.
+// Selection changes the illustration only.
 const examples = [
-  {
-    key: 'ai',
-    short: 'AI',
-    name: 'Link ideas with AI',
-    detail:
-      'Ask AI to find the key ideas in a note. Choose which ones deserve a page of their own, then review the drafts and links before you save.',
-  },
-  {
-    key: 'graph',
-    short: 'Graph',
-    name: 'Explore your graph',
-    detail:
-      'Type [[ to connect two notes. See what links back to a page, or trace a path between distant ideas and read the sentences that join them.',
-  },
-  {
-    key: 'study',
-    short: 'Study',
-    name: 'Study what you write',
-    detail:
-      'Turn your notes into flashcards or a quiz. Review a few cards each day, return to a source or ask AI to explain an answer you missed.',
-  },
   {
     key: 'write',
     short: 'Write',
@@ -35,11 +14,32 @@ const examples = [
       'Start with an empty page. Type / for a checklist, equation or table. Drag blocks into place, or switch to Markdown with one shortcut.',
   },
   {
+    key: 'graph',
+    short: 'Link',
+    name: 'Connect your notes',
+    detail:
+      'Type [[ to connect two notes. See what links back to a page, or trace a path between distant ideas and read the sentences that join them.',
+  },
+  {
     key: 'files',
     short: 'Files',
     name: 'Keep your files',
     detail:
       'Point Mininote at a folder on your computer. Each note is a plain Markdown file. Sync your vault through your own server or keep it offline.',
+  },
+  {
+    key: 'study',
+    short: 'Study',
+    name: 'Remember what you wrote',
+    detail:
+      'Make flashcards or a quiz from your notes. Review a few cards each day, and go back to the source when you miss an answer.',
+  },
+  {
+    key: 'ai',
+    short: 'AI',
+    name: 'Ask AI when you want to',
+    detail:
+      'AI is optional. Connect a provider and have it find the key ideas in a note, then review each draft and link before you save.',
   },
 ] as const
 function Prints({ spring = false }: { spring?: boolean }) {
@@ -315,13 +315,13 @@ function FilesPrint() {
     </>
   )
 }
-const drawings = [Idea, MapPrint, StudyPrint, WritePrint, FilesPrint]
+const drawings = [WritePrint, MapPrint, FilesPrint, StudyPrint, Idea]
 export function Features() {
   const [active, pick] = useState(0)
   const Illustration = drawings[active]
   return (
     <section id="features" className="section features" aria-labelledby="features-title">
-      <h2 id="features-title">One note, many paths.</h2>
+      <h2 id="features-title">What you can do with a note.</h2>
       <div
         className="story-index"
         role="group"

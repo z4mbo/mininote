@@ -89,7 +89,7 @@ export function Library() {
   }
   return (
     <section className="section library" id="templates">
-      <h2>For the things worth keeping.</h2>
+      <h2>Start from a template.</h2>
       <div className="library-spread">
         <div
           className="shelf"
@@ -289,10 +289,10 @@ export function OpenSource() {
   return (
     <section className="section open-source" id="source">
       <div className="source-words">
-        <h2>Open by design.</h2>
+        <h2>Free and open source.</h2>
         <p>
-          Mininote is free and open source under the MIT license. Read the code, build the desktop
-          app or run your own sync server.
+          Mininote is published under the MIT license. Read the code, build the desktop app or run
+          your own sync server.
         </p>
         <div className="open-links">
           <Star />

@@ -1,16 +1,6 @@
-import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react'
-import {
-  ArrowDownToLine,
-  ArrowUpRight,
-  ChevronDown,
-  Cloud,
-  HardDrive,
-  Menu,
-  Plus,
-  Server,
-  X,
-} from 'lucide-react'
-import { Star, Library, OpenSource, GuideNav } from './Library'
+import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 'react'
+import { ArrowDownToLine, ArrowUpRight, Cloud, HardDrive, Menu, Plus, Server } from 'lucide-react'
+import { Library, OpenSource, GuideNav } from './Library'
 import { Atmosphere } from './Atmosphere'
 import { Features } from './Features'
 import { tourArt } from './paintings'
@@ -64,7 +54,7 @@ function Pricing({ join }: { join: () => void }) {
           <h3>On your device</h3>
           <strong>Free</strong>
           <p>Full editor, local folders and Markdown export. No account needed.</p>
-          <a href="/app">Start writing</a>
+          <a href="/app?new=1">Start writing</a>
         </div>
         <div>
           <Server />
@@ -115,28 +105,30 @@ function TourPoster() {
 export default function Landing() {
   const [modal, setModal] = useState<'download' | 'privacy' | 'menu' | 'waitlist' | null>(null)
   const [Tour, prepare] = useState<ComponentType>()
+  const [near, approach] = useState(false)
+  const tour = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const params = new URLSearchParams(location.search)
     if (params.has('waitlist')) setModal('waitlist')
     if (params.has('download')) setModal('download')
-    // The poster stays until the tour can take its place, or if it never comes.
-    import('./Example').then((it) => prepare(() => it.default)).catch(() => {})
-    // The drawing in Features waits until enough of it can be seen.
-    const features = document.querySelector('.features')!
-    features.classList.add('waiting')
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry.isIntersecting) return
-        features.classList.replace('waiting', 'visible')
-        observer.disconnect()
-      },
-      { threshold: 0.35 },
-    )
-    observer.observe(features.querySelector('.story-plate')!)
     if (location.hash)
       requestAnimationFrame(() => document.getElementById(location.hash.slice(1))?.scrollIntoView())
-    return () => observer.disconnect()
   }, [])
+  useEffect(() => {
+    if (near) {
+      // The poster stays until the tour can take its place, or if it never comes.
+      import('./Example').then((it) => prepare(() => it.default)).catch(() => {})
+      return
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) approach(true)
+      },
+      { rootMargin: '100px 0px' },
+    )
+    observer.observe(tour.current!)
+    return () => observer.disconnect()
+  }, [near])
   const download = () => setModal('download')
   const close = () => setModal(null)
   const links = (
@@ -147,7 +139,6 @@ export default function Landing() {
       <a href="#templates" onClick={close}>
         Templates
       </a>
-      <button onClick={download}>Download</button>
       <a href="#pricing" onClick={close}>
         Pricing
       </a>
@@ -159,7 +150,8 @@ export default function Landing() {
   return (
     <div className="landing">
       <main>
-        <div className="intro" id="top">
+        {/* Its controls are there by the time the keyboard reaches them. */}
+        <div className="intro" id="top" onFocus={() => approach(true)}>
           <Atmosphere />
           <header className="land-head">
             <a href="#top" aria-label="Mininote home">
@@ -167,7 +159,6 @@ export default function Landing() {
             </a>
             <nav aria-label="Website">{links}</nav>
             <div>
-              <Star />
               <a href="/app" className="open-app">
                 Open app
               </a>
@@ -182,19 +173,19 @@ export default function Landing() {
           <div className="hero-copy">
             <h1>A quiet place to think.</h1>
             <p>
-              A second brain in plain Markdown. <br />
-              Link your notes, study with AI and keep your files.
+              Write and connect your notes in plain Markdown. <br />
+              They stay on your device. No account needed.
             </p>
             <div className="hero-buttons">
-              <a className="button primary" href="/app">
+              <a className="button primary" href="/app?new=1">
                 Start writing
               </a>
               <button className="button download" onClick={download}>
-                <ArrowDownToLine /> Download <ChevronDown size={14} />
+                <ArrowDownToLine /> Download
               </button>
             </div>
           </div>
-          <div className="demo-wrap" id="tour">
+          <div className="demo-wrap" id="tour" ref={tour}>
             {Tour ? <Tour /> : <TourPoster />}
           </div>
         </div>
@@ -219,7 +210,6 @@ export default function Landing() {
         <section className="closing">
           <Atmosphere evening />
           <div className="closing-copy">
-            <Brand />
             <h2>Start with a blank page.</h2>
             <a href="/app?new=1" className="button primary">
               Start writing
@@ -253,16 +243,9 @@ export default function Landing() {
         </Suspense>
       )}
       {modal === 'menu' && (
-        <div className="nav-overlay">
-          <div>
-            <Brand />
-            <IconButton icon={X} label="Close navigation" onClick={close} />
-          </div>
-          <nav>{links}</nav>
-          <a href="/app" className="button primary">
-            Open app
-          </a>
-        </div>
+        <Dialog title="Menu" className="nav-overlay" close={close}>
+          <nav aria-label="Website">{links}</nav>
+        </Dialog>
       )}
       {modal === 'privacy' && (
         <Dialog title="Your notes and privacy" close={close}>
