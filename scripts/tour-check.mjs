@@ -262,6 +262,20 @@ try {
             'Leave a little room in the day for getting lost.',
           )
         }
+        // The dialog says what the app says, and shows its templates within the frame.
+        if (frame === 'template') {
+          const card = target.locator('.tour-veil .compose-note')
+          assert.deepEqual(await card.locator('option').allTextContents(), ['Travel', 'City guide'])
+          assert.equal(await card.getByLabel('New folder').isVisible(), true)
+          assert.equal(await card.locator('.template-new').isVisible(), width > 500)
+          assert.equal(await card.locator('.pattern-strip button').first().isVisible(), true)
+          const sheet = await card.boundingBox()
+          const room = await target.locator('.demo-border').boundingBox()
+          assert.ok(
+            sheet.y >= room.y && sheet.y + sheet.height <= room.y + room.height,
+            'dialog at ' + width,
+          )
+        }
         // The page under the dialog keeps what was typed on it.
         if (frame === 'sync')
           assert.match(

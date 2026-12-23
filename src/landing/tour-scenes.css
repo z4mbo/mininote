@@ -730,6 +730,16 @@
     min-height: 28px;
   }
 }
+/* As compose.css has it for the dialog element. The tour keeps the covers on every
+   screen, since they are what this scene is about. */
+@media (max-width: 500px) {
+  .tour-veil .template-new {
+    display: none;
+  }
+  .tour-veil .compose-line:has(.template-new) {
+    grid-template-columns: 76px minmax(0, 1fr);
+  }
+}
 .tour-sheet {
   width: 410px;
   display: flex;
@@ -1071,12 +1081,8 @@
 }
 @container (max-width:330px) {
   /* One row of covers, and the dialog fits. */
-  .tour-veil .pattern-strip button:nth-child(n + 4),
-  .tour-veil .compose-line .icon-button {
+  .tour-veil .pattern-strip button:nth-child(n + 4) {
     display: none;
-  }
-  .tour-veil .compose-line {
-    grid-template-columns: 76px minmax(0, 1fr);
   }
 }
 @container (max-width:300px) {

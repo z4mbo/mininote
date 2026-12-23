@@ -5,6 +5,7 @@ import { showForm } from './template-demo.mjs'
 import { showCook } from './cook-demo.mjs'
 import { showSync } from './sync-demo.mjs'
 import { showProof } from './proof-demo.mjs'
+import assert from 'node:assert/strict'
 import { preview } from 'vite'
 import { chromium, webkit } from '@playwright/test'
 import { mkdir, readFile } from 'node:fs/promises'
@@ -133,6 +134,9 @@ const scenes = {
   quizPhone: [390, 844, '/app?panel=ai'],
   aiPhone: [390, 844, '/app?panel=ai'],
   compose: [1250, 850, '/app?new=1'],
+  empty: [1280, 820, '/app?new=1'],
+  emptyDark: [1280, 820, '/app?new=1'],
+  emptyPhone: [390, 844, '/app?new=1'],
   recipe: [1290, 900, '/app?new=1&template=recipe-book'],
   recipePhone: [390, 844, '/app?new=1&template=recipe-book'],
   entry: [1280, 820, '/app?new=1&template=daily-journal'],
@@ -333,9 +337,23 @@ try {
               ? '.graph-canvas'
               : name.startsWith('study')
                 ? '.study-view'
-                : '.prose',
+                : // A first visit that came to write has no page yet, only the title to fill in.
+                  path.startsWith('/app?new=1')
+                  ? 'dialog.compose-note[open] input[aria-label="New note title"]:focus'
+                  : '.prose',
       )
       .waitFor({ timeout: 8000 })
+    const preset = new URL(path, base).searchParams.get('template')
+    if (preset) assert.equal(await page.locator('#template').inputValue(), preset)
+    if (name.startsWith('empty')) {
+      await page.keyboard.press('Escape')
+      await page.locator('dialog').waitFor({ state: 'detached', timeout: 4000 })
+      // These words stand here only while the notebook holds no note at all.
+      await page
+        .locator('.empty-work')
+        .getByText('Create your first note or open a folder of Markdown files.')
+        .waitFor({ timeout: 4000 })
+    }
     await page.evaluate(async () => {
       await document.fonts.ready
       await Promise.all(

@@ -5,6 +5,7 @@ import { showBlocks } from './block-demo.mjs'
 import { showForm } from './template-demo.mjs'
 import { showCook } from './cook-demo.mjs'
 import { showProof } from './proof-demo.mjs'
+import assert from 'node:assert/strict'
 import { chromium } from '@playwright/test'
 import { AxeBuilder } from '@axe-core/playwright'
 import { preview } from 'vite'
@@ -44,6 +45,7 @@ const targets = {
   slashTableMore: '/app',
   slashTableDelete: '/app',
   compose: '/app?new=1',
+  empty: '/app?new=1',
   recipe: '/app?new=1&template=recipe-book',
   ai: '/app?panel=ai',
   notes: '/app?panel=notes',
@@ -110,8 +112,24 @@ try {
           await p.locator('#tour').scrollIntoViewIfNeeded()
           await p.getByRole('slider', { name: 'Tour scene' }).waitFor()
         }
-        if (!study && !['home', 'guide', 'graph'].includes(name))
+        if (path.startsWith('/app?new=1')) {
+          // A first visit that came to write has no page yet, only the title to fill in.
+          await p
+            .locator('dialog.compose-note[open] input[aria-label="New note title"]:focus')
+            .waitFor()
+          const preset = new URL(path, base).searchParams.get('template')
+          if (preset) assert.equal(await p.locator('#template').inputValue(), preset)
+        } else if (!study && !['home', 'guide', 'graph'].includes(name))
           await p.locator('.prose').first().waitFor()
+        if (name === 'empty') {
+          await p.keyboard.press('Escape')
+          await p.locator('dialog').waitFor({ state: 'detached' })
+          // These words stand here only while the notebook holds no note at all.
+          await p
+            .locator('.empty-work')
+            .getByText('Create your first note or open a folder of Markdown files.')
+            .waitFor()
+        }
         if (name.startsWith('download')) {
           await p.locator('.download-row a').first().waitFor()
           if (name !== 'download') await p.getByRole('button', { name: 'Check a download' }).click()

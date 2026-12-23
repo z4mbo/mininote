@@ -535,10 +535,10 @@ function Compose() {
           </div>
           {(
             [
-              [Folder, 'Save to', 'Travel (default)', FolderPlus, 'New folder'],
-              [LayoutTemplate, 'Template', 'City guide', Plus, 'Create template'],
+              [Folder, 'Save to', 'Travel', FolderPlus, 'New folder', ''],
+              [LayoutTemplate, 'Template', 'City guide', Plus, 'Create template', 'template-new'],
             ] as const
-          ).map(([Icon, label, value, More, more]) => (
+          ).map(([Icon, label, value, More, more, name]) => (
             <div className="compose-line" key={label}>
               <label>
                 <Icon size={16} />
@@ -548,7 +548,7 @@ function Compose() {
                 <option>{value}</option>
               </select>
               <ChevronDown size={13} />
-              <IconButton icon={More} label={more} />
+              <IconButton icon={More} label={more} className={name} />
             </div>
           ))}
           <button className="starters-toggle" aria-expanded>
