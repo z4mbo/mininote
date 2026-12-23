@@ -244,6 +244,43 @@ describe('a save that failed', () => {
   })
 })
 
+it('stays with words that were refused while the next vault was opening', async () => {
+  const { book, id, vault } = await start()
+  await book.createVault('Next')
+  const next = book.state().vault.id
+  await book.switchVault(vault)
+  const real = storage.shelf
+  let held = false
+  vi.spyOn(storage, 'shelf').mockImplementation(async (key, known) => {
+    const shelf = await real(key, known)
+    if (key === next && !held) {
+      held = true
+      vi.spyOn(storage, 'commit').mockRejectedValueOnce(full())
+      book.edit(id, 'Second')
+      // The next vault is handed over only once nothing is left running here.
+      await vi.waitFor(() =>
+        expect(book.state()).toMatchObject({
+          busy: false,
+          error: expect.stringMatching(/^Storage is full/),
+        }),
+      )
+    }
+    return shelf
+  })
+  await expect(book.switchVault(next)).rejects.toThrow(/before switching/)
+  expect(held).toBe(true)
+  expect(book.state().vault.id).toBe(vault)
+  expect(book.state().error).toMatch(/^Storage is full/)
+  expect(note(book, id).text).toBe('Second')
+  expect(book.unsaved().map((n) => n.id)).toEqual([id])
+
+  await book.retrySave()
+  expect(book.state().error).toBeUndefined()
+  await book.switchVault(next)
+  expect(book.state()).toMatchObject({ vault: { id: next }, notes: [] })
+  expect((await real(vault))!.notes.find((n) => n.id === id)!.text).toBe('Second')
+})
+
 describe('a check that could not read the database', () => {
   it('is over once the next one can, though nothing has changed', async () => {
     const { book, vault } = await start()

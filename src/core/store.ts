@@ -456,8 +456,9 @@ export class Notebook {
       warning = message(e)
     }
     let shelf = await storage.shelf(vault.id)
-    // The vault being left may have been edited or read again since.
-    while (this.working) {
+    // The vault being left may have been edited or read again since, and that
+    // may have failed already. leave() throws while any of it is unsaved.
+    while (this.working || this.blocked) {
       await this.leave()
       shelf = await storage.shelf(vault.id)
     }

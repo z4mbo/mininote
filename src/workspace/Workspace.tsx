@@ -472,15 +472,18 @@ export default function Workspace({ book }: { book: Notebook }) {
     switchSource()
   }
   function switchSource() {
-    if (note) setSourceOverride({ id: note.id, enabled: !source })
-    setMenu(false)
-    // Whoever was writing goes on writing, in the other view.
+    // Whoever was writing goes on writing, in the other view. The next key can
+    // come before the next frame does.
+    flushSync(() => {
+      if (note) setSourceOverride({ id: note.id, enabled: !source })
+      setMenu(false)
+      // The page behind a warning takes no focus until it closes.
+      setPanel(null)
+    })
     if (caret.current)
-      requestAnimationFrame(() =>
-        paper.current
-          ?.querySelector<HTMLElement>('textarea.source, .prose')
-          ?.focus({ preventScroll: true }),
-      )
+      paper.current
+        ?.querySelector<HTMLElement>('textarea.source, .prose')
+        ?.focus({ preventScroll: true })
   }
   function show(next: Panel | null) {
     setWriting(false)
@@ -613,25 +616,30 @@ export default function Workspace({ book }: { book: Notebook }) {
     show('newNote')
   }
   function created(id: string, untitled: boolean) {
-    if (untitled) autoFocus.current = id
-    navigate()
-    if (!untitled)
+    if (untitled) {
+      autoFocus.current = id
+      navigate()
+      return
+    }
+    function write() {
+      const body = paper.current?.querySelector<HTMLTextAreaElement>('textarea.source')
+      if (body) body.focus()
+      else if (editor.current && !editor.current.isDestroyed) {
+        const { state, view } = editor.current
+        view.dispatch(state.tr.setSelection(EditorSelection.atEnd(state.doc)).scrollIntoView())
+        view.focus()
+      }
+    }
+    // The first letters can follow Enter before the next frame does, so the page
+    // is drawn and has the caret by the time this event ends.
+    flushSync(navigate)
+    write()
+    const placed = () => document.activeElement?.closest('.paper')
+    if (!placed())
       requestAnimationFrame(() => {
-        // A click or first keystroke can arrive before this frame. Never
-        // move an existing caret to the last cell of a new table.
-        if (
-          book.state().active !== id ||
-          document.activeElement?.closest('.paper') ||
-          document.querySelector('dialog[open]')
-        )
-          return
-        const body = paper.current?.querySelector<HTMLTextAreaElement>('textarea.source')
-        if (body) body.focus()
-        else if (editor.current && !editor.current.isDestroyed && !editor.current.view.hasFocus()) {
-          const { state, view } = editor.current
-          view.dispatch(state.tr.setSelection(EditorSelection.atEnd(state.doc)).scrollIntoView())
-          view.focus()
-        }
+        // Never move an existing caret to the last cell of a new table.
+        if (book.state().active === id && !placed() && !document.querySelector('dialog[open]'))
+          write()
       })
   }
   function composeDay(date: Date) {

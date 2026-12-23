@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { body, button, newNote, saved, source, start, title } from './helpers'
+import { body, button, newNote, saved, source, start, title, write } from './helpers'
 
 const name = (page: Page) => page.getByLabel('New note title')
 const dialog = (page: Page, label: string) => page.getByRole('dialog', { name: label, exact: true })
@@ -47,6 +47,97 @@ test('Start writing opens on the title, and Enter leads to the first line', asyn
   await expect(body(page)).toHaveText('The first line.')
   await expect(page.getByRole('dialog')).toHaveCount(0)
   expect(await paths(page)).toEqual(['A quiet start.md'])
+})
+
+// Every key is on its way before the page has answered the first, as when
+// somebody types on without looking. Waiting for the focus would hide lost letters.
+async function burst(page: Page, key: 'Enter' | 'Source', text: string) {
+  if (page.context().browser()!.browserType().name() !== 'chromium') {
+    await page.keyboard.press(key === 'Enter' ? key : 'Control+Shift+e')
+    return page.keyboard.type(text)
+  }
+  const cdp = await page.context().newCDPSession(page)
+  const first =
+    key === 'Enter'
+      ? { key, code: key, windowsVirtualKeyCode: 13, text: '\r' }
+      : { key: 'E', code: 'KeyE', windowsVirtualKeyCode: 69, modifiers: 10 }
+  await Promise.all(
+    [first, ...[...text].map((c) => ({ key: c, text: c }))].flatMap((event) => [
+      cdp.send('Input.dispatchKeyEvent', {
+        type: 'text' in event ? 'keyDown' : 'rawKeyDown',
+        ...event,
+      }),
+      cdp.send('Input.dispatchKeyEvent', { ...event, type: 'keyUp', text: undefined }),
+    ]),
+  )
+  await cdp.detach()
+}
+
+for (const rate of [1, 4])
+  test(`no letter typed right after Enter is lost at ${rate}x`, async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium' && rate > 1, 'Only Chromium can slow its processor down')
+    if (rate > 1)
+      await (
+        await page.context().newCDPSession(page)
+      ).send('Emulation.setCPUThrottlingRate', { rate })
+    await page.goto('/app?new=1')
+    await expect(name(page)).toBeFocused()
+    await page.keyboard.type('Quick')
+    await burst(page, 'Enter', 'first words')
+    await expect(title(page)).toHaveValue('Quick')
+    await expect(body(page)).toHaveText('first words')
+
+    // Into the source and back, the same words go on.
+    await burst(page, 'Source', 'seen ')
+    await expect(source(page)).toHaveValue(/seen /)
+    await write(page, 'Kept as it is.\n\n<!-- A comment -->\n')
+    await saved(page)
+    await page.reload()
+    await expect(source(page)).toHaveValue(/A comment/)
+    await source(page).focus()
+    await page.keyboard.press('Control+Shift+e')
+    await button(page, 'Switch to blocks').click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(body(page)).toBeFocused()
+
+    await page.keyboard.press('Control+Shift+m')
+    await expect(name(page)).toBeFocused()
+    await page.getByLabel('File format').selectOption('.tex')
+    await name(page).fill('Waves')
+    await burst(page, 'Enter', 'first words')
+    await expect(source(page)).toHaveValue(/first words/)
+    await expect(source(page)).toHaveValue(/\\title\{Waves\}/)
+
+    // A name typed on the page itself replaces the one it was given.
+    await page.keyboard.press('Control+Shift+m')
+    await expect(name(page)).toBeFocused()
+    await burst(page, 'Enter', 'Blue cup')
+    await expect(title(page)).toHaveValue('Blue cup')
+  })
+
+test('letters typed right after Enter go on where a template ends, also in a table', async ({
+  page,
+}) => {
+  await start(page)
+  await page.keyboard.press('Control+Shift+m')
+  await page.locator('#template').selectOption('new')
+  await page.getByLabel('Template name').fill('Shelf')
+  await page
+    .getByLabel('Template content')
+    .fill('Books to read.\n\n| Book | Author |\n| --- | --- |\n| Kitchen |  |')
+  await button(page, 'Save template').click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.keyboard.press('Control+Shift+m')
+  await page.locator('#template').selectOption({ label: 'Shelf' })
+  await name(page).fill('Winter shelf')
+  await burst(page, 'Enter', 'Yoshimoto')
+  await expect(title(page)).toHaveValue('Winter shelf')
+  await expect(body(page)).toBeFocused()
+  await expect(body(page).locator('table')).toHaveCount(1)
+  await expect(body(page)).toContainText('Yoshimoto')
+  await page.keyboard.press('Control+z')
+  await expect(body(page)).not.toContainText('Yoshimoto')
+  await expect(body(page).locator('table').getByText('Kitchen')).toBeVisible()
 })
 
 test('a first visit that is called off leaves an empty notebook, without the examples', async ({
