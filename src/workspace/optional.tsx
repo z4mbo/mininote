@@ -4,29 +4,29 @@ export type Part = { label: string; ready: () => boolean; load: () => Promise<vo
 
 // A part of the workspace with files of its own. It draws nothing until they are
 // here, and then answers in the same render. React.lazy would keep a failure for good.
-export function optional<Name extends string, Props extends object>(
+// The part is the default export of its file, or the one named like the file.
+export function optional<File extends string, Props extends object>(
   label: string,
-  get: () => Promise<Record<Name, ComponentType<Props>>>,
-  name: Name,
+  file: File,
+  get: () => Promise<{ [name in File | 'default']?: ComponentType<Props> }>,
 ) {
+  // Its own built file. A failure may name one that it shares with others instead.
+  const built = new RegExp(`/assets/${file}-[\\w-]+\\.js(?=\\s|$)`)
   let View: ComponentType<Props> | undefined
   let coming: Promise<void> | undefined
   let refused = false
   let tries = 0
-  async function fetched() {
+  async function fetched(): ReturnType<typeof get> {
     try {
       return await get()
     } catch (error) {
-      // Only a module that failed is named here. A stylesheet is asked for again by Vite.
-      const address = /\S+:\/\/\S+\.js\b/.exec(String(error))?.[0]
-      if (!address || !refused) {
-        refused ||= !!address
+      const path = built.exec(String(error))?.[0]
+      if (!path || !refused) {
+        refused ||= !!path
         throw error
       }
       // Some browsers never ask twice for a module that failed. A new address is a new module.
-      return (await import(/* @vite-ignore */ `${address}?again=${++tries}`)) as Awaited<
-        ReturnType<typeof get>
-      >
+      return await import(/* @vite-ignore */ `${path}?again=${++tries}`)
     }
   }
   return Object.assign((props: Props) => View && <View {...props} />, {
@@ -34,7 +34,10 @@ export function optional<Name extends string, Props extends object>(
     ready: () => !!View,
     load: () =>
       (coming ??= fetched()
-        .then((module) => void (View = module[name]))
+        .then((module) => {
+          View = module.default ?? module[file]
+          if (!View) throw Error(`${file} is missing from its file`)
+        })
         .finally(() => (coming = undefined))),
   })
 }

@@ -78,17 +78,17 @@ import './workspace.css'
 import './menu.css'
 import './writing.css'
 import './library.css'
-const Passages = optional('Saved passages', () => import('./Passages'), 'default')
-const Clipping = optional('Save a passage', () => import('./Clipping'), 'default')
-const Outline = optional('Outline', () => import('./Outline'), 'default')
-const Discover = optional('Related notes', () => import('./Discover'), 'default')
-const Cooking = optional('Cooking mode', () => import('../cook/Cooking'), 'default')
-const Calendar = optional('Calendar', () => import('./Calendar'), 'default')
-const Typeset = optional('Typeset PDF', () => import('../latex/Typeset'), 'default')
-const ShareDialog = optional('Share', () => import('../share/ShareDialog'), 'default')
-const Study = optional('Study', () => import('../study/Study'), 'Study')
-const Assistant = optional('Assistant', () => import('../ai/Assistant'), 'Assistant')
-const Graph = optional('Graph', () => import('./Graph'), 'Graph')
+const Passages = optional('Saved passages', 'Passages', () => import('./Passages'))
+const Clipping = optional('Save a passage', 'Clipping', () => import('./Clipping'))
+const Outline = optional('Outline', 'Outline', () => import('./Outline'))
+const Discover = optional('Related notes', 'Discover', () => import('./Discover'))
+const Cooking = optional('Cooking mode', 'Cooking', () => import('../cook/Cooking'))
+const Calendar = optional('Calendar', 'Calendar', () => import('./Calendar'))
+const Typeset = optional('Typeset PDF', 'Typeset', () => import('../latex/Typeset'))
+const ShareDialog = optional('Share', 'ShareDialog', () => import('../share/ShareDialog'))
+const Study = optional('Study', 'Study', () => import('../study/Study'))
+const Assistant = optional('Assistant', 'Assistant', () => import('../ai/Assistant'))
+const Graph = optional('Graph', 'Graph', () => import('./Graph'))
 const panels: Partial<Record<Panel, Part>> = {
   passages: Passages,
   discover: Discover,
