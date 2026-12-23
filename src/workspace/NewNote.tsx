@@ -349,7 +349,7 @@ export function NewNote({
               {folders.map((p) => (
                 <option key={p} value={p}>
                   {p || vault.name}
-                  {p === (vault.defaultFolder ?? '') ? ' (default)' : ''}
+                  {p !== folder && p === (vault.defaultFolder ?? '') ? ' (default)' : ''}
                 </option>
               ))}
             </select>
@@ -410,7 +410,12 @@ export function NewNote({
             <option value="new">+ Create template…</option>
           </select>
           <ChevronDown size={13} />
-          <IconButton icon={Plus} label="Create template" onClick={newTemplate} />
+          <IconButton
+            icon={Plus}
+            label="Create template"
+            className="template-new"
+            onClick={newTemplate}
+          />
         </div>
         <button
           className="starters-toggle"

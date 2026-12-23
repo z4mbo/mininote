@@ -389,6 +389,19 @@
   .starters-toggle {
     margin-left: 91px;
   }
+  /* The list of templates can create one too. */
+  dialog.compose-note .template-new {
+    display: none;
+  }
+  dialog.compose-note .compose-line:has(.template-new) {
+    grid-template-columns: 76px minmax(0, 1fr);
+  }
+}
+/* On the smallest screens that list is the one place to choose a template. */
+@media (max-width: 360px) {
+  dialog.compose-note :is(.starters-toggle, #starters) {
+    display: none;
+  }
 }
 @media (pointer: coarse) {
   .compose-note

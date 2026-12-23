@@ -1,5 +1,5 @@
 import { dailyPreferences, sameDaily } from './days'
-import { legacyReviews, sameReviews } from '../study/reviews'
+import { legacyReviews, mergeReviews, sameReviews } from '../study/reviews'
 import { schedule, type Grade, type RecordBook } from '../study/decks'
 import type { exchange } from '../sync/client'
 import { renamedReferences } from './links'
@@ -45,6 +45,10 @@ export function message(e: unknown) {
     return 'Storage is full. Export a backup or free up space on this device and retry.'
   return e instanceof Error ? e.message : String(e)
 }
+
+// The database refused a write. It is already on the page when it is thrown.
+class SaveError extends Error {}
+type Problem = 'save' | 'history' | 'study' | 'other'
 
 const sizes = new WeakMap<Note, number>()
 const encoder = new TextEncoder()
@@ -183,7 +187,7 @@ export class Notebook {
     const { active, rev } = this.snapshot
     this.replace(next, changed, active, rev + Number(changed.some((n) => n.id === active)))
     await this.flush()
-    if (this.snapshot.error) throw Error(this.snapshot.error)
+    if (this.blocked) throw Error(this.snapshot.error)
     return changed.length
   }
   attachments() {
@@ -232,6 +236,9 @@ export class Notebook {
       document.removeEventListener('visibilitychange', resume)
     }
   }
+  savedModified(id: string) {
+    return this.shelf?.notes.find((n) => n.id === id)?.modified
+  }
   catchUp = () => this.persist(true)
   private persist(refresh = false): Promise<void> {
     if (this.demo) return Promise.resolve()
@@ -262,12 +269,16 @@ export class Notebook {
           if (this.snapshot.vault.id !== id) return
           this.shelf = { vault: current.vault, notes: current.notes, generation: head + 1 }
           this.channel?.postMessage({ id, generation: head + 1 })
+          this.settled('save')
           return
         }
         refresh = true
       }
     }
-    const next = this.sequence.then(job)
+    const next = this.sequence.then(job).catch((e) => {
+      if (id === this.snapshot.vault.id) this.problem('save', message(e))
+      throw new SaveError(message(e), { cause: e })
+    })
     this.sequence = next.catch(() => {})
     return next
   }
@@ -295,7 +306,27 @@ export class Notebook {
     for (const cb of this.listeners) cb()
   }
   warn = (warning?: string) => this.notify({ warning })
-  fail = (e: unknown) => this.notify({ error: message(e) })
+  // Each kind of trouble ends on its own, so that a save that went through
+  // never hides a folder that didn't.
+  private problems = new Map<Problem, string>()
+  private showProblems() {
+    this.notify({ error: [...new Set(this.problems.values())].join(' ') || undefined })
+  }
+  private problem(kind: Problem, text: string) {
+    this.problems.set(kind, text)
+    this.showProblems()
+  }
+  private settled(...kinds: Problem[]) {
+    if (kinds.filter((kind) => this.problems.delete(kind)).length) this.showProblems()
+  }
+  // Old study progress stays in its own record until it has moved, so it is
+  // no reason to keep somebody in this vault.
+  private get blocked() {
+    return [...this.problems.keys()].some((kind) => kind !== 'study')
+  }
+  fail = (e: unknown) => {
+    if (!(e instanceof SaveError)) this.problem('other', message(e))
+  }
   private track(job: Promise<void>) {
     this.pending.add(job)
     void job.catch(this.fail).finally(() => {
@@ -303,14 +334,27 @@ export class Notebook {
       if (!this.pending.size && !this.writing && !this.timer) this.notify({ busy: false })
     })
   }
+  private checkpoint(note: Note, force: boolean) {
+    this.track(
+      storage.checkpoint(note, force).then(
+        () => this.settled('history'),
+        (e) => {
+          // The next edit tries again.
+          this.checkpointAt.delete(note.id)
+          this.problem('history', message(e))
+        },
+      ),
+    )
+  }
   private async drain() {
     while (this.pending.size) await Promise.all([...this.pending])
   }
-  private async init() {
+  private async init(blank: boolean) {
     const vaults = await storage.vaults()
     const previous = await storage.get<string>('lastVault')
     let vault = vaults.find((v) => v.id === previous) ?? vaults[0]
-    if (!vault) {
+    const first = !vault
+    if (first) {
       const defaultDesktop = desktop ? await chooseFolder(true) : null
       vault = defaultDesktop ?? {
         id: crypto.randomUUID(),
@@ -318,19 +362,20 @@ export class Notebook {
         name: 'Personal',
         folders: [],
       }
-      const notes = defaultDesktop ? [] : starterNotes()
+      const notes = defaultDesktop || blank ? [] : starterNotes()
       vault.selected = notes[0]?.id
       vault = await storage.initialize(vault, notes, true)
       vaults.push(vault)
     }
     await this.activate(vault, vaults, false)
-    if (desktop && !previous && this.disk && !this.snapshot.notes.length && !this.snapshot.error) {
+    if (desktop && first && this.disk && !this.snapshot.notes.length && !this.snapshot.error) {
       this.addNotes(starterNotes())
     }
     return this
   }
-  static open() {
-    return new Notebook().init()
+  // A visit that came to write starts without the examples.
+  static open(blank = false) {
+    return new Notebook().init(blank)
   }
   static preview() {
     const book = new Notebook()
@@ -357,15 +402,17 @@ export class Notebook {
     }
     const shelf = await storage.shelf(vault.id)
     if (!shelf) throw new Error('Unable to open the vault.')
+    // From here to notify nothing may wait. A shelf beside another vault's
+    // snapshot reads as if every note there had been deleted.
     this.shelf = shelf
-    const legacy = await storage.get<RecordBook>('study:' + vault.id)
-    const notes = legacy ? shelf.notes.map((n) => legacyReviews(n, legacy)) : shelf.notes
+    const { notes } = shelf
     vault = shelf.vault
     vaults = vaults.map((v) => (v.id === vault.id ? vault : v))
     const active =
       notes.find((n) => n.id === vault.selected && !n.trashed) ?? notes.find((n) => !n.trashed)
     this.disk = disk
     this.images = vault.assets ?? []
+    this.problems.clear()
     this.notify({
       vault,
       vaults,
@@ -377,26 +424,52 @@ export class Notebook {
       isDetached: vault.kind !== 'browser' && !this.disk,
       rev: (this.snapshot?.rev ?? 0) + 1,
     })
-    if (legacy) {
-      await this.persist()
-      await storage.remove('study:' + vault.id)
-    }
-    await storage.set('lastVault', vault.id)
+    await this.moveReviews()
+    // Only the vault that opens next time depends on this.
+    await storage.set('lastVault', vault.id).catch(() => {})
     if (this.disk) await this.refresh()
+  }
+  // Review schedules used to live beside the notes. Their record goes only
+  // after the notes that took them over are saved.
+  private async moveReviews() {
+    const { id } = this.snapshot.vault
+    try {
+      const legacy = await storage.get<RecordBook>('study:' + id)
+      if (this.snapshot.vault.id !== id) return
+      if (legacy) {
+        const notes = this.snapshot.notes.map((n) => {
+          // A card may have been graded while the record could not be read.
+          const old = legacyReviews({ ...n, reviews: undefined }, legacy).reviews
+          const reviews = mergeReviews(n.reviews, old)
+          return sameReviews(n.reviews, reviews) ? n : { ...n, reviews }
+        })
+        this.notify({ notes })
+        await this.persist()
+        if (this.snapshot.vault.id !== id) return
+        await storage.remove('study:' + id)
+      }
+      this.settled('study')
+    } catch {
+      if (this.snapshot.vault.id === id)
+        this.problem(
+          'study',
+          'Your earlier study progress hasn’t moved into your notes yet. It is still safe on this device. Please try again.',
+        )
+    }
   }
 
   async restoreVault(file: File) {
     const { restoreArchive } = await import('./backup')
     const { vault, notes, extras } = await restoreArchive(file)
     await this.flush()
-    if (this.snapshot.error) throw Error('Resolve the save error before switching vaults.')
+    if (this.blocked) throw Error('Resolve the save error before switching vaults.')
     await storage.initialize(vault, notes, false, extras)
     await this.activate(vault, await storage.vaults(), false)
     return notes.length
   }
   private async switchTo(vault: Vault, disk?: Disk) {
     await this.flush()
-    if (this.snapshot.error) throw new Error('Resolve the save error before switching vaults.')
+    if (this.blocked) throw new Error('Resolve the save error before switching vaults.')
     await storage.initialize(vault, [])
     await this.activate(vault, await storage.vaults(), true, disk)
   }
@@ -432,7 +505,7 @@ export class Notebook {
     const from = this.snapshot.vault.id
     const run = async () => {
       await this.flush()
-      if (this.snapshot.error) throw Error('Resolve the save error before opening a vault.')
+      if (this.blocked) throw Error('Resolve the save error before opening a vault.')
       const disk = await this.downloadDisk(folder)
       if (this.snapshot.vault.id !== from)
         throw Error('The active vault changed. Try connecting again.')
@@ -495,7 +568,7 @@ export class Notebook {
   async save() {
     const settled = this.settle?.() ?? true
     await this.flush()
-    return settled && !this.snapshot.error
+    return settled && !this.blocked
   }
   unsaved = () => (this.shelf && delta(this.shelf, this.snapshot)?.changed) ?? []
   async prepareClose() {
@@ -505,7 +578,7 @@ export class Notebook {
     do {
       await this.refreshing
       await this.flush()
-      if (this.snapshot.error) return false
+      if (this.blocked) return false
     } while (this.refreshing || this.timer || this.pending.size || this.writing)
     return true
   }
@@ -535,7 +608,7 @@ export class Notebook {
         )
         for (const n of changes) {
           const previous = this.snapshot.notes.find((p) => p.id === n.id)
-          if (previous && previous.text !== n.text) this.track(storage.checkpoint(previous, true))
+          if (previous && previous.text !== n.text) this.checkpoint(previous, true)
         }
         const active =
           notes.find((n) => n.id === this.snapshot.active && !n.trashed) ??
@@ -551,17 +624,19 @@ export class Notebook {
           notes,
           active: active?.id ?? null,
           rev: this.snapshot.rev + (changedActive ? 1 : 0),
-          error: undefined,
           warning: warnings.join(' ') || this.snapshot.warning,
         })
+        this.settled('history', 'other')
         await this.persist()
+        this.settled('save')
       })
+      if (this.problems.has('study')) await this.moveReviews()
     } catch (e) {
       this.fail(e)
     } finally {
       this.moving = false
     }
-    if (!this.snapshot.error) await this.flush()
+    if (!this.blocked) await this.flush()
   }
   private replace(
     notes: Note[],
@@ -598,7 +673,7 @@ export class Notebook {
       await this.persist()
       acknowledged++
     }
-    if (acknowledged) this.notify({ error: undefined })
+    if (acknowledged) this.settled('other')
   }
   async retrySave() {
     if (!this.snapshot.error || this.demo) return
@@ -608,7 +683,8 @@ export class Notebook {
       await this.drain()
       await this.catchUp()
       await this.drain()
-      this.notify({ error: undefined })
+      this.settled('save', 'history', 'other')
+      if (this.problems.has('study')) await this.moveReviews()
     } catch (error) {
       this.fail(error)
     } finally {
@@ -693,8 +769,8 @@ export class Notebook {
     }
     const now = Date.now()
     if (!this.demo && (reset || now - (this.checkpointAt.get(id) ?? 0) > 300000)) {
-      this.track(storage.checkpoint(note, reset))
       this.checkpointAt.set(id, now)
+      this.checkpoint(note, reset)
     }
     this.change(id, { text, modified: now }, reset)
   }
@@ -732,7 +808,7 @@ export class Notebook {
     for (const text of updates.values()) assertText(text)
     const next = notes.map((item) => {
       if (item.id !== n.id && !updates.has(item.id)) return item
-      if (!this.demo) this.track(storage.checkpoint(item, true))
+      if (!this.demo) this.checkpoint(item, true)
       const updated = {
         ...item,
         path: item.id === n.id ? path : item.path,
@@ -776,7 +852,7 @@ export class Notebook {
     const updated = { ...original, text, modified: Date.now() }
     const next = [...added, ...this.snapshot.notes.map((n) => (n === original ? updated : n))]
     checkCapacity(next)
-    if (!this.demo) this.track(storage.checkpoint(original, true))
+    if (!this.demo) this.checkpoint(original, true)
     this.replace(next, [updated, ...added], this.snapshot.active, this.snapshot.rev + 1)
   }
   async configureSync(connection?: Vault['connection']) {
@@ -841,7 +917,7 @@ export class Notebook {
         cover: f.cover,
         coverY: f.coverY,
       }
-      if (n && n.text !== text) this.track(storage.checkpoint(n, true))
+      if (n && n.text !== text) this.checkpoint(n, true)
       next.push(updated)
       changes.push(updated)
     }

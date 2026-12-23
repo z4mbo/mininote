@@ -9,7 +9,9 @@ export default function App() {
   const [error, setError] = useState('')
   useEffect(() => {
     document.title = 'Mininote'
-    void Notebook.open()
+    // Whoever arrives to write gets a clean notebook. /app shows the examples.
+    const blank = !desktop && new URLSearchParams(location.search).get('new') === '1'
+    void Notebook.open(blank)
       .then(setBook)
       .catch((e) => setError(message(e)))
     if (!desktop && 'storage' in navigator) void navigator.storage.persist?.().catch(() => {})

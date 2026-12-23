@@ -46,6 +46,60 @@ test('Start writing opens on the title, and Enter leads to the first line', asyn
   await expect(title(page)).toHaveValue('A quiet start')
   await expect(body(page)).toHaveText('The first line.')
   await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect(await paths(page)).toEqual(['A quiet start.md'])
+})
+
+test('a first visit that is called off leaves an empty notebook, without the examples', async ({
+  page,
+}) => {
+  await page.goto('/app?new=1')
+  await expect(name(page)).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByText('A blank page awaits.')).toBeVisible()
+  await page.reload()
+  await expect(page.getByText('A blank page awaits.')).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect(await paths(page)).toEqual([])
+})
+
+test('a template link on a first visit makes that one note', async ({ page }) => {
+  await page.goto('/app?new=1&template=daily-journal')
+  await expect(page.locator('#template')).toHaveValue('daily-journal')
+  await name(page).fill('Monday')
+  await button(page, 'Create note').click()
+  await expect(title(page)).toHaveValue('Monday')
+  await saved(page)
+  await expect.poll(() => paths(page)).toEqual(['Monday.md'])
+})
+
+test('the smallest phone reads the whole place a note goes, and one way to pick a template', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.goto('/app?new=1')
+  await expect(name(page)).toBeFocused()
+  const folder = page.locator('#folder')
+  await expect(folder.locator('option:checked')).toHaveText('Personal')
+  // A list never reports text that it cuts off, so its words are measured apart.
+  expect(
+    await folder.evaluate((select: HTMLSelectElement) => {
+      const style = getComputedStyle(select)
+      const pen = document.createElement('canvas').getContext('2d')!
+      pen.font = style.font
+      return (
+        select.clientWidth -
+        parseFloat(style.paddingLeft) -
+        parseFloat(style.paddingRight) -
+        pen.measureText(select.selectedOptions[0].text).width
+      )
+    }),
+  ).toBeGreaterThan(0)
+  await expect(page.locator('#template')).toBeVisible()
+  await expect(button(page, 'Create template')).toBeHidden()
+  await expect(button(page, 'Browse templates')).toBeHidden()
+  await page.locator('#template').selectOption('new')
+  await expect(page.getByLabel('Template name')).toBeFocused()
 })
 
 test('a visit that is called off leaves no note behind, not even after a reload', async ({
@@ -202,7 +256,7 @@ for (const [width, height] of [
     expect(await wide('.document-scroll')).toBe(0)
     expect(await wide('.byline > span:first-child')).toBe(0)
     await page.keyboard.press('Control+Shift+m')
-    await button(page, 'Browse templates').click()
+    if (width > 360) await button(page, 'Browse templates').click()
     expect(await wide('dialog.compose-note')).toBe(0)
     const sheet = (await page.locator('dialog.compose-note').boundingBox())!
     expect(sheet.x).toBeGreaterThanOrEqual(0)
